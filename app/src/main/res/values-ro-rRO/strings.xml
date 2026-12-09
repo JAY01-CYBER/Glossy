@@ -324,4 +324,18 @@
     <string name="credits_special_helper">Special Helper</string>
     <string name="smart_trimmer">Smart Trimmer</string>
     <string name="smart_trimmer_description">Automatically clear cache when limit is reached</string>
+    <!-- Moods -->
+    <string name="moods">Moods</string>
+    <string name="moods_subtitle">Keep the music in sync with your mood</string>
+    <string name="featured_playlist">Featured Playlist</string>
+    <string name="featured_happy_title">Happy</string>
+    <string name="featured_happy_subtitle">Upbeat and cheerful tunes to lift your spirits</string>
+    <string name="magic_strip">Magic Strip</string>
+    <string name="quick_playlists">Quick Playlists</string>
+    <string name="mood_romantic">Romantic</string>
+    <string name="mood_calm">Calm</string>
+    <string name="mood_chill">Chill</string>
+    <string name="mood_hype">Hype</string>
+    <string name="mood_focus">Focus</string>
+    <string name="mood_sleep">Sleep</string>
 </resources>
