@@ -62,7 +62,7 @@ sealed class Screens(
 
     companion object {
         /**
-         * The bottom bar of the new design: Home · Mix · Moods · Library.
+         * The bottom bar of the new design: Home · Mix · Library.
          * Search rides the floating bar as its own pill, and Listen
          * Together stays in the top bar; all three are still reachable through
          * their routes.
@@ -71,6 +71,6 @@ sealed class Screens(
          * releases all live on Home, so the tab only ever opened a second way to
          * the same browse endpoints.
          */
-        val MainScreens = listOf(Home, Mix, Moods, Library)
+        val MainScreens = listOf(Home, Mix, Library)
     }
 }
