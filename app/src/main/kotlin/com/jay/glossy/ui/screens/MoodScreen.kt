@@ -12,7 +12,8 @@ package com.jay.glossy.ui.screens
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -79,10 +80,10 @@ private val MoodCards = listOf(
 )
 
 private fun emojiFor(position: Float): String = when {
-    position < 0.25f -> "\uD83D\uDE22"
-    position < 0.45f -> "\uD83D\uDE10"
+    position < 0.25f -> "\uD83D\uDE2D"
+    position < 0.45f -> "\uD83D\uDE22"
     position < 0.65f -> "\uD83D\uDE0A"
-    else -> "\uD83D\uDD25"
+    else -> "\uD83D\uDE04"
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -150,8 +151,17 @@ fun MoodScreen(
                             .clip(RoundedCornerShape(28.dp))
                             .background(Brush.horizontalGradient(MagicStripColors))
                             .pointerInput(Unit) {
-                                detectTapGestures { offset ->
-                                    stripPosition = (offset.x / size.width).coerceIn(0f, 1f)
+                                awaitEachGesture {
+                                    val down = awaitFirstDown(requireUnconsumed = false)
+                                    stripPosition = (down.position.x / size.width).coerceIn(0f, 1f)
+                                    do {
+                                        val event = awaitPointerEvent()
+                                        event.changes.firstOrNull()?.let { change ->
+                                            stripPosition =
+                                                (change.position.x / size.width).coerceIn(0f, 1f)
+                                            change.consume()
+                                        }
+                                    } while (event.changes.any { it.pressed })
                                 }
                             },
                         contentAlignment = Alignment.Center,
