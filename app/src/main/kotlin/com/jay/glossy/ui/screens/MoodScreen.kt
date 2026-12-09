@@ -79,6 +79,8 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.PlatformTextStyle
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -481,8 +483,8 @@ private fun MagicStrip(
 ) {
     BoxWithConstraints(
         modifier = Modifier
-            .width(280.dp)
-            .height(56.dp)
+            .width(220.dp)
+            .height(76.dp)
             .clip(RoundedCornerShape(GlossyDimens.CornerPill))
             .background(Brush.horizontalGradient(MagicStripColors))
             .pointerInput(Unit) {
@@ -532,7 +534,6 @@ private fun MagicStrip(
                 ),
             )
         }
-        val bob = rememberEmojiFloat(periodMillis = 1400)
         val glow = rememberInfiniteTransition(label = "knobGlow").animateFloat(
             initialValue = 0.9f,
             targetValue = 1.3f,
@@ -596,7 +597,12 @@ private fun MagicStrip(
             ) {
                 Text(
                     text = emoji,
-                    fontSize = 20.sp,
+                    fontSize = 22.sp,
+                    lineHeight = 22.sp,
+                    textAlign = TextAlign.Center,
+                    style = TextStyle(
+                        platformStyle = PlatformTextStyle(includeFontPadding = false),
+                    ),
                     modifier = Modifier.graphicsLayer {
                         scaleX = pop.value
                         scaleY = pop.value
