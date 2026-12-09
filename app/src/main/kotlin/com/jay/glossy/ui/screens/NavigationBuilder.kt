@@ -191,7 +191,10 @@ fun NavGraphBuilder.navigationBuilder(
                 },
             ),
     ) {
-        MoodAndGenresScreen(navController)
+        MoodMusicScreen(
+            navController = navController,
+            onBack = { navController.popBackStack() },
+        )
     }
 
     composable("account") {
