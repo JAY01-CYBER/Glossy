@@ -194,8 +194,8 @@ private fun rememberSweep(
 private fun rememberEmojiFloat(periodMillis: Int = 1600): State<Float> {
     val transition = rememberInfiniteTransition(label = "emojiFloat")
     return transition.animateFloat(
-        initialValue = -2.5f,
-        targetValue = 2.5f,
+        initialValue = -1.5f,
+        targetValue = 1.5f,
         animationSpec = infiniteRepeatable(
             animation = tween(periodMillis, easing = FastOutSlowInEasing),
             repeatMode = RepeatMode.Reverse,
@@ -582,7 +582,7 @@ private fun MagicStrip(
                     modifier = Modifier.graphicsLayer {
                         scaleX = pop.value
                         scaleY = pop.value
-                        translationY = bob.value + lift.value
+                        translationY = lift.value
                     },
                 )
             }
