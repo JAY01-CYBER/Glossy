@@ -81,6 +81,10 @@ constructor(
         "hype" -> "hype upbeat party music playlist"
         "focus" -> "focus study concentration music playlist"
         "sleep" -> "sleep relaxing night music playlist"
+        "sad" -> "sad emotional songs playlist"
+        "melancholy" -> "melancholy heartbreak music playlist"
+        "happy" -> "happy cheerful feel good music playlist"
+        "euphoric" -> "euphoric energetic party music playlist"
         else -> "$slug music playlist"
     }
 }

@@ -58,14 +58,13 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -122,12 +121,33 @@ private val MoodCards = listOf(
     MoodCard("sleep", R.string.mood_sleep, "\uD83C\uDF19", Color(0xFF8E7CC3), Color(0xFF1E1740)),
 )
 
-private fun emojiFor(position: Float): String = when {
-    position < 0.25f -> "\uD83D\uDE2D"
-    position < 0.45f -> "\uD83D\uDE22"
-    position < 0.65f -> "\uD83D\uDE0A"
-    else -> "\uD83D\uDE04"
+private data class MoodBand(
+    val slug: String,
+    @StringRes val nameRes: Int,
+    val emoji: String,
+    val start: Color,
+    val end: Color,
+)
+
+/**
+ * The Magic Strip runs sad -> happy, so the featured playlist follows the same
+ * four bands as the knob emoji instead of an unrelated slice of [MoodCards].
+ */
+private val MoodBands = listOf(
+    MoodBand("sad", R.string.mood_sad, "\uD83D\uDE2D", Color(0xFF6C7BA8), Color(0xFF161C33)),
+    MoodBand("melancholy", R.string.mood_melancholy, "\uD83D\uDE22", Color(0xFF7E89C0), Color(0xFF232A4D)),
+    MoodBand("happy", R.string.mood_happy, "\uD83D\uDE0A", Color(0xFFFFC24B), Color(0xFF7A4A0E)),
+    MoodBand("euphoric", R.string.mood_euphoric, "\uD83D\uDE04", Color(0xFFFF7A45), Color(0xFF7A1E12)),
+)
+
+private fun bandIndexFor(position: Float): Int = when {
+    position < 0.25f -> 0
+    position < 0.45f -> 1
+    position < 0.65f -> 2
+    else -> 3
 }
+
+private fun emojiFor(position: Float): String = MoodBands[bandIndexFor(position)].emoji
 
 private fun Modifier.bounceClick(
     scaleDown: Float = 0.95f,
@@ -212,12 +232,10 @@ fun MoodScreen(
 ) {
     val insetsPadding = LocalPlayerAwareWindowInsets.current.asPaddingValues()
     var stripPosition by remember { mutableFloatStateOf(0.35f) }
-    val featuredIndex by remember {
-        derivedStateOf {
-            (stripPosition * MoodCards.size).toInt().coerceIn(0, MoodCards.lastIndex)
-        }
+    val featuredBandIndex by remember {
+        derivedStateOf { bandIndexFor(stripPosition) }
     }
-    val featuredCard = MoodCards[featuredIndex]
+    val featuredBand = MoodBands[featuredBandIndex]
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
@@ -269,8 +287,8 @@ fun MoodScreen(
                 ) {
                     SectionLabel(stringResource(R.string.featured_playlist))
                     FeaturedPlaylistCard(
-                        card = featuredCard,
-                        onClick = { navController.navigate("mood/${featuredCard.slug}") },
+                        card = featuredBand,
+                        onClick = { navController.navigate("mood/${featuredBand.slug}") },
                     )
                 }
             }
@@ -348,7 +366,7 @@ private fun SectionLabel(
 
 @Composable
 private fun FeaturedPlaylistCard(
-    card: MoodCard,
+    card: MoodBand,
     onClick: () -> Unit,
 ) {
     val sweep = rememberSweep(periodMillis = 4200, phase = 0f)
@@ -626,8 +644,7 @@ private fun QuickPlaylistCard(
             text = card.emoji,
             fontSize = 22.sp,
             modifier = Modifier
-                .align(Alignment.TopStart)
-                .padding(16.dp)
+                .align(Alignment.Center)
                 .graphicsLayer {
                     translationY = float.value
                     rotationZ = float.value * 1.5f

@@ -366,4 +366,8 @@
     <string name="mood_hype">Hype</string>
     <string name="mood_focus">Focus</string>
     <string name="mood_sleep">Sleep</string>
+    <string name="mood_sad">Sad</string>
+    <string name="mood_melancholy">Melancholy</string>
+    <string name="mood_happy">Happy</string>
+    <string name="mood_euphoric">Euphoric</string>
 </resources>
