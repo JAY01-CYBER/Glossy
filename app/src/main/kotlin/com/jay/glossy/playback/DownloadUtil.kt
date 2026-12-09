@@ -313,6 +313,20 @@ constructor(
             result[cursor.download.request.id] = cursor.download
         }
         downloads.value = result
+
+        // Backfill lyrics for songs that were downloaded before download-time
+        // lyric caching existed (or before it ran, e.g. the app was killed while
+        // DownloadManager finished the file). Without this, those downloads have
+        // no lyrics row and show nothing offline. Existing rows are skipped and
+        // an offline pass returns immediately, so this is cheap on every start
+        // after the first.
+        scope.launch {
+            result.values
+                .filter { it.state == Download.STATE_COMPLETED }
+                .forEach { download ->
+                    runCatching { storeLyricsForOffline(download.request.id) }
+                }
+        }
     }
 
     /**

@@ -13,6 +13,7 @@ package com.jay.glossy.ui.screens
 import androidx.annotation.StringRes
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloat
@@ -83,6 +84,7 @@ import androidx.navigation.NavController
 import com.jay.glossy.LocalPlayerAwareWindowInsets
 import com.jay.glossy.R
 import com.jay.glossy.ui.theme.GlossyDimens
+import kotlinx.coroutines.delay
 
 private val MagicStripColors = listOf(
     Color(0xFFFF8A3D),
@@ -154,6 +156,41 @@ private fun Modifier.bounceClick(
         )
 }
 
+private fun Modifier.entrance(
+    delayMillis: Int = 0,
+    travelPx: Float = 48f,
+): Modifier = composed {
+    val progress = remember { Animatable(0f) }
+    LaunchedEffect(Unit) {
+        delay(delayMillis.toLong())
+        progress.animateTo(
+            targetValue = 1f,
+            animationSpec = tween(durationMillis = 560, easing = FastOutSlowInEasing),
+        )
+    }
+    graphicsLayer {
+        alpha = progress.value
+        translationY = (1f - progress.value) * travelPx
+    }
+}
+
+@Composable
+private fun rememberSweep(
+    periodMillis: Int = 3800,
+    phase: Float = 0f,
+): State<Float> {
+    val transition = rememberInfiniteTransition(label = "sweep")
+    return transition.animateFloat(
+        initialValue = phase,
+        targetValue = phase + 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(periodMillis, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart,
+        ),
+        label = "sweep",
+    )
+}
+
 @Composable
 private fun rememberEmojiFloat(periodMillis: Int = 1600): State<Float> {
     val transition = rememberInfiniteTransition(label = "emojiFloat")
@@ -210,6 +247,7 @@ fun MoodScreen(
             item(key = "mood_headline") {
                 Text(
                     text = stringResource(R.string.moods_subtitle),
+                    modifier = Modifier.entrance(delayMillis = 0),
                     style = MaterialTheme.typography.headlineMedium.copy(
                         brush = Brush.linearGradient(HeadlineGradient),
                         fontSize = 30.sp,
@@ -220,7 +258,10 @@ fun MoodScreen(
             }
 
             item(key = "mood_featured") {
-                Column(verticalArrangement = Arrangement.spacedBy(GlossyDimens.Related)) {
+                Column(
+                    modifier = Modifier.entrance(delayMillis = 90),
+                    verticalArrangement = Arrangement.spacedBy(GlossyDimens.Related),
+                ) {
                     SectionLabel(stringResource(R.string.featured_playlist))
                     FeaturedPlaylistCard(
                         onClick = { navController.navigate("mood/happy") },
@@ -229,7 +270,10 @@ fun MoodScreen(
             }
 
             item(key = "mood_magic_strip") {
-                Column(verticalArrangement = Arrangement.spacedBy(GlossyDimens.Related)) {
+                Column(
+                    modifier = Modifier.entrance(delayMillis = 180),
+                    verticalArrangement = Arrangement.spacedBy(GlossyDimens.Related),
+                ) {
                     SectionLabel(stringResource(R.string.magic_strip))
                     MagicStrip(
                         position = stripPosition,
@@ -239,7 +283,10 @@ fun MoodScreen(
             }
 
             item(key = "mood_quick") {
-                Column(verticalArrangement = Arrangement.spacedBy(GlossyDimens.Related)) {
+                Column(
+                    modifier = Modifier.entrance(delayMillis = 270),
+                    verticalArrangement = Arrangement.spacedBy(GlossyDimens.Related),
+                ) {
                     SectionLabel(
                         text = stringResource(R.string.quick_playlists),
                         trailing = {
@@ -261,6 +308,7 @@ fun MoodScreen(
                                 card = card,
                                 name = name,
                                 index = index,
+                                modifier = Modifier.entrance(delayMillis = index * 70),
                                 onClick = { navController.navigate("mood/${name.lowercase()}") },
                             )
                         }
@@ -294,15 +342,30 @@ private fun SectionLabel(
 
 @Composable
 private fun FeaturedPlaylistCard(onClick: () -> Unit) {
+    val sweep = rememberSweep(periodMillis = 4200, phase = 0f)
     Box(
         modifier = Modifier
             .fillMaxWidth()
             .height(196.dp)
             .clip(RoundedCornerShape(GlossyDimens.CornerHero))
             .background(Brush.linearGradient(FeaturedBackground))
-            .clickable(onClick = onClick),
+            .bounceClick(onClick = onClick),
     ) {
         HalftoneDots(Modifier.fillMaxSize())
+        Canvas(Modifier.fillMaxSize()) {
+            val x = -size.width * 0.4f + (sweep.value % 1f) * size.width * 1.8f
+            drawRect(
+                brush = Brush.linearGradient(
+                    colors = listOf(
+                        Color.Transparent,
+                        Color.White.copy(alpha = 0.12f),
+                        Color.Transparent,
+                    ),
+                    start = Offset(x - size.width * 0.35f, 0f),
+                    end = Offset(x + size.width * 0.35f, size.height),
+                ),
+            )
+        }
         Box(
             Modifier
                 .fillMaxSize()
@@ -424,24 +487,55 @@ private fun MagicStrip(
             )
         }
         val bob = rememberEmojiFloat(periodMillis = 1400)
+        val glow = rememberInfiniteTransition(label = "knobGlow").animateFloat(
+            initialValue = 0.9f,
+            targetValue = 1.3f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(1300, easing = FastOutSlowInEasing),
+                repeatMode = RepeatMode.Reverse,
+            ),
+            label = "knobGlow",
+        )
         Box(
             modifier = Modifier
                 .offset(x = knobOffset)
                 .align(Alignment.CenterStart)
-                .size(knobSize)
-                .background(Color(0xFF160512), CircleShape)
-                .border(2.dp, Color.White.copy(alpha = 0.85f), CircleShape),
+                .size(knobSize),
             contentAlignment = Alignment.Center,
         ) {
-            Text(
-                text = emoji,
-                fontSize = 20.sp,
-                modifier = Modifier.graphicsLayer {
-                    scaleX = pop.value
-                    scaleY = pop.value
-                    translationY = bob.value
-                },
+            Box(
+                modifier = Modifier
+                    .matchParentSize()
+                    .graphicsLayer {
+                        val g = glow.value
+                        scaleX = g
+                        scaleY = g
+                        alpha = ((1.35f - g) * 0.55f).coerceIn(0f, 0.55f)
+                    }
+                    .background(
+                        Brush.radialGradient(
+                            listOf(Color.White.copy(alpha = 0.55f), Color.Transparent),
+                        ),
+                        CircleShape,
+                    ),
             )
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color(0xFF160512), CircleShape)
+                    .border(2.dp, Color.White.copy(alpha = 0.85f), CircleShape),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = emoji,
+                    fontSize = 20.sp,
+                    modifier = Modifier.graphicsLayer {
+                        scaleX = pop.value
+                        scaleY = pop.value
+                        translationY = bob.value
+                    },
+                )
+            }
         }
     }
 }
@@ -451,31 +545,52 @@ private fun QuickPlaylistCard(
     card: MoodCard,
     name: String,
     index: Int,
+    modifier: Modifier = Modifier,
     onClick: () -> Unit,
 ) {
     val float = rememberEmojiFloat(periodMillis = 1600 + index * 140)
+    val sweep = rememberSweep(periodMillis = 3600, phase = (index * 0.17f) % 1f)
     Box(
-        modifier = Modifier
+        modifier = modifier
             .width(140.dp)
             .height(150.dp)
             .clip(RoundedCornerShape(GlossyDimens.Section))
             .background(Brush.linearGradient(listOf(card.start, card.end)))
-            .bounceClick(onClick = onClick)
-            .padding(16.dp),
+            .bounceClick(onClick = onClick),
     ) {
+        Canvas(Modifier.fillMaxSize()) {
+            val x = -size.width * 0.4f + (sweep.value % 1f) * size.width * 1.8f
+            drawRect(
+                brush = Brush.linearGradient(
+                    colors = listOf(
+                        Color.Transparent,
+                        Color.White.copy(alpha = 0.16f),
+                        Color.Transparent,
+                    ),
+                    start = Offset(x - size.width * 0.35f, 0f),
+                    end = Offset(x + size.width * 0.35f, size.height),
+                ),
+            )
+        }
         Text(
             text = card.emoji,
             fontSize = 22.sp,
             modifier = Modifier
                 .align(Alignment.TopStart)
-                .graphicsLayer { translationY = float.value },
+                .padding(16.dp)
+                .graphicsLayer {
+                    translationY = float.value
+                    rotationZ = float.value * 1.5f
+                },
         )
         Text(
             text = name,
             fontSize = 18.sp,
             fontWeight = FontWeight.SemiBold,
             color = Color.White,
-            modifier = Modifier.align(Alignment.BottomStart),
+            modifier = Modifier
+                .align(Alignment.BottomStart)
+                .padding(16.dp),
         )
     }
 }

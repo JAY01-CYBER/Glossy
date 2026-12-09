@@ -8,6 +8,7 @@ package com.jay.glossy.lyrics
 import android.content.Context
 import android.util.LruCache
 import com.jay.glossy.constants.LyricsProviderOrderKey
+import com.jay.glossy.db.MusicDatabase
 import com.jay.glossy.db.entities.LyricsEntity.Companion.LYRICS_NOT_FOUND
 import com.jay.glossy.spotify.SpotifySession
 import com.jay.glossy.utils.NetworkConnectivityObserver
@@ -77,6 +78,7 @@ class LyricsHelper
 constructor(
     @ApplicationContext private val context: Context,
     private val networkConnectivity: NetworkConnectivityObserver,
+    private val database: MusicDatabase,
 ) {
     val preferred =
         context.dataStore.data
@@ -107,6 +109,31 @@ constructor(
             val entry = iterator.next()
             if (now - entry.value > NEGATIVE_RESULT_TTL_MS) negativeResultCache.remove(entry.key)
         }
+    }
+
+    /**
+     * The best lyrics already on the device for a song: the in-memory caches
+     * first, then the persisted `lyrics` row that the player reads from. Used
+     * when the network is unavailable so a lookup can still answer with the
+     * copy that was stored earlier instead of a false negative.
+     */
+    private suspend fun cachedLyrics(mediaMetadata: MediaMetadata): LyricsWithProvider? {
+        val songKey = "${mediaMetadata.artists.joinToString { it.name }}-${mediaMetadata.title}".replace(" ", "").lowercase()
+        singleLyricsCache.get(mediaMetadata.id)?.let { return it }
+        singleLyricsCache.get(songKey)?.let { return it }
+        allLyricsCache.get(songKey)?.firstOrNull()?.let {
+            val result = LyricsWithProvider(it.lyrics, it.providerName)
+            singleLyricsCache.put(mediaMetadata.id, result)
+            singleLyricsCache.put(songKey, result)
+            return result
+        }
+
+        val stored = database.lyrics(mediaMetadata.id).first() ?: return null
+        if (stored.lyrics.isBlank() || stored.lyrics == LYRICS_NOT_FOUND) return null
+        val result = LyricsWithProvider(stored.lyrics, stored.provider)
+        singleLyricsCache.put(mediaMetadata.id, result)
+        singleLyricsCache.put(songKey, result)
+        return result
     }
 
     /**
@@ -155,7 +182,13 @@ constructor(
         }
 
         if (!isNetworkAvailable) {
-            return LyricsWithProvider(LYRICS_NOT_FOUND, PROVIDER_NONE)
+            // Offline is not a verdict on the song: hand back the copy that was
+            // cached while online instead of a false "not found". Callers write
+            // this result back to the database, so returning NOT_FOUND here used
+            // to overwrite lyrics that were already stored and make them vanish
+            // from every lyrics surface the moment the device lost its network.
+            return cachedLyrics(mediaMetadata)
+                ?: LyricsWithProvider(LYRICS_NOT_FOUND, PROVIDER_NONE)
         }
         val result = withTimeoutOrNull(MAX_LYRICS_FETCH_MS) {
             val cleanedTitle = LyricsUtils.cleanTitleForSearch(mediaMetadata.title)
@@ -375,7 +408,16 @@ constructor(
             true
         }
 
-        if (!isNetworkAvailable) return
+        if (!isNetworkAvailable) {
+            // Same reasoning as getLyrics: surface the stored copy offline so
+            // the picker is not empty on a device that already has the lyrics.
+            database.lyrics(mediaId).first()?.let { stored ->
+                if (stored.lyrics.isNotBlank() && stored.lyrics != LYRICS_NOT_FOUND) {
+                    callback(LyricsResult(stored.provider, stored.lyrics))
+                }
+            }
+            return
+        }
 
         val allResult = mutableListOf<LyricsResult>()
         currentLyricsJob = CoroutineScope(SupervisorJob()).launch(Dispatchers.IO) {

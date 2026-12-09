@@ -96,11 +96,16 @@ constructor(
         lyricsEntity: LyricsEntity?,
     ) {
         database.query {
-            lyricsEntity?.let(::delete)
+            // Fetch first and only replace on a real result. Deleting up front
+            // meant an offline or timed-out refetch wrote NOT_FOUND over lyrics
+            // the song already had, so a manual refresh could destroy the only
+            // copy on the device.
             val lyricsWithProvider =
                 runBlocking {
-                    lyricsHelper.getLyrics(mediaMetadata)
+                    lyricsHelper.getLyrics(mediaMetadata, forceRefresh = true)
                 }
+            if (lyricsWithProvider.lyrics == LyricsEntity.LYRICS_NOT_FOUND) return@query
+            if (lyricsEntity != null && lyricsEntity.lyrics == lyricsWithProvider.lyrics) return@query
             upsert(LyricsEntity(mediaMetadata.id, lyricsWithProvider.lyrics, lyricsWithProvider.provider))
         }
     }
