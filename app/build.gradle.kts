@@ -341,7 +341,7 @@ android {
 
 val protocVersion = libs.versions.protobuf.get()
 
-fun getProtocUrl(): String {
+fun getProtocUrl(): List<String> {
     val os = System.getProperty("os.name").lowercase()
     val arch = System.getProperty("os.arch").lowercase()
 
@@ -375,7 +375,7 @@ val protoFile = protoDir.resolve("listentogether.proto")
 
 val generateProto = if (protoFile.exists()) {
     val protocUrls = getProtocUrl()
-    val protocFileName = URI(protocUrls.first()).toURL().path.substringAfterLast('/')
+    val protocFileName = protocUrls.first().substringAfterLast('/')
 
     tasks.register<GenerateProtoTask>("generateProto") {
         group = "build"
