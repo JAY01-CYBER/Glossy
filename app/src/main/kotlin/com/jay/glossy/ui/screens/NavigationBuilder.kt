@@ -131,6 +131,13 @@ fun NavGraphBuilder.navigationBuilder(
         MixScreen(navController = navController)
     }
 
+    composable(Screens.Moods.route) {
+        MoodScreen(
+            navController = navController,
+            onBack = { navController.popBackStack() },
+        )
+    }
+
     composable(Screens.Search.route) { backStackEntry ->
         val pureBlackEnabled by rememberPreference(PureBlackKey, defaultValue = false)
         val darkTheme by rememberEnumPreference(DarkModeKey, defaultValue = DarkMode.AUTO)
@@ -172,6 +179,18 @@ fun NavGraphBuilder.navigationBuilder(
     }
 
     composable("mood_and_genres") {
+        MoodAndGenresScreen(navController)
+    }
+
+    composable(
+        route = "mood/{name}",
+        arguments =
+            listOf(
+                navArgument("name") {
+                    type = NavType.StringType
+                },
+            ),
+    ) {
         MoodAndGenresScreen(navController)
     }
 
