@@ -11,12 +11,24 @@
 package com.jay.glossy.ui.screens
 
 import androidx.annotation.StringRes
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -34,7 +46,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -46,16 +58,20 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -110,6 +126,46 @@ private fun emojiFor(position: Float): String = when {
     position < 0.45f -> "\uD83D\uDE22"
     position < 0.65f -> "\uD83D\uDE0A"
     else -> "\uD83D\uDE04"
+}
+
+private fun Modifier.bounceClick(
+    scaleDown: Float = 0.95f,
+    onClick: () -> Unit,
+): Modifier = composed {
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (isPressed) scaleDown else 1f,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = Spring.StiffnessMediumLow,
+        ),
+        label = "cardBounceScale",
+    )
+    this
+        .graphicsLayer {
+            scaleX = scale
+            scaleY = scale
+        }
+        .clickable(
+            interactionSource = interactionSource,
+            indication = null,
+            onClick = onClick,
+        )
+}
+
+@Composable
+private fun rememberEmojiFloat(periodMillis: Int = 1600): State<Float> {
+    val transition = rememberInfiniteTransition(label = "emojiFloat")
+    return transition.animateFloat(
+        initialValue = -2.5f,
+        targetValue = 2.5f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(periodMillis, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse,
+        ),
+        label = "emojiFloat",
+    )
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -199,11 +255,12 @@ fun MoodScreen(
                         horizontalArrangement = Arrangement.spacedBy(GlossyDimens.Related),
                         contentPadding = PaddingValues(end = 8.dp),
                     ) {
-                        items(MoodCards, key = { it.nameRes }) { card ->
+                        itemsIndexed(MoodCards, key = { _, card -> card.nameRes }) { index, card ->
                             val name = stringResource(card.nameRes)
                             QuickPlaylistCard(
                                 card = card,
                                 name = name,
+                                index = index,
                                 onClick = { navController.navigate("mood/${name.lowercase()}") },
                             )
                         }
@@ -354,6 +411,19 @@ private fun MagicStrip(
 
         val knobSize = 44.dp
         val knobOffset = (maxWidth - knobSize) * position
+        val emoji = emojiFor(position)
+        val pop = remember { Animatable(1f) }
+        LaunchedEffect(emoji) {
+            pop.snapTo(0.6f)
+            pop.animateTo(
+                targetValue = 1f,
+                animationSpec = spring(
+                    dampingRatio = Spring.DampingRatioMediumBouncy,
+                    stiffness = Spring.StiffnessLow,
+                ),
+            )
+        }
+        val bob = rememberEmojiFloat(periodMillis = 1400)
         Box(
             modifier = Modifier
                 .offset(x = knobOffset)
@@ -364,8 +434,13 @@ private fun MagicStrip(
             contentAlignment = Alignment.Center,
         ) {
             Text(
-                text = emojiFor(position),
+                text = emoji,
                 fontSize = 20.sp,
+                modifier = Modifier.graphicsLayer {
+                    scaleX = pop.value
+                    scaleY = pop.value
+                    translationY = bob.value
+                },
             )
         }
     }
@@ -375,21 +450,25 @@ private fun MagicStrip(
 private fun QuickPlaylistCard(
     card: MoodCard,
     name: String,
+    index: Int,
     onClick: () -> Unit,
 ) {
+    val float = rememberEmojiFloat(periodMillis = 1600 + index * 140)
     Box(
         modifier = Modifier
             .width(140.dp)
             .height(150.dp)
             .clip(RoundedCornerShape(GlossyDimens.Section))
             .background(Brush.linearGradient(listOf(card.start, card.end)))
-            .clickable(onClick = onClick)
+            .bounceClick(onClick = onClick)
             .padding(16.dp),
     ) {
         Text(
             text = card.emoji,
             fontSize = 22.sp,
-            modifier = Modifier.align(Alignment.TopStart),
+            modifier = Modifier
+                .align(Alignment.TopStart)
+                .graphicsLayer { translationY = float.value },
         )
         Text(
             text = name,
