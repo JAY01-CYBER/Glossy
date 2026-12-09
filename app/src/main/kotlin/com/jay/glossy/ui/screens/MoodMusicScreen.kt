@@ -74,6 +74,10 @@ private val MoodVisuals = listOf(
     MoodVisual("hype", R.string.mood_hype, "\uD83D\uDD25", Color(0xFFFF7A45), Color(0xFF7A1E12)),
     MoodVisual("focus", R.string.mood_focus, "\uD83C\uDFAF", Color(0xFF6BE0B0), Color(0xFF124A3A)),
     MoodVisual("sleep", R.string.mood_sleep, "\uD83C\uDF19", Color(0xFF8E7CC3), Color(0xFF1E1740)),
+    MoodVisual("sad", R.string.mood_sad, "\uD83D\uDE2D", Color(0xFF6C7BA8), Color(0xFF161C33)),
+    MoodVisual("melancholy", R.string.mood_melancholy, "\uD83D\uDE22", Color(0xFF7E89C0), Color(0xFF232A4D)),
+    MoodVisual("happy", R.string.mood_happy, "\uD83D\uDE0A", Color(0xFFFFC24B), Color(0xFF7A4A0E)),
+    MoodVisual("euphoric", R.string.mood_euphoric, "\uD83D\uDE04", Color(0xFFFF7A45), Color(0xFF7A1E12)),
 )
 
 private fun visualFor(slug: String): MoodVisual =
