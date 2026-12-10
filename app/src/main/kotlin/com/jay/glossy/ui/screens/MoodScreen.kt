@@ -61,8 +61,10 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -73,9 +75,12 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.PlatformTextStyle
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -99,15 +104,10 @@ private val HeadlineGradient = listOf(
     Color(0xFF6D9BF6),
 )
 
-private val FeaturedBackground = listOf(
-    Color(0xFF1C0212),
-    Color(0xFF7A0B44),
-    Color(0xFF14000E),
-)
-
 private val FeaturedDots = Color(0xFFFF3D8B)
 
 private data class MoodCard(
+    val slug: String,
     @StringRes val nameRes: Int,
     val emoji: String,
     val start: Color,
@@ -115,20 +115,41 @@ private data class MoodCard(
 )
 
 private val MoodCards = listOf(
-    MoodCard(R.string.mood_romantic, "\uD83D\uDC95", Color(0xFFF4A6C0), Color(0xFF7A2E5A)),
-    MoodCard(R.string.mood_calm, "\uD83C\uDF0A", Color(0xFF2E6FD0), Color(0xFF101B3C)),
-    MoodCard(R.string.mood_chill, "\u2744\uFE0F", Color(0xFF7FD3E8), Color(0xFF1B5A6B)),
-    MoodCard(R.string.mood_hype, "\uD83D\uDD25", Color(0xFFFF7A45), Color(0xFF7A1E12)),
-    MoodCard(R.string.mood_focus, "\uD83C\uDFAF", Color(0xFF6BE0B0), Color(0xFF124A3A)),
-    MoodCard(R.string.mood_sleep, "\uD83C\uDF19", Color(0xFF8E7CC3), Color(0xFF1E1740)),
+    MoodCard("romantic", R.string.mood_romantic, "\uD83D\uDC95", Color(0xFFF4A6C0), Color(0xFF7A2E5A)),
+    MoodCard("calm", R.string.mood_calm, "\uD83C\uDF0A", Color(0xFF2E6FD0), Color(0xFF101B3C)),
+    MoodCard("chill", R.string.mood_chill, "\u2744\uFE0F", Color(0xFF7FD3E8), Color(0xFF1B5A6B)),
+    MoodCard("hype", R.string.mood_hype, "\uD83D\uDD25", Color(0xFFFF7A45), Color(0xFF7A1E12)),
+    MoodCard("focus", R.string.mood_focus, "\uD83C\uDFAF", Color(0xFF6BE0B0), Color(0xFF124A3A)),
+    MoodCard("sleep", R.string.mood_sleep, "\uD83C\uDF19", Color(0xFF8E7CC3), Color(0xFF1E1740)),
 )
 
-private fun emojiFor(position: Float): String = when {
-    position < 0.25f -> "\uD83D\uDE2D"
-    position < 0.45f -> "\uD83D\uDE22"
-    position < 0.65f -> "\uD83D\uDE0A"
-    else -> "\uD83D\uDE04"
+private data class MoodBand(
+    val slug: String,
+    @StringRes val nameRes: Int,
+    val emoji: String,
+    val start: Color,
+    val end: Color,
+)
+
+/**
+ * The Magic Strip runs sad -> happy, so the featured playlist follows the same
+ * four bands as the knob emoji instead of an unrelated slice of [MoodCards].
+ */
+private val MoodBands = listOf(
+    MoodBand("sad", R.string.mood_sad, "\uD83D\uDE2D", Color(0xFF6C7BA8), Color(0xFF161C33)),
+    MoodBand("melancholy", R.string.mood_melancholy, "\uD83D\uDE22", Color(0xFF7E89C0), Color(0xFF232A4D)),
+    MoodBand("happy", R.string.mood_happy, "\uD83D\uDE0A", Color(0xFFFFC24B), Color(0xFF7A4A0E)),
+    MoodBand("euphoric", R.string.mood_euphoric, "\uD83D\uDE04", Color(0xFFFF7A45), Color(0xFF7A1E12)),
+)
+
+private fun bandIndexFor(position: Float): Int = when {
+    position < 0.25f -> 0
+    position < 0.45f -> 1
+    position < 0.65f -> 2
+    else -> 3
 }
+
+private fun emojiFor(position: Float): String = MoodBands[bandIndexFor(position)].emoji
 
 private fun Modifier.bounceClick(
     scaleDown: Float = 0.95f,
@@ -195,8 +216,8 @@ private fun rememberSweep(
 private fun rememberEmojiFloat(periodMillis: Int = 1600): State<Float> {
     val transition = rememberInfiniteTransition(label = "emojiFloat")
     return transition.animateFloat(
-        initialValue = -2.5f,
-        targetValue = 2.5f,
+        initialValue = -1.5f,
+        targetValue = 1.5f,
         animationSpec = infiniteRepeatable(
             animation = tween(periodMillis, easing = FastOutSlowInEasing),
             repeatMode = RepeatMode.Reverse,
@@ -213,6 +234,10 @@ fun MoodScreen(
 ) {
     val insetsPadding = LocalPlayerAwareWindowInsets.current.asPaddingValues()
     var stripPosition by remember { mutableFloatStateOf(0.35f) }
+    val featuredBandIndex by remember {
+        derivedStateOf { bandIndexFor(stripPosition) }
+    }
+    val featuredBand = MoodBands[featuredBandIndex]
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
@@ -264,7 +289,8 @@ fun MoodScreen(
                 ) {
                     SectionLabel(stringResource(R.string.featured_playlist))
                     FeaturedPlaylistCard(
-                        onClick = { navController.navigate("mood/happy") },
+                        card = featuredBand,
+                        onClick = { navController.navigate("mood/${featuredBand.slug}") },
                     )
                 }
             }
@@ -309,7 +335,7 @@ fun MoodScreen(
                                 name = name,
                                 index = index,
                                 modifier = Modifier.entrance(delayMillis = index * 70),
-                                onClick = { navController.navigate("mood/${name.lowercase()}") },
+                                onClick = { navController.navigate("mood/${card.slug}") },
                             )
                         }
                     }
@@ -341,17 +367,31 @@ private fun SectionLabel(
 }
 
 @Composable
-private fun FeaturedPlaylistCard(onClick: () -> Unit) {
+private fun FeaturedPlaylistCard(
+    card: MoodBand,
+    onClick: () -> Unit,
+) {
     val sweep = rememberSweep(periodMillis = 4200, phase = 0f)
+    val background = remember(card) {
+        listOf(
+            lerp(Color.Black, card.end, 0.40f),
+            card.end,
+            lerp(Color.Black, card.start, 0.15f),
+        )
+    }
+    val dotColor = remember(card) { lerp(FeaturedDots, card.start, 0.45f) }
     Box(
         modifier = Modifier
             .fillMaxWidth()
             .height(196.dp)
             .clip(RoundedCornerShape(GlossyDimens.CornerHero))
-            .background(Brush.linearGradient(FeaturedBackground))
+            .background(Brush.linearGradient(background))
             .bounceClick(onClick = onClick),
     ) {
-        HalftoneDots(Modifier.fillMaxSize())
+        HalftoneDots(
+            modifier = Modifier.fillMaxSize(),
+            dotColor = dotColor,
+        )
         Canvas(Modifier.fillMaxSize()) {
             val x = -size.width * 0.4f + (sweep.value % 1f) * size.width * 1.8f
             drawRect(
@@ -387,14 +427,19 @@ private fun FeaturedPlaylistCard(onClick: () -> Unit) {
             verticalAlignment = Alignment.Bottom,
         ) {
             Text(
-                text = stringResource(R.string.featured_happy_title),
+                text = card.emoji,
+                fontSize = 26.sp,
+            )
+            Spacer(Modifier.width(10.dp))
+            Text(
+                text = stringResource(card.nameRes),
                 fontSize = 26.sp,
                 fontWeight = FontWeight.SemiBold,
                 color = Color.White,
             )
             Spacer(Modifier.width(16.dp))
             Text(
-                text = stringResource(R.string.featured_happy_subtitle),
+                text = stringResource(R.string.featured_subtitle),
                 modifier = Modifier.weight(1f),
                 textAlign = TextAlign.End,
                 fontSize = 12.sp,
@@ -406,7 +451,10 @@ private fun FeaturedPlaylistCard(onClick: () -> Unit) {
 }
 
 @Composable
-private fun HalftoneDots(modifier: Modifier = Modifier) {
+private fun HalftoneDots(
+    modifier: Modifier = Modifier,
+    dotColor: Color = FeaturedDots,
+) {
     Canvas(modifier) {
         val columns = 15
         val rows = 8
@@ -419,7 +467,7 @@ private fun HalftoneDots(modifier: Modifier = Modifier) {
                 val cy = stepY * (row + 0.5f)
                 val radius = stepX * (0.10f + 0.32f * progress)
                 drawCircle(
-                    color = FeaturedDots.copy(alpha = 0.30f + 0.55f * progress),
+                    color = dotColor.copy(alpha = 0.30f + 0.55f * progress),
                     radius = radius,
                     center = Offset(cx, cy),
                 )
@@ -435,8 +483,8 @@ private fun MagicStrip(
 ) {
     BoxWithConstraints(
         modifier = Modifier
-            .fillMaxWidth()
-            .height(56.dp)
+            .width(280.dp)
+            .height(64.dp)
             .clip(RoundedCornerShape(GlossyDimens.CornerPill))
             .background(Brush.horizontalGradient(MagicStripColors))
             .pointerInput(Unit) {
@@ -486,7 +534,6 @@ private fun MagicStrip(
                 ),
             )
         }
-        val bob = rememberEmojiFloat(periodMillis = 1400)
         val glow = rememberInfiniteTransition(label = "knobGlow").animateFloat(
             initialValue = 0.9f,
             targetValue = 1.3f,
@@ -496,11 +543,33 @@ private fun MagicStrip(
             ),
             label = "knobGlow",
         )
+        val isDragging = remember { mutableStateOf(false) }
+        val lift = remember { Animatable(0f) }
+        LaunchedEffect(isDragging.value) {
+            val target = if (isDragging.value) -36f else 0f
+            lift.animateTo(
+                targetValue = target,
+                animationSpec = spring(
+                    dampingRatio = Spring.DampingRatioMediumBouncy,
+                    stiffness = Spring.StiffnessMedium,
+                ),
+            )
+        }
         Box(
             modifier = Modifier
                 .offset(x = knobOffset)
                 .align(Alignment.CenterStart)
-                .size(knobSize),
+                .size(knobSize)
+                .pointerInput(Unit) {
+                    awaitEachGesture {
+                        val down = awaitFirstDown(requireUnconsumed = false)
+                        isDragging.value = true
+                        do {
+                            val event = awaitPointerEvent()
+                        } while (event.changes.any { it.pressed })
+                        isDragging.value = false
+                    }
+                },
             contentAlignment = Alignment.Center,
         ) {
             Box(
@@ -528,11 +597,16 @@ private fun MagicStrip(
             ) {
                 Text(
                     text = emoji,
-                    fontSize = 20.sp,
+                    fontSize = 22.sp,
+                    lineHeight = 22.sp,
+                    textAlign = TextAlign.Center,
+                    style = TextStyle(
+                        platformStyle = PlatformTextStyle(includeFontPadding = false),
+                    ),
                     modifier = Modifier.graphicsLayer {
                         scaleX = pop.value
                         scaleY = pop.value
-                        translationY = bob.value
+                        translationY = lift.value
                     },
                 )
             }
@@ -576,8 +650,7 @@ private fun QuickPlaylistCard(
             text = card.emoji,
             fontSize = 22.sp,
             modifier = Modifier
-                .align(Alignment.TopStart)
-                .padding(16.dp)
+                .align(Alignment.Center)
                 .graphicsLayer {
                     translationY = float.value
                     rotationZ = float.value * 1.5f

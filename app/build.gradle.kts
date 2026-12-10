@@ -1,6 +1,7 @@
 import org.gradle.api.DefaultTask
 import org.gradle.api.file.DirectoryProperty
 import org.gradle.api.file.RegularFileProperty
+import org.gradle.api.provider.ListProperty
 import org.gradle.api.provider.Property
 import org.gradle.api.tasks.Input
 import org.gradle.api.tasks.InputFile
@@ -40,7 +41,7 @@ plugins {
 
 abstract class GenerateProtoTask : DefaultTask() {
     @get:Input
-    abstract val protocUrl: Property<String>
+    abstract val protocUrls: ListProperty<String>
 
     @get:InputFile
     abstract val protoSourceFile: RegularFileProperty
@@ -63,19 +64,65 @@ abstract class GenerateProtoTask : DefaultTask() {
         outputDir.mkdirs()
 
         if (!protocFile.exists() || protocFile.length() == 0L) {
-            val url = protocUrl.get()
-            logger.lifecycle("Downloading protoc ${url.substringAfterLast('/')} from $url")
-            protocFile.parentFile.mkdirs()
-            val connection = URI(url).toURL().openConnection() as java.net.HttpURLConnection
-            connection.setRequestProperty("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36")
-            val responseCode = connection.responseCode
-            if (responseCode !in 200..299) {
-                throw GradleException("Failed to download protoc: Server returned HTTP response code $responseCode for URL: $url")
+            val urls = protocUrls.get()
+            if (urls.isEmpty()) {
+                throw GradleException("No protoc download URLs configured")
             }
-            connection.inputStream.use { input ->
-                protocFile.outputStream().use { output ->
-                    input.copyTo(output)
+            protocFile.parentFile.mkdirs()
+            val tempFile = protocFile.parentFile.resolve("${protocFile.name}.part")
+            var lastError: Exception? = null
+            var downloaded = false
+
+            outer@ for (url in urls) {
+                var attempt = 0
+                while (attempt < 3) {
+                    attempt++
+                    logger.lifecycle(
+                        "Downloading protoc ${url.substringAfterLast('/')} from $url (attempt $attempt/3)",
+                    )
+                    try {
+                        val connection = URI(url).toURL().openConnection() as java.net.HttpURLConnection
+                        connection.connectTimeout = 30_000
+                        connection.readTimeout = 60_000
+                        connection.setRequestProperty(
+                            "User-Agent",
+                            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
+                        )
+                        val responseCode = connection.responseCode
+                        if (responseCode !in 200..299) {
+                            throw GradleException(
+                                "Server returned HTTP response code $responseCode for URL: $url",
+                            )
+                        }
+                        connection.inputStream.use { input ->
+                            tempFile.outputStream().use { output ->
+                                input.copyTo(output)
+                            }
+                        }
+                        if (tempFile.renameTo(protocFile) || (protocFile.delete() && tempFile.renameTo(protocFile))) {
+                            downloaded = true
+                            break@outer
+                        }
+                        throw GradleException("Failed to move downloaded protoc into place")
+                    } catch (e: Exception) {
+                        lastError = e
+                        tempFile.delete()
+                        if (attempt < 3) {
+                            val backoffMs = 1_000L * attempt * attempt
+                            logger.warn(
+                                "protoc download failed (${e.message}); retrying in ${backoffMs}ms",
+                            )
+                            Thread.sleep(backoffMs)
+                        }
+                    }
                 }
+            }
+
+            if (!downloaded) {
+                throw GradleException(
+                    "Failed to download protoc after retries from $urls",
+                    lastError,
+                )
             }
             protocFile.setExecutable(true)
         }
@@ -294,7 +341,7 @@ android {
 
 val protocVersion = libs.versions.protobuf.get()
 
-fun getProtocUrl(): String {
+fun getProtocUrl(): List<String> {
     val os = System.getProperty("os.name").lowercase()
     val arch = System.getProperty("os.arch").lowercase()
 
@@ -312,15 +359,23 @@ fun getProtocUrl(): String {
         else -> "x86_64"
     }
 
-    return "https://repo1.maven.org/maven2/com/google/protobuf/protoc/$protocVersion/protoc-$protocVersion-$osName-$archName.exe"
+    val artifactPath =
+        "com/google/protobuf/protoc/$protocVersion/protoc-$protocVersion-$osName-$archName.exe"
+    // Maven Central rate-limits (HTTP 429) aggressively; try several mirrors in
+    // order so CI build downloads do not flake on a single overloaded host.
+    return listOf(
+        "https://repo.maven.apache.org/maven2/$artifactPath",
+        "https://repo1.maven.org/maven2/$artifactPath",
+        "https://maven-central.storage-download.googleapis.com/maven2/$artifactPath",
+    )
 }
 
 val protoDir = rootProject.file("metroproto")
 val protoFile = protoDir.resolve("listentogether.proto")
 
 val generateProto = if (protoFile.exists()) {
-    val protocUrl = getProtocUrl()
-    val protocFileName = URI(protocUrl).toURL().path.substringAfterLast('/')
+    val protocUrls = getProtocUrl()
+    val protocFileName = protocUrls.first().substringAfterLast('/')
 
     tasks.register<GenerateProtoTask>("generateProto") {
         group = "build"
@@ -328,7 +383,7 @@ val generateProto = if (protoFile.exists()) {
 
         protoSourceFile.set(protoFile)
         generatedSourcesDir.set(file("src/main/java"))
-        this.protocUrl.set(protocUrl)
+        this.protocUrls.set(protocUrls)
         protocExecutable.set(layout.buildDirectory.file("protoc/$protocFileName"))
     }
 } else {
