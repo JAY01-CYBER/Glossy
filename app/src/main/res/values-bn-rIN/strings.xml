@@ -319,6 +319,7 @@
     <string name="moods">Moods</string>
     <string name="moods_subtitle">Keep the music in sync with your mood</string>
     <string name="featured_playlist">Featured Playlist</string>
+    <string name="featured_subtitle">Fresh picks that match your vibe right now</string>
     <string name="featured_happy_title">Happy</string>
     <string name="featured_happy_subtitle">Upbeat and cheerful tunes to lift your spirits</string>
     <string name="magic_strip">Magic Strip</string>
@@ -329,4 +330,8 @@
     <string name="mood_hype">Hype</string>
     <string name="mood_focus">Focus</string>
     <string name="mood_sleep">Sleep</string>
+    <string name="mood_sad">Sad</string>
+    <string name="mood_melancholy">Melancholy</string>
+    <string name="mood_happy">Happy</string>
+    <string name="mood_euphoric">Euphoric</string>
 </resources>
