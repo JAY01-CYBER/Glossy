@@ -483,8 +483,8 @@ private fun MagicStrip(
 ) {
     BoxWithConstraints(
         modifier = Modifier
-            .width(220.dp)
-            .height(76.dp)
+            .width(280.dp)
+            .height(64.dp)
             .clip(RoundedCornerShape(GlossyDimens.CornerPill))
             .background(Brush.horizontalGradient(MagicStripColors))
             .pointerInput(Unit) {
