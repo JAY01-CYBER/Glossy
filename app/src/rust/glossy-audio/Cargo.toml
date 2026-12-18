@@ -1,0 +1,37 @@
+[package]
+name = "glossy-audio"
+version = "0.1.0"
+edition = "2021"
+description = "High-performance audio processing for Glossy"
+license = "GPL-3.0-or-later"
+
+[lib]
+name = "glossy_audio"
+crate-type = ["cdylib", "staticlib"]
+
+[dependencies]
+# SIMD optimizations for audio math
+simdeez = { version = "0.2", features = ["runtime_dispatch"] }
+
+# For JNI bindings
+jni = { version = "0.21", features = ["jni_21"] }
+
+# Logging (optional, for debugging)
+log = { version = "0.4", optional = true }
+android_logger = { version = "0.16", optional = true }
+
+[features]
+default = ["jni"]
+jni = ["jni", "log", "android_logger"]
+static = []
+
+[profile.release]
+lto = true
+opt-level = "z"
+codegen-units = 1
+panic = "abort"
+strip = true
+
+[profile.release-lto]
+inherits = "release"
+lto = "fat"

@@ -179,9 +179,29 @@ enum class GreetingAnimation {
     // will show instead of which download it is.
     BOHO_HOME,
     STREET_MARKET,
+
+    /** A custom MP4/GIF the listener imported from their device. */
+    CUSTOM,
 }
 
 val GreetingAnimationKey = stringPreferencesKey("greetingAnimation")
+
+/**
+ * Absolute path, inside the app's own files directory, of a greeting animation
+ * the listener imported.
+ *
+ * Kept beside [GreetingAnimationKey] rather than folded into it because the
+ * choice and the file are separate facts: the choice can fall back to the
+ * built-in clips while the imported file stays where it is, ready for the next
+ * time it is picked.
+ */
+val CustomGreetingAnimationPathKey = stringPreferencesKey("custom_greeting_animation_path")
+
+/**
+ * What the imported greeting animation is called on the picker, taken from the
+ * file's own name.
+ */
+val CustomGreetingAnimationNameKey = stringPreferencesKey("custom_greeting_animation_name")
 
 /**
  * How far the greeting clip shows through the card's wash, 0.1..1.

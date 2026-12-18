@@ -11,6 +11,9 @@ import android.app.Activity
 import android.content.Context
 import android.content.Intent
 import android.os.Build
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -25,6 +28,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.Image
@@ -32,11 +36,15 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
@@ -69,6 +77,8 @@ import com.jay.glossy.LocalPlayerAwareWindowInsets
 import com.jay.glossy.constants.CanvasCornerSizeKey
 import com.jay.glossy.constants.CanvasStyle
 import com.jay.glossy.constants.CanvasStyleKey
+import com.jay.glossy.constants.CustomGreetingAnimationNameKey
+import com.jay.glossy.constants.CustomGreetingAnimationPathKey
 import com.jay.glossy.constants.DefaultCanvasCornerSize
 import com.jay.glossy.constants.MaxCanvasCornerSize
 import com.jay.glossy.constants.MinCanvasCornerSize
@@ -78,6 +88,10 @@ import com.jay.glossy.constants.CanvasOnMobileDataKey
 import com.jay.glossy.constants.CanvasPreloadKey
 import com.jay.glossy.constants.CanvasThumbnailAnimationKey
 import com.jay.glossy.constants.SpotlightCanvasKey
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.File
 import com.jay.glossy.constants.ChipSortTypeKey
 import com.jay.glossy.constants.CropAlbumArtKey
 import com.jay.glossy.constants.DefaultOpenTabKey
@@ -202,6 +216,17 @@ fun AppearanceSettings(
         GreetingAnimationKey,
         defaultValue = GreetingAnimation.OFF,
     )
+    // Custom greeting animation path and name
+    val (customGreetingAnimationPath, onCustomGreetingAnimationPathChange) =
+        rememberPreference(
+            CustomGreetingAnimationPathKey,
+            defaultValue = "",
+        )
+    val (customGreetingAnimationName, onCustomGreetingAnimationNameChange) =
+        rememberPreference(
+            CustomGreetingAnimationNameKey,
+            defaultValue = "",
+        )
     // How strongly the chosen clip shows through the card's wash. Sits beside
     // the clip picker because the two are one decision: which loop, and how
     // loud it is behind the greeting.
@@ -211,6 +236,41 @@ fun AppearanceSettings(
             defaultValue = DefaultGreetingAnimationOpacity,
         )
     var showGreetingAnimationDialog by rememberSaveable { mutableStateOf(false) }
+
+    // Import custom greeting animation
+    val scope = rememberCoroutineScope()
+    val importGreetingAnimation =
+        rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+            if (uri == null) return@rememberLauncherForActivityResult
+            val originalName = uri.lastPathSegment?.substringAfterLast('/').orEmpty()
+            val extension = originalName.substringAfterLast('.', "").lowercase()
+            if (extension !in setOf("mp4", "gif", "mov", "webm")) {
+                Toast.makeText(activity, "Unsupported format. Pick an MP4, GIF, MOV, or WebM file.", Toast.LENGTH_LONG).show()
+                return@rememberLauncherForActivityResult
+            }
+            scope.launch {
+                val imported =
+                    withContext(Dispatchers.IO) {
+                        runCatching {
+                            val target = File(activity.filesDir, "greeting_animation.$extension")
+                            activity.contentResolver.openInputStream(uri)?.use { input ->
+                                target.outputStream().use { output -> input.copyTo(output) }
+                            } ?: error("The picker handed back a file that cannot be opened")
+                            target
+                        }.getOrNull()
+                    }
+                if (imported == null) {
+                    Toast.makeText(activity, "Failed to import animation", Toast.LENGTH_LONG).show()
+                } else {
+                    onCustomGreetingAnimationPathChange(imported.absolutePath)
+                    onCustomGreetingAnimationNameChange(originalName.ifBlank { imported.name })
+                    // Importing is the whole intent of the tap, so the animation it
+                    // brought becomes the chosen one rather than waiting for a
+                    // second tap on its own row.
+                    onGreetingAnimationChange(GreetingAnimation.CUSTOM)
+                }
+            }
+        }
 
     val (enableHighRefreshRate, onEnableHighRefreshRateChange) =
         rememberPreference(
@@ -599,23 +659,114 @@ fun AppearanceSettings(
     }
     
     if (showGreetingAnimationDialog) {
-        EnumDialog(
+        DefaultDialog(
             onDismiss = { showGreetingAnimationDialog = false },
-            onSelect = {
-                onGreetingAnimationChange(it)
-                showGreetingAnimationDialog = false
-            },
-            title = "Greeting section animation",
-            current = greetingAnimation,
-            values = GreetingAnimation.entries.toList(),
-            valueText = { greetingAnimationLabel(it) },
-            valueDescription = {
-                when (it) {
-                    GreetingAnimation.OFF -> "The plain card, no video"
-                    else -> "Loops behind the greeting and your name"
+            title = { Text("Greeting section animation") },
+        ) {
+            Column(modifier = Modifier.padding(16.dp)) {
+                // Import custom animation - sits at the top like the font import
+                Surface(
+                    onClick = {
+                        importGreetingAnimation.launch("video/*,image/gif")
+                        showGreetingAnimationDialog = false
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            painter = painterResource(R.drawable.upload),
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary
+                        )
+                        Spacer(modifier = Modifier.width(16.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Upload your own animation",
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                text = "An MP4, GIF, MOV, or WebM from your device. It is copied into the app.",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        if (greetingAnimation == GreetingAnimation.CUSTOM) {
+                            Icon(
+                                painter = painterResource(R.drawable.check),
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(24.dp)
+                            )
+                        }
+                    }
                 }
-            },
-        )
+
+                HorizontalDivider(
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.15f)
+                )
+
+                // Built-in options
+                GreetingAnimation.entries.forEach { animation ->
+                    val isSelected = greetingAnimation == animation
+                    Surface(
+                        onClick = {
+                            onGreetingAnimationChange(animation)
+                            showGreetingAnimationDialog = false
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 14.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            RadioButton(
+                                selected = isSelected,
+                                onClick = null,
+                                colors = RadioButtonDefaults.colors(
+                                    selectedColor = MaterialTheme.colorScheme.primary
+                                )
+                            )
+                            Spacer(modifier = Modifier.width(16.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = greetingAnimationLabel(animation),
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                Text(
+                                    text = when (animation) {
+                                        GreetingAnimation.OFF -> "The plain card, no video"
+                                        else -> "Loops behind the greeting and your name"
+                                    },
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                    }
+                }
+
+                // Show current custom animation name if one is imported
+                if (customGreetingAnimationName.isNotBlank() && greetingAnimation != GreetingAnimation.CUSTOM) {
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text(
+                        text = "Custom animation imported: $customGreetingAnimationName",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(horizontal = 16.dp)
+                    )
+                }
+            }
+        }
     }
 
     if (showAppIconDialog) {
@@ -1425,6 +1576,7 @@ fun AppearanceSettings(
                                 GreetingAnimation.OFF -> "Off — the plain card"
                                 GreetingAnimation.BOHO_HOME -> "Reddish tree"
                                 GreetingAnimation.STREET_MARKET -> "Sunset samurai"
+                                GreetingAnimation.CUSTOM -> if (customGreetingAnimationName.isNotBlank()) customGreetingAnimationName else "Your animation"
                             }
                         )
                     },
@@ -2964,6 +3116,7 @@ private fun greetingAnimationLabel(animation: GreetingAnimation): String =
         GreetingAnimation.OFF -> "Off (plain card)"
         GreetingAnimation.BOHO_HOME -> "Reddish tree"
         GreetingAnimation.STREET_MARKET -> "Sunset samurai"
+        GreetingAnimation.CUSTOM -> "Your animation"
     }
 
 /**
