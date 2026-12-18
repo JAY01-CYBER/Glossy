@@ -6,6 +6,7 @@ import androidx.media3.common.C
 import androidx.media3.common.audio.AudioProcessor
 import androidx.media3.common.util.UnstableApi
 import timber.log.Timber
+import java.lang.ref.Cleaner
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 
@@ -170,14 +171,11 @@ class VolumeNormalizationAudioProcessor : AudioProcessor {
         return outputBuffer
     }
 
-    override fun finalize() {
-        try {
-            if (nativePtr != 0L) {
-                nativeDestroy(nativePtr)
-                nativePtr = 0
-            }
-        } finally {
-            super.finalize()
+    private val cleaner = Cleaner.create()
+    private val cleanable = cleaner.register(this) {
+        if (nativePtr != 0L) {
+            nativeDestroy(nativePtr)
+            nativePtr = 0
         }
     }
 }

@@ -20,10 +20,9 @@ package com.jay.glossy.playback.audio
 import androidx.media3.common.C
 import androidx.media3.common.audio.AudioProcessor
 import androidx.media3.common.util.UnstableApi
+import java.lang.ref.Cleaner
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
-import kotlin.math.maxOf
-import kotlin.math.abs
 
 @UnstableApi
 class StereoWidenerAudioProcessor : AudioProcessor {
@@ -157,14 +156,49 @@ class StereoWidenerAudioProcessor : AudioProcessor {
         inputEnded = true
     }
 
-    override fun finalize() {
-        try {
-            if (nativePtr != 0L) {
-                nativeDestroy(nativePtr)
-                nativePtr = 0
-            }
-        } finally {
-            super.finalize()
+    private val cleaner = Cleaner.create()
+    private val cleanable = cleaner.register(this) {
+        if (nativePtr != 0L) {
+            nativeDestroy(nativePtr)
+            nativePtr = 0
         }
+    }
+
+    companion object {
+        private val EMPTY_BUFFER: ByteBuffer =
+            ByteBuffer.allocateDirect(0).order(ByteOrder.nativeOrder())
+        
+        // Load native library
+        init {
+            try {
+                System.loadLibrary("glossy_audio")
+            } catch (e: UnsatisfiedLinkError) {
+                // Library not available, will fall back to Kotlin implementation
+            }
+        }
+
+        // Native method declarations
+        @Suppress("UNUSED_PARAMETER")
+        external fun nativeCreate(): Long
+        @Suppress("UNUSED_PARAMETER")
+        external fun nativeConfigure(ptr: Long, sampleRate: Int, channelCount: Int, encoding: Int): Boolean
+        @Suppress("UNUSED_PARAMETER")
+        external fun nativeSetWidth(ptr: Long, width: Float)
+        @Suppress("UNUSED_PARAMETER")
+        external fun nativeQueueInput(ptr: Long, inputBuffer: ByteArray)
+        @Suppress("UNUSED_PARAMETER")
+        external fun nativeGetOutput(ptr: Long): ByteArray
+        @Suppress("UNUSED_PARAMETER")
+        external fun nativeQueueEndOfStream(ptr: Long)
+        @Suppress("UNUSED_PARAMETER")
+        external fun nativeIsEnded(ptr: Long): Boolean
+        @Suppress("UNUSED_PARAMETER")
+        external fun nativeFlush(ptr: Long)
+        @Suppress("UNUSED_PARAMETER")
+        external fun nativeReset(ptr: Long)
+        @Suppress("UNUSED_PARAMETER")
+        external fun nativeIsActive(ptr: Long): Boolean
+        @Suppress("UNUSED_PARAMETER")
+        external fun nativeDestroy(ptr: Long)
     }
 }
