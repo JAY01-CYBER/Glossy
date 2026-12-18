@@ -342,6 +342,72 @@ tasks.configureEach {
     }
 }
 
+// ============================================================================
+// Rust NDK Build Integration
+// ============================================================================
+
+val rustTargets = listOf("aarch64-linux-android", "armv7-linux-androideabi", "x86_64-linux-android", "i686-linux-android")
+
+val rustBuild = tasks.register("buildRust") {
+    group = "build"
+    description = "Build Rust libraries for Android via cargo-ndk"
+    doLast {
+        val cargoNdk = System.getenv("CARGO_NDK") ?: "cargo-ndk"
+        val ndkHome = System.getenv("ANDROID_NDK_HOME") ?: System.getenv("ANDROID_SDK_ROOT")?.let { "$it/ndk/$(ls $it/ndk | sort -V | tail -1)" } ?: ""
+        val androidHome = System.getenv("ANDROID_SDK_ROOT") ?: ""
+        
+        if (ndkHome.isBlank() && androidHome.isBlank()) {
+            logger.warn("Android NDK not found. Skipping Rust build. Set ANDROID_NDK_HOME or ANDROID_SDK_ROOT.")
+            return@doLast
+        }
+        
+        // Set up environment
+        val env = mapOf(
+            "ANDROID_NDK_HOME" to ndkHome,
+            "ANDROID_SDK_ROOT" to androidHome,
+            "CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER" to "$ndkHome/toolchains/llvm/prebuilt/$(uname -s | tr '[:upper:]' '[:lower:]')-$(uname -m)/bin/aarch64-linux-android35-clang",
+            "CARGO_TARGET_ARMV7_LINUX_ANDROIDEABI_LINKER" to "$ndkHome/toolchains/llvm/prebuilt/$(uname -s | tr '[:upper:]' '[:lower:]')-$(uname -m)/bin/armv7a-linux-androideabi35-clang",
+            "CARGO_TARGET_X86_64_LINUX_ANDROID_LINKER" to "$ndkHome/toolchains/llvm/prebuilt/$(uname -s | tr '[:upper:]' '[:lower:]')-$(uname -m)/bin/x86_64-linux-android35-clang",
+            "CARGO_TARGET_I686_LINUX_ANDROID_LINKER" to "$ndkHome/toolchains/llvm/prebuilt/$(uname -s | tr '[:upper:]' '[:lower:]')-$(uname -m)/bin/i686-linux-android35-clang",
+        )
+        
+        val rustDir = file("src/rust")
+        val jniLibsDir = file("src/main/jniLibs")
+        jniLibsDir.mkdirs()
+        
+        listOf("glossy-audio", "glossy-lyrics").forEach { crateName ->
+            val crateDir = rustDir.resolve(crateName)
+            if (!crateDir.exists()) {
+                logger.warn("Rust crate $crateName not found at $crateDir")
+                return@forEach
+            }
+            
+            // Build for each target
+            rustTargets.forEach { target ->
+                val targetDir = crateDir.resolve("target").resolve(target).resolve("release")
+                val libName = "lib${crateName.replace("-", "_")}.so"
+                val srcLib = targetDir.resolve(libName)
+                val dstDir = jniLibsDir.resolve(target.replace("linux-android", "").replace("androideabi", ""))
+                val dstLib = dstDir.resolve(libName)
+                
+                if (srcLib.exists()) {
+                    dstDir.mkdirs()
+                    srcLib.copyTo(dstLib, true)
+                    logger.lifecycle("Copied $libName for $target to $dstDir")
+                }
+            }
+        }
+    }
+}
+
+// Ensure Rust build runs before compile tasks
+tasks.configureEach {
+    if (name.startsWith("compile") || name.startsWith("assemble")) {
+        dependsOn(rustBuild)
+        generateProto?.let { dependsOn(it) }
+    }
+}
+
 ksp {
     arg("room.schemaLocation", "$projectDir/schemas")
 }
