@@ -73,6 +73,7 @@ import com.jay.glossy.spotify.SpotifyTokenLoginScreen
 import com.jay.glossy.spotify.SpotifyPlaylistScreen
 
 import com.jay.glossy.ui.screens.wrapped.WrappedScreen
+import com.jay.glossy.ui.screens.library.ImportExportPlaylistsScreen
 import com.jay.glossy.utils.rememberEnumPreference
 import com.jay.glossy.utils.rememberPreference
 
@@ -176,6 +177,10 @@ fun NavGraphBuilder.navigationBuilder(
 
     composable("stats") {
         StatsScreen(navController)
+    }
+
+    composable("import_export_playlists") {
+        ImportExportPlaylistsScreen(navController)
     }
 
     composable("mood_and_genres") {

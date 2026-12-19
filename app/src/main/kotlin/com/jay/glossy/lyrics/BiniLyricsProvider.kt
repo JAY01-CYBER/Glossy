@@ -165,7 +165,31 @@ object BiniLyricsProvider : LyricsProvider {
     private fun formatLrcTime(sec: Float): String {
         val mm = (sec / 60).toInt()
         val ss = sec % 60
-        val ssStr = String.format(Locale.US, "%05.2f", ss) 
+        val ssStr = String.format(Locale.US, "%05.2f", ss)
         return String.format(Locale.US, "%02d:%s", mm, ssStr)
+    }
+
+    override fun getSupportedLanguageCodes(): List<String> {
+        return listOf("zh", "en", "ja", "ko", "th", "vi", "id", "tl", "ms", "ru", "fr", "de", "es", "it", "pt")
+    }
+
+    override fun getLanguageNames(): Map<String, String> {
+        return mapOf(
+            "zh" to "Chinese (Simplified)",
+            "en" to "English",
+            "ja" to "Japanese",
+            "ko" to "Korean",
+            "th" to "Thai",
+            "vi" to "Vietnamese",
+            "id" to "Indonesian",
+            "tl" to "Tagalog",
+            "ms" to "Malay",
+            "ru" to "Russian",
+            "fr" to "French",
+            "de" to "German",
+            "es" to "Spanish",
+            "it" to "Italian",
+            "pt" to "Portuguese",
+        )
     }
 }

@@ -169,4 +169,127 @@
     <string name="go_to_playlist">Go to Playlist</string>
     <string name="go_to_album">Go to Album</string>
     <string name="go_to_artist">Go to Artist</string>
+    <!-- Playlist import/export -->
+    <string name="playlist_import_export">Import/Export Playlists</string>
+    <string name="playlist_import">Import Playlist</string>
+    <string name="playlist_export">Export Playlist</string>
+    <string name="playlist_import_format">Format</string>
+    <string name="playlist_import_format_json">JSON</string>
+    <string name="playlist_import_format_csv">CSV</string>
+    <string name="playlist_import_format_m3u">M3U</string>
+    <string name="playlist_import_format_pls">PLS</string>
+    <string name="playlist_import_format_xspf">XSPF</string>
+    <string name="playlist_import_source">Source</string>
+    <string name="playlist_import_source_spotify">Spotify</string>
+    <string name="playlist_import_source_apple_music">Apple Music</string>
+    <string name="playlist_import_source_youtube_music">YouTube Music</string>
+    <string name="playlist_import_source_tidal">Tidal</string>
+    <string name="playlist_import_source_deezer">Deezer</string>
+    <string name="playlist_import_source_soundcloud">SoundCloud</string>
+    <string name="playlist_import_source_local">Local File</string>
+    <string name="playlist_export_format">Format</string>
+    <string name="playlist_export_format_json">JSON</string>
+    <string name="playlist_export_format_csv">CSV</string>
+    <string name="playlist_export_format_m3u">M3U</string>
+    <string name="playlist_export_format_pls">PLS</string>
+    <string name="playlist_export_format_xspf">XSPF</string>
+    <string name="playlist_export_share">Share</string>
+    <string name="playlist_import_success">Import successful</string>
+    <string name="playlist_import_failed">Import failed</string>
+    <string name="playlist_export_success">Export successful</string>
+    <string name="playlist_export_failed">Export failed</string>
+    <string name="playlist_no_playlists_to_export">No playlists to export</string>
+    <string name="playlist_select_playlist_to_export">Select playlist to export</string>
+    <string name="playlist_export_format_description">Choose the format for exporting your playlist</string>
+    <string name="playlist_import_format_description">Choose the format for importing your playlist</string>
+    <string name="playlist_import_source_description">Select the source of the playlist to import</string>
+    <string name="playlist_import">Import</string>
+    <string name="playlist_export">Export</string>
+    <string name="playlist_cancel">Cancel</string>
+
+    <!-- Local Recommendations -->
+    <string name="enable_local_recommendations">Enable local recommendations</string>
+    <string name="enable_local_recommendations_desc">Suggest songs based on your listening habits, analyzed on-device</string>
+    <string name="local_recommendations_reset">Reset recommendations</string>
+    <string name="local_recommendations_reset_desc">Clear all listening history and start fresh</string>
+    <string name="recommendation_model_version">Model version %1$s</string>
+
+    <!-- Lyrics Settings -->
+    <string name="lyrics_translation_enabled">Enable lyrics translation</string>
+    <string name="lyrics_translation_enabled_desc">Translate lyrics to your preferred language using AI</string>
+    <string name="lyrics_translation_language">Translation language</string>
+    <string name="lyrics_translation_language_desc">Choose the target language for translated lyrics</string>
+    <string name="lyrics_translation_mode">Translation mode</string>
+    <string name="lyrics_translation_mode_desc">How to handle non-Latin scripts in translated lyrics</string>
+    <string name="lyrics_translation_mode_translate">Translate only</string>
+    <string name="lyrics_translation_mode_translate_desc">Translate lyrics to the target language</string>
+    <string name="lyrics_translation_mode_translate_and_romanise">Translate and romanise</string>
+    <string name="lyrics_translation_mode_translate_and_romanise_desc">Translate and convert non-Latin scripts to Latin characters</string>
+    <string name="lyrics_translation_mode_romanise_only">Romanise only</string>
+    <string name="lyrics_translation_mode_romanise_only_desc">Convert original lyrics to Latin characters without translation</string>
+    <string name="lyrics_romanize_as_main">Show romanised as main lyrics</string>
+    <string name="lyrics_romanize_as_main_desc">Display romanised lyrics instead of original when available</string>
+    <string name="lyrics_romanize_cyrillic_by_line">Romanise Cyrillic line-by-line</string>
+    <string name="lyrics_romanize_cyrillic_by_line_desc">Apply romanisation per line for better sync with timestamps</string>
+
+    <!-- Language names for translation selection -->
+    <string name="language_en">English</string>
+    <string name="language_es">Spanish</string>
+    <string name="language_fr">French</string>
+    <string name="language_de">German</string>
+    <string name="language_it">Italian</string>
+    <string name="language_pt">Portuguese</string>
+    <string name="language_ru">Russian</string>
+    <string name="language_ja">Japanese</string>
+    <string name="language_ko">Korean</string>
+    <string name="language_zh">Chinese (Simplified)</string>
+    <string name="language_zh_TW">Chinese (Traditional)</string>
+    <string name="language_ar">Arabic</string>
+    <string name="language_hi">Hindi</string>
+    <string name="language_bn">Bengali</string>
+    <string name="language_pa">Punjabi</string>
+    <string name="language_tr">Turkish</string>
+    <string name="language_vi">Vietnamese</string>
+    <string name="language_th">Thai</string>
+    <string name="language_id">Indonesian</string>
+    <string name="language_pl">Polish</string>
+    <string name="language_nl">Dutch</string>
+    <string name="language_sv">Swedish</string>
+    <string name="language_uk">Ukrainian</string>
+    <string name="language_tl">Tagalog</string>
+    <string name="language_ms">Malay</string>
+    <string name="language_ta">Tamil</string>
+    <string name="language_te">Telugu</string>
+    <string name="language_kn">Kannada</string>
+    <string name="language_ml">Malayalam</string>
+    <string name="language_gu">Gujarati</string>
+    <string name="language_ur">Urdu</string>
+    <string name="language_fa">Persian</string>
+    <string name="language_am">Amharic</string>
+    <string name="language_sw">Swahili</string>
+
+    <!-- Script types for reference -->
+    <string name="script_latin">Latin</string>
+    <string name="script_cyrillic">Cyrillic</string>
+    <string name="script_chinese">Chinese</string>
+    <string name="script_japanese">Japanese</string>
+    <string name="script_korean">Korean</string>
+    <string name="script_arabic">Arabic</string>
+    <string name="script_devanagari">Devanagari</string>
+    <string name="script_bengali">Bengali</string>
+    <string name="script_gurmukhi">Gurmukhi</string>
+    <string name="script_persian">Persian</string>
+    <string name="script_telugu">Telugu</string>
+    <string name="script_tamil">Tamil</string>
+    <string name="script_kannada">Kannada</string>
+    <string name="script_malayalam">Malayalam</string>
+    <string name="script_gujarati">Gujarati</string>
+
+    <!-- AI Translation Errors -->
+    <string name="ai_error_api_key_required">API key is required for translation</string>
+    <string name="ai_error_no_lyrics">No lyrics available to translate</string>
+    <string name="ai_error_lyrics_empty">Lyrics are empty</string>
+    <string name="ai_error_language_required">Target language is required</string>
+    <string name="ai_error_translation_failed">Translation failed. Please try again.</string>
+    <string name="ai_error_unknown">An unknown error occurred</string>
 </resources>

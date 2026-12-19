@@ -22,7 +22,6 @@ import androidx.media3.common.audio.AudioProcessor
 import androidx.media3.common.util.UnstableApi
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
-import kotlin.math.maxOf
 import kotlin.math.abs
 
 @UnstableApi
@@ -157,14 +156,14 @@ class StereoWidenerAudioProcessor : AudioProcessor {
         inputEnded = true
     }
 
-    override fun finalize() {
+    override fun close() {
         try {
             if (nativePtr != 0L) {
                 nativeDestroy(nativePtr)
                 nativePtr = 0
             }
         } finally {
-            super.finalize()
+            super.close()
         }
     }
 }

@@ -1,31 +1,39 @@
 package com.jay.glossy.cast
 
-import com.jay.glossy.R
-
 import android.content.Context
 import androidx.media3.cast.CastPlayer
-import androidx.media3.cast.SessionAvailabilityListener
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
+import com.jay.glossy.cast.protocol.*
 import com.google.android.gms.cast.framework.CastContext
 import com.google.android.gms.cast.framework.CastState
 import com.google.android.gms.cast.framework.CastStateListener
+import com.google.android.gms.cast.framework.SessionAvailabilityListener
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
 import timber.log.Timber
 
 /**
  * Manages Google Cast integration for the music player.
  * Handles switching between local ExoPlayer and remote CastPlayer.
+ *
+ * This class now uses the protocol abstraction layer to support multiple casting protocols
+ * (Google Cast, F-Cast, Sonos, DLNA) with a fallback ordering of Google Cast → F-Cast → Sonos → DLNA.
  */
 class CastManager(
     private val context: Context
 ) : SessionAvailabilityListener, CastStateListener {
 
+    private val protocolManager = ProtocolManager(context, CoroutineScope(Dispatchers.Main))
+
     private var castContext: CastContext? = null
     private var castPlayer: CastPlayer? = null
 
+    // Expose protocol manager state flows as CastManager state flows
     private val _isCasting = MutableStateFlow(false)
     val isCasting: StateFlow<Boolean> = _isCasting.asStateFlow()
 
@@ -35,24 +43,34 @@ class CastManager(
     private var onCastSessionStarted: ((CastPlayer) -> Unit)? = null
     private var onCastSessionEnded: (() -> Unit)? = null
 
+    private var initJob: kotlinx.coroutines.Job? = null
+
     /**
-     * Initialize the Cast context. Should be called when the activity is created.
+     * Initialize the Cast context and protocol manager. Should be called when the activity is created.
      * This is safe to call even if Google Play Services is not available.
+     * @suppress "DEPRECATION" - Google Cast SDK deprecation is expected and handled
      */
     @Suppress("DEPRECATION")
     fun initialize() {
         try {
             castContext = CastContext.getSharedInstance(context)
             castContext?.addCastStateListener(this)
-            
-            // Using deprecated constructor and setSessionAvailabilityListener as the new
-            // CastPlayer.Builder API requires a local player which we don't use in this architecture
-            castPlayer = CastPlayer(castContext!!)
-            castPlayer?.setSessionAvailabilityListener(this)
-            
-            _castState.value = castContext?.castState ?: CastState.NO_DEVICES_AVAILABLE
-            
-            Timber.d("CastManager initialized successfully")
+
+            // Initialize protocol manager which handles fallback ordering
+            initJob = CoroutineScope(Dispatchers.Main).launch {
+                protocolManager.initialize()
+                // Sync protocol manager state flows with CastManager state flows
+                protocolManager.isCasting.collectLatest { _isCasting.value = it }
+                protocolManager.castState?.collectLatest { castState ->
+                    _castState.value = when (castState) {
+                        1 -> CastState.CONNECTED
+                        2 -> CastState.CONNECTING
+                        else -> CastState.NO_DEVICES_AVAILABLE
+                    }
+                }
+            }
+
+            Timber.d("CastManager initialized successfully with protocol management")
         } catch (e: Exception) {
             Timber.e(e, "Failed to initialize CastManager - Cast may not be available on this device")
             castContext = null
@@ -105,6 +123,46 @@ class CastManager(
             player.prepare()
             player.play()
         }
+
+        // Also delegate to protocol manager for multi-protocol support
+        protocolManager.loadMedia(
+            mediaItems.map { convertToCastMediaItem(it) },
+            startIndex = startIndex,
+            startPositionMs = startPositionMs
+        )
+    }
+
+    /**
+     * Convert a MediaItem to a CastMediaItem (protocol-agnostic).
+     */
+    private fun convertToCastMediaItem(mediaItem: MediaItem): CastMediaItem {
+        // Extract metadata from MediaItem
+        val title = mediaItem.title
+        val artist = mediaItem.artist ?: ""
+        val albumTitle = mediaItem.album ?: null
+        val artworkUrl = mediaItem.albumArtworkUri?.toString()
+        val durationMs = mediaItem.durationMillis
+        val mediaId = mediaItem.mediaId ?: ""
+
+        // Build stream URL
+        val streamUrl = mediaItem.dataSource.let { dataSource ->
+            when {
+                dataSource is android.net.Uri -> dataSource.toString()
+                is String -> dataSource
+                else -> ""
+            }
+        }
+
+        return CastMediaItem(
+            mediaId = mediaId,
+            streamUrl = streamUrl,
+            contentType = "audio/mp4",
+            title = title,
+            artist = artist,
+            albumTitle = albumTitle,
+            artworkUrl = artworkUrl,
+            durationMs = durationMs
+        )
     }
 
     /**
@@ -145,6 +203,8 @@ class CastManager(
      */
     @Suppress("DEPRECATION")
     fun release() {
+        protocolManager.stopDiscovery()
+        initJob?.cancel()
         castContext?.removeCastStateListener(this)
         castPlayer?.setSessionAvailabilityListener(null)
         castPlayer?.release()

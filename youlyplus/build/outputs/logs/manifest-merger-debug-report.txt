@@ -1,16 +1,16 @@
 -- Merging decision tree log ---
 manifest
-ADDED from C:\Users\Chikku\Downloads\Glossy-test-master\youlyplus\build\intermediates\tmp\ProcessLibraryManifest\debug\tempAndroidManifest1344148302481518854.xml:2:13-83
-INJECTED from C:\Users\Chikku\Downloads\Glossy-test-master\youlyplus\build\intermediates\tmp\ProcessLibraryManifest\debug\tempAndroidManifest1344148302481518854.xml:2:13-83
+ADDED from E:\Glossy-main\youlyplus\build\intermediates\tmp\ProcessLibraryManifest\debug\tempAndroidManifest1528570959792138460.xml:2:13-83
+INJECTED from E:\Glossy-main\youlyplus\build\intermediates\tmp\ProcessLibraryManifest\debug\tempAndroidManifest1528570959792138460.xml:2:13-83
 	package
-		INJECTED from C:\Users\Chikku\Downloads\Glossy-test-master\youlyplus\build\intermediates\tmp\ProcessLibraryManifest\debug\tempAndroidManifest1344148302481518854.xml
+		INJECTED from E:\Glossy-main\youlyplus\build\intermediates\tmp\ProcessLibraryManifest\debug\tempAndroidManifest1528570959792138460.xml
 	xmlns:android
-		ADDED from C:\Users\Chikku\Downloads\Glossy-test-master\youlyplus\build\intermediates\tmp\ProcessLibraryManifest\debug\tempAndroidManifest1344148302481518854.xml:2:23-81
+		ADDED from E:\Glossy-main\youlyplus\build\intermediates\tmp\ProcessLibraryManifest\debug\tempAndroidManifest1528570959792138460.xml:2:23-81
 uses-sdk
-INJECTED from C:\Users\Chikku\Downloads\Glossy-test-master\youlyplus\build\intermediates\tmp\ProcessLibraryManifest\debug\tempAndroidManifest1344148302481518854.xml reason: use-sdk injection requested
-INJECTED from C:\Users\Chikku\Downloads\Glossy-test-master\youlyplus\build\intermediates\tmp\ProcessLibraryManifest\debug\tempAndroidManifest1344148302481518854.xml
-INJECTED from C:\Users\Chikku\Downloads\Glossy-test-master\youlyplus\build\intermediates\tmp\ProcessLibraryManifest\debug\tempAndroidManifest1344148302481518854.xml
+INJECTED from E:\Glossy-main\youlyplus\build\intermediates\tmp\ProcessLibraryManifest\debug\tempAndroidManifest1528570959792138460.xml reason: use-sdk injection requested
+INJECTED from E:\Glossy-main\youlyplus\build\intermediates\tmp\ProcessLibraryManifest\debug\tempAndroidManifest1528570959792138460.xml
+INJECTED from E:\Glossy-main\youlyplus\build\intermediates\tmp\ProcessLibraryManifest\debug\tempAndroidManifest1528570959792138460.xml
 	android:targetSdkVersion
-		INJECTED from C:\Users\Chikku\Downloads\Glossy-test-master\youlyplus\build\intermediates\tmp\ProcessLibraryManifest\debug\tempAndroidManifest1344148302481518854.xml
+		INJECTED from E:\Glossy-main\youlyplus\build\intermediates\tmp\ProcessLibraryManifest\debug\tempAndroidManifest1528570959792138460.xml
 	android:minSdkVersion
-		INJECTED from C:\Users\Chikku\Downloads\Glossy-test-master\youlyplus\build\intermediates\tmp\ProcessLibraryManifest\debug\tempAndroidManifest1344148302481518854.xml
+		INJECTED from E:\Glossy-main\youlyplus\build\intermediates\tmp\ProcessLibraryManifest\debug\tempAndroidManifest1528570959792138460.xml
