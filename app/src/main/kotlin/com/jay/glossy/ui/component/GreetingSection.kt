@@ -63,6 +63,8 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
 import androidx.media3.ui.PlayerView
 import com.jay.glossy.R
+import com.jay.glossy.constants.CustomGreetingAnimationNameKey
+import com.jay.glossy.constants.CustomGreetingAnimationPathKey
 import com.jay.glossy.constants.DefaultGreetingAnimationOpacity
 import com.jay.glossy.constants.GreetingAnimation
 import com.jay.glossy.constants.GreetingAnimationKey
@@ -103,6 +105,15 @@ fun GreetingSection(userName: String) {
         GreetingAnimationKey,
         defaultValue = GreetingAnimation.OFF,
     )
+    // Custom animation path and name
+    val (customAnimationPath) = rememberPreference(
+        CustomGreetingAnimationPathKey,
+        defaultValue = "",
+    )
+    val (customAnimationName) = rememberPreference(
+        CustomGreetingAnimationNameKey,
+        defaultValue = "",
+    )
     // The listener's own strength for the clip, chosen in Settings › Appearance.
     // Applied to the video alone so the gradient, the wash and the type keep the
     // contrast they were tuned for.
@@ -142,6 +153,7 @@ fun GreetingSection(userName: String) {
                 GreetingVideoLoop(
                     animation = greetingAnimation,
                     opacity = greetingOpacity,
+                    customPath = if (greetingAnimation == GreetingAnimation.CUSTOM) customAnimationPath else "",
                     modifier = Modifier
                         .fillMaxSize()
                         .clip(cardShape),
@@ -201,17 +213,30 @@ fun GreetingSection(userName: String) {
 private fun GreetingVideoLoop(
     animation: GreetingAnimation,
     opacity: Float,
+    customPath: String = "",
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
-    val rawRes = when (animation) {
-        GreetingAnimation.BOHO_HOME -> R.raw.greeting_boho
-        GreetingAnimation.STREET_MARKET -> R.raw.greeting_market
+
+    val mediaItem = when (animation) {
+        GreetingAnimation.BOHO_HOME -> {
+            MediaItem.fromUri(RawResourceDataSource.buildRawResourceUri(R.raw.greeting_boho))
+        }
+        GreetingAnimation.STREET_MARKET -> {
+            MediaItem.fromUri(RawResourceDataSource.buildRawResourceUri(R.raw.greeting_market))
+        }
+        GreetingAnimation.CUSTOM -> {
+            if (customPath.isNotBlank()) {
+                MediaItem.fromUri(customPath)
+            } else {
+                return
+            }
+        }
         GreetingAnimation.OFF -> return
     }
 
-    val exoPlayer = remember(rawRes) {
+    val exoPlayer = remember(mediaItem) {
         // Two of the bundled clips ship with their own audio track. Turning the
         // volume down only silences the output: the track is still decoded and
         // ExoPlayer still asks for audio focus. Deselecting the audio type is
@@ -229,7 +254,7 @@ private fun GreetingVideoLoop(
             .setAudioAttributes(AudioAttributes.DEFAULT, /* handleAudioFocus= */ false)
             .build()
             .apply {
-                setMediaItem(MediaItem.fromUri(RawResourceDataSource.buildRawResourceUri(rawRes)))
+                setMediaItem(mediaItem)
                 repeatMode = Player.REPEAT_MODE_ONE
                 volume = 0f
                 playWhenReady = true

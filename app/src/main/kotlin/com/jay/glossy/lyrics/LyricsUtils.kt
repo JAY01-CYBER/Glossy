@@ -49,40 +49,65 @@ private val BACKGROUND_REGEX = "^\\{bg\\}".toRegex()
 
 @Suppress("RegExpRedundantEscape")
 object LyricsUtils {
+    // Load native library
+    init {
+        try {
+            System.loadLibrary("glossy_lyrics")
+        } catch (e: UnsatisfiedLinkError) {
+            // Library not available, will use Kotlin fallback
+        }
+    }
+
+    // Native method declarations
+    @Suppress("UNUSED_PARAMETER")
+    external fun nativeParseLyrics(lyrics: String): String
+    @Suppress("UNUSED_PARAMETER")
+    external fun nativeCleanTitleForSearch(title: String): String
+    @Suppress("UNUSED_PARAMETER")
+    external fun nativeFilterLyricsCreditLines(lyrics: String): String
+
     fun cleanTitleForSearch(title: String): String {
-        return title.replace(Regex("\\s*[(\\[].*?[)\\]]"), "").trim()
+        return try {
+            nativeCleanTitleForSearch(title)
+        } catch (e: UnsatisfiedLinkError) {
+            title.replace(Regex("\\s*[(\\[].*?[)\\]]"), "").trim()
+        }
     }
 
     fun filterLyricsCreditLines(lyrics: String): String {
-        return lyrics.lines().filter { line ->
-            // Strip leading bracketed/braced content, version tags, and timestamps
-            // Handles [00:00.00], {agent:v1}, {bg}, [bg: ...], v1: etc.
-            var textContent = line.trim()
-            
-            // Repeatedly strip prefixes while they match common patterns
-            var stripping = true
-            while (stripping) {
-                val prevLength = textContent.length
-                textContent = textContent
-                    .replaceFirst(Regex("^\\[\\d\\d:\\d\\d\\.\\d{2,3}\\]"), "")
-                    .replaceFirst(Regex("^\\{agent:[^}]+\\}"), "")
-                    .replaceFirst(Regex("^\\{bg\\}"), "")
-                    .replaceFirst(Regex("^\\[bg:.*\\]"), "")
-                    .replaceFirst(Regex("^v\\d+:"), "")
-                    .trim()
-                stripping = textContent.length < prevLength
-            }
+        return try {
+            nativeFilterLyricsCreditLines(lyrics)
+        } catch (e: UnsatisfiedLinkError) {
+            lyrics.lines().filter { line ->
+                // Strip leading bracketed/braced content, version tags, and timestamps
+                // Handles [00:00.00], {agent:v1}, {bg}, [bg: ...], v1: etc.
+                var textContent = line.trim()
+                
+                // Repeatedly strip prefixes while they match common patterns
+                var stripping = true
+                while (stripping) {
+                    val prevLength = textContent.length
+                    textContent = textContent
+                        .replaceFirst(Regex("^\\[\\d\\d:\\d\\d\\.\\d{2,3}\\]"), "")
+                        .replaceFirst(Regex("^\\{agent:[^}]+\\}"), "")
+                        .replaceFirst(Regex("^\\{bg\\}"), "")
+                        .replaceFirst(Regex("^\\[bg:.*\\]"), "")
+                        .replaceFirst(Regex("^v\\d+:"), "")
+                        .trim()
+                    stripping = textContent.length < prevLength
+                }
 
-            val lowerText = textContent.lowercase(Locale.getDefault())
-            
-            val isCredit = lowerText.startsWith("synced by") ||
-                    lowerText.startsWith("lyrics by") ||
-                    lowerText.startsWith("music by") ||
-                    lowerText.startsWith("arranged by") ||
-                    (lowerText.startsWith("[") && lowerText.endsWith("]") && lowerText.length < 40 && lowerText.contains("synced by"))
-            
-            !isCredit
-        }.joinToString("\n")
+                val lowerText = textContent.lowercase(Locale.getDefault())
+                
+                val isCredit = lowerText.startsWith("synced by") ||
+                        lowerText.startsWith("lyrics by") ||
+                        lowerText.startsWith("music by") ||
+                        lowerText.startsWith("arranged by") ||
+                        (lowerText.startsWith("[") && lowerText.endsWith("]") && lowerText.length < 40 && lowerText.contains("synced by"))
+                
+                !isCredit
+            }.joinToString("\n")
+        }
     }
 
     private val KANA_ROMAJI_MAP: Map<String, String> = mapOf(
@@ -460,6 +485,17 @@ object LyricsUtils {
     }
 
     fun parseLyrics(lyrics: String): List<LyricsEntry> {
+        return try {
+            val json = nativeParseLyrics(lyrics)
+            // Parse JSON back to LyricsEntry list
+            parseLyricsFromJson(json)
+        } catch (e: UnsatisfiedLinkError) {
+            // Fallback to Kotlin implementation
+            parseLyricsKotlin(lyrics)
+        }
+    }
+
+    private fun parseLyricsKotlin(lyrics: String): List<LyricsEntry> {
         if (lyrics.isBlank()) return emptyList()
 
         // Fast unescape
@@ -514,6 +550,43 @@ object LyricsUtils {
                 else -> parseStandardLyrics(lines)
             },
         )
+    }
+
+    private fun parseLyricsFromJson(json: String): List<LyricsEntry> {
+        // Simple JSON parsing for LyricsEntry
+        // This is a basic implementation - in production you'd use kotlinx.serialization
+        val list = mutableListOf<LyricsEntry>()
+        try {
+            val jsonArray = org.json.JSONArray(json)
+            for (i in 0 until jsonArray.length()) {
+                val obj = jsonArray.getJSONObject(i)
+                val time = obj.getLong("time")
+                val text = obj.getString("text")
+                val isBackground = obj.optBoolean("isBackground", false)
+                val agent = obj.optString("agent", "").takeIf { it.isNotBlank() }
+                
+                var words: List<WordTimestamp>? = null
+                if (obj.has("words") && !obj.isNull("words")) {
+                    val wordsArray = obj.getJSONArray("words")
+                    words = mutableListOf()
+                    for (j in 0 until wordsArray.length()) {
+                        val wObj = wordsArray.getJSONObject(j)
+                        words!!.add(WordTimestamp(
+                            text = wObj.getString("word"),
+                            startTime = wObj.getDouble("startTime"),
+                            endTime = wObj.getDouble("endTime"),
+                            hasTrailingSpace = wObj.optBoolean("hasTrailingSpace", true)
+                        ))
+                    }
+                }
+                
+                list.add(LyricsEntry(time, text, words, agent, isBackground))
+            }
+        } catch (e: Exception) {
+            // If JSON parsing fails, return empty list
+            return emptyList()
+        }
+        return list
     }
 
     // A stamp only starts a new line when what precedes it is neither a line
