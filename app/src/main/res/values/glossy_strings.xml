@@ -225,7 +225,6 @@
     <string name="lyrics_translation_mode_translate_and_romanise_desc">Translate and convert non-Latin scripts to Latin characters</string>
     <string name="lyrics_translation_mode_romanise_only">Romanise only</string>
     <string name="lyrics_translation_mode_romanise_only_desc">Convert original lyrics to Latin characters without translation</string>
-    <string name="lyrics_romanize_as_main">Show romanised lyrics as main</string>
     <string name="lyrics_romanize_cyrillic_by_line">Romanise Cyrillic line-by-line</string>
 
     <!-- Language names for translation selection -->
