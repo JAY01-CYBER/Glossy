@@ -208,7 +208,7 @@ class GoogleCastProtocol(
         stopDiscoveryInternal()
     }
 
-    override suspend fun connect(device: CastDevice) {
+    override suspend fun connect(device: CastDevice): Boolean {
         // Select the route for the specified device
         val route = findRouteForDevice(device)
         if (route != null) {
@@ -216,9 +216,11 @@ class GoogleCastProtocol(
             mediaRouter?.selectRoute(route, MediaRouter.CALLBACK_FLAG_REQUEST_DISCOVERY)
             _isConnecting.value = true
             _listeners.forEach { it.onConnectionStarted(device) }
+            return true
         } else {
             Timber.w("No suitable route found for Google Cast device: ${device.name}")
             _listeners.forEach { it.onConnectionFailed(device, "No suitable route found") }
+            return false
         }
     }
 

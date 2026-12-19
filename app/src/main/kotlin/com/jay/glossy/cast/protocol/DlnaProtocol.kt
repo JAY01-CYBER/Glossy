@@ -96,7 +96,7 @@ class DlnaProtocol(
         ssdpDiscovery?.stopDiscovery()
     }
 
-    override suspend fun connect(device: CastDevice) {
+    override suspend fun connect(device: CastDevice): Boolean {
         Timber.d("Connecting to DLNA device: ${device.name}")
         _connectedDevice = device.copyConnecting(true)
         _isConnecting.value = true
@@ -106,7 +106,7 @@ class DlnaProtocol(
             _isConnecting.value = false
             _connectedDevice = _connectedDevice?.copyConnecting(false)
             _listeners.forEach { it.onConnectionFailed(device, "No UPnP controller available") }
-            return
+            return false
         }
 
         _isCasting.value = true
@@ -114,6 +114,7 @@ class DlnaProtocol(
         _connectedDevice = device.copyConnected(true)
         Timber.d("Connected to DLNA device: ${device.name}")
         _listeners.forEach { it.onConnectionSucceeded(device) }
+        return true
     }
 
     override suspend fun disconnect() {

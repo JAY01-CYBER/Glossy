@@ -170,14 +170,14 @@ class VolumeNormalizationAudioProcessor : AudioProcessor {
         return outputBuffer
     }
 
-    override fun close() {
+    override fun release() {
         try {
             if (nativePtr != 0L) {
                 nativeDestroy(nativePtr)
                 nativePtr = 0
             }
         } finally {
-            super.close()
+            super.release()
         }
     }
 }

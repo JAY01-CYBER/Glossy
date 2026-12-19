@@ -96,7 +96,7 @@ class SonosProtocol(
         ssdpDiscovery?.stopDiscovery()
     }
 
-    override suspend fun connect(device: CastDevice) {
+    override suspend fun connect(device: CastDevice): Boolean {
         Timber.d("Connecting to Sonos device: ${device.name}")
         _connectedDevice = device.copyConnecting(true)
         _isConnecting.value = true
@@ -106,7 +106,7 @@ class SonosProtocol(
             _isConnecting.value = false
             _connectedDevice = _connectedDevice?.copyConnecting(false)
             _listeners.forEach { it.onConnectionFailed(device, "No Sonos HTTP controller available") }
-            return
+            return false
         }
 
         _isCasting.value = true
@@ -114,6 +114,7 @@ class SonosProtocol(
         _connectedDevice = device.copyConnected(true)
         Timber.d("Connected to Sonos device: ${device.name}")
         _listeners.forEach { it.onConnectionSucceeded(device) }
+        return true
     }
 
     override suspend fun disconnect() {

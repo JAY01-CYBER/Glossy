@@ -592,7 +592,7 @@ object LyricsTranslationHelper {
     private fun latiniseChinese(text: String): String {
         // Placeholder: in a real implementation, use a pinyin library
         // This would convert Chinese characters to pinyin with tone marks
-        text.replace(Regex("\\[.*?\\]"), "").replace(Regex("\\{.*?\\}"), "")
+        return text.replace(Regex("\\[.*?\\]"), "").replace(Regex("\\{.*?\\}"), "")
     }
 
     /**
@@ -600,7 +600,7 @@ object LyricsTranslationHelper {
      */
     private fun latiniseJapanese(text: String): String {
         // Placeholder: convert kana to romaji
-        text
+        return text
     }
 
     /**
@@ -608,7 +608,7 @@ object LyricsTranslationHelper {
      */
     private fun latiniseKorean(text: String): String {
         // Placeholder: convert hangul to romaja
-        text
+        return text
     }
 
     /**
@@ -616,7 +616,7 @@ object LyricsTranslationHelper {
      */
     private fun arabicToLatin(text: String): String {
         // Placeholder: basic transliteration
-        text
+        return text
     }
 
     /**
@@ -624,7 +624,7 @@ object LyricsTranslationHelper {
      */
     private fun indianScriptToLatin(text: String, script: String): String {
         // Placeholder: basic transliteration
-        when (script) {
+        return when (script) {
             "hi" -> text
             "bn" -> text
             "pa" -> text
@@ -642,7 +642,7 @@ object LyricsTranslationHelper {
      */
     private fun persianToLatin(text: String): String {
         // Placeholder: basic transliteration
-        text
+        return text
     }
 
     /**
@@ -650,7 +650,7 @@ object LyricsTranslationHelper {
      */
     private fun tagalogToLatin(text: String): String {
         // Placeholder: basic transliteration
-        text
+        return text
     }
 
     /**
@@ -658,7 +658,7 @@ object LyricsTranslationHelper {
      */
     private fun malayToLatin(text: String): String {
         // Placeholder: basic transliteration
-        text
+        return text
     }
 
     sealed class TranslationStatus {
