@@ -1065,7 +1065,7 @@ fun HomeScreen(
                         // The card is the greeting and the name only: the top
                         // bar above it already carries the account and Listen
                         // Together actions.
-                        GreetingSection(userName = finalName)
+                        GreetingSection(userName = finalName, glassBackdrop = glassBackdrop)
                     }
                 }
 
