@@ -203,8 +203,6 @@
     <string name="playlist_export_format_description">Choose the format for exporting your playlist</string>
     <string name="playlist_import_format_description">Choose the format for importing your playlist</string>
     <string name="playlist_import_source_description">Select the source of the playlist to import</string>
-    <string name="playlist_import">Import</string>
-    <string name="playlist_export">Export</string>
     <string name="playlist_cancel">Cancel</string>
 
     <!-- Local Recommendations -->
