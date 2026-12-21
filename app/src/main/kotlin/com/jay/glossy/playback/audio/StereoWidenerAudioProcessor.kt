@@ -156,14 +156,12 @@ class StereoWidenerAudioProcessor : AudioProcessor {
         inputEnded = true
     }
 
-    override fun finalize() {
-        try {
-            if (nativePtr != 0L) {
-                nativeDestroy(nativePtr)
-                nativePtr = 0
-            }
-        } finally {
-            super.finalize()
+    /** Releases the native processor state. Idempotent; call after the owning player is released. */
+    @Synchronized
+    fun release() {
+        if (nativePtr != 0L) {
+            nativeDestroy(nativePtr)
+            nativePtr = 0L
         }
     }
 }

@@ -1207,10 +1207,12 @@ class MusicService :
 
                 player.removeListener(this)
                 sleepTimer?.let { player.removeListener(it) }
-                playerNormalizationProcessors.remove(player)
+                val oldNormalizationProcessor = playerNormalizationProcessors.remove(player)
                 playerSilenceProcessors.remove(player)
-                playerStereoWideners.remove(player)
+                val oldStereoWidener = playerStereoWideners.remove(player)
                 player.release()
+                oldNormalizationProcessor?.release()
+                oldStereoWidener?.release()
 
                 val newPlayer = createExoPlayer()
                 newPlayer.addListener(this@MusicService)
@@ -4517,12 +4519,14 @@ class MusicService :
         mediaSession?.release()
         player.removeListener(this)
         sleepTimer?.let { player.removeListener(it) }
-        playerNormalizationProcessors.remove(player)
+        val oldNormalizationProcessor = playerNormalizationProcessors.remove(player)
         playerSilenceProcessors.remove(player)
-        playerStereoWideners.remove(player)
+        val oldStereoWidener = playerStereoWideners.remove(player)
         controllerFuture?.let { MediaController.releaseFuture(it) }
         controllerFuture = null
         player.release()
+        oldNormalizationProcessor?.release()
+        oldStereoWidener?.release()
         scope.cancel()
         super.onDestroy()
         shutdownDeferred.complete(Unit)
@@ -5083,9 +5087,11 @@ class MusicService :
             secPlayer.playWhenReady = true
         } catch (e: Exception) {
             Timber.tag(TAG).e(e, "Failed to prepare secondary player for crossfade")
-            playerNormalizationProcessors.remove(secPlayer)
-            playerStereoWideners.remove(secPlayer)
+            val secNormalizationProcessor = playerNormalizationProcessors.remove(secPlayer)
+            val secStereoWidener = playerStereoWideners.remove(secPlayer)
             secPlayer.release()
+            secNormalizationProcessor?.release()
+            secStereoWidener?.release()
             secondaryPlayer = null
             return
         }
@@ -5202,11 +5208,14 @@ class MusicService :
     }
 
     private fun cleanupCrossfade(fadingPlayerSessionId: Int = C.AUDIO_SESSION_ID_UNSET) {
-        fadingPlayer?.let { playerNormalizationProcessors.remove(it) }
-        fadingPlayer?.let { playerStereoWideners.remove(it) }
-        fadingPlayer?.stop()
-        fadingPlayer?.clearMediaItems()
-        fadingPlayer?.release()
+        val fading = fadingPlayer
+        val normalizationProcessor = fading?.let { playerNormalizationProcessors.remove(it) }
+        val stereoWidener = fading?.let { playerStereoWideners.remove(it) }
+        fading?.stop()
+        fading?.clearMediaItems()
+        fading?.release()
+        normalizationProcessor?.release()
+        stereoWidener?.release()
         fadingPlayer = null
         isCrossfading = false
         applyEffectiveVolume()
