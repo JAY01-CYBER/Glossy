@@ -41,6 +41,8 @@ data class LosslessStream(
     val expiresInSeconds: Int = LOSSLESS_DEFAULT_EXPIRY_SECONDS,
     /** `Arcod`, `Kuwo`, or empty when the source module did not say. */
     val provider: String = "",
+    /** Byte length of the master when the source reported it, else 0. */
+    val contentLength: Long = 0,
 ) {
     /** The container Media3's extractors expect for [codec]. */
     val mimeType: String
@@ -146,6 +148,7 @@ private data class AddonSource(
  *   "bitDepth": 24,
  *   "sampleRate": 96000,
  *   "bitrate": 2304000,
+ *   "contentLength": 40802970,
  *   "expiresInSeconds": 3600
  * }
  * ```
@@ -235,8 +238,20 @@ object LosslessSource {
     @Volatile
     private var addonProbeAt: Long = 0L
 
-    /** Bounded so a long queue cannot grow it without limit. */
-    private val cache = LinkedHashMap<String, Entry>()
+    /** Bounded so a long queue cannot grow it without limit; least-recently-used goes first. */
+    private val cache =
+        object : LinkedHashMap<String, Entry>(0, 0.75f, true) {
+            override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Entry>): Boolean =
+                size > MAX_CACHED
+        }
+
+    /**
+     * Tracks whose master just failed to play, held until the timestamp shown.
+     * A dead FLAC URL is not fixed by asking the source again; after a repeated
+     * failure the lane stays off for a while so playback falls back to YouTube
+     * instead of retrying the same master.
+     */
+    private val suspendedUntil = LinkedHashMap<String, Long>()
 
     private data class Entry(val stream: LosslessStream, val expiresAt: Long)
 
@@ -269,7 +284,49 @@ object LosslessSource {
         addonProbe = null
         addonProbeAt = 0L
         synchronized(cache) { cache.clear() }
+        synchronized(suspendedUntil) { suspendedUntil.clear() }
     }
+
+    /**
+     * Drops the cached master for [videoId] so the next resolve asks the
+     * source again. Called on every playback error; a suspension set by
+     * [suspendFor] is left in place.
+     */
+    fun forget(videoId: String) {
+        synchronized(cache) { cache.remove(videoId) }
+    }
+
+    /**
+     * Stops offering a master for [videoId] for [durationMs] after playback
+     * failed repeatedly on a stream this source handed over. The next resolve
+     * returns null, letting Lossless fall back to YouTube's best stream instead
+     * of replaying the dead master.
+     */
+    fun suspendFor(videoId: String, durationMs: Long = FAILURE_SUSPENSION_MS) {
+        val now = System.currentTimeMillis()
+        val until = now + durationMs.coerceAtLeast(0L)
+        synchronized(suspendedUntil) {
+            if (suspendedUntil.size >= MAX_SUSPENDED && videoId !in suspendedUntil) {
+                suspendedUntil.entries.removeAll { it.value <= now }
+                if (suspendedUntil.size >= MAX_SUSPENDED) {
+                    suspendedUntil.keys.firstOrNull()?.let(suspendedUntil::remove)
+                }
+            }
+            suspendedUntil[videoId] = until
+        }
+    }
+
+    private fun suspensionRemainingMs(videoId: String): Long =
+        synchronized(suspendedUntil) {
+            val until = suspendedUntil[videoId] ?: return 0L
+            val remaining = until - System.currentTimeMillis()
+            if (remaining <= 0L) {
+                suspendedUntil.remove(videoId)
+                0L
+            } else {
+                remaining
+            }
+        }
 
     /** The host to name in settings, so a URL need not be shown. */
     fun hostOf(url: String): String? = url.trim().toHttpUrlOrNull()?.host
@@ -294,6 +351,10 @@ object LosslessSource {
     ): LosslessStream? =
         withContext(Dispatchers.IO) {
             val track = title?.takeIf { it.isNotBlank() } ?: videoId
+            if (suspensionRemainingMs(videoId) > 0L) {
+                record(track, "Skipped after a repeated playback failure")
+                return@withContext null
+            }
             cached(videoId)?.let {
                 record(track, "${it.summary()} (cached)")
                 return@withContext it
@@ -349,9 +410,6 @@ object LosslessSource {
 
     private fun remember(videoId: String, stream: LosslessStream) {
         synchronized(cache) {
-            if (cache.size >= MAX_CACHED) {
-                cache.keys.firstOrNull()?.let { cache.remove(it) }
-            }
             // A minute of slack, so a cached URL is never handed out as it expires.
             val lifetime = (stream.expiresInSeconds - 60).coerceAtLeast(30) * 1000L
             cache[videoId] = Entry(stream, System.currentTimeMillis() + lifetime)
@@ -776,6 +834,9 @@ object LosslessSource {
             expiresInSeconds = objects.firstNotNullOfOrNull {
                 it.int("expiresInSeconds", "expiresIn", "expires_in")
             } ?: defaultExpirySeconds,
+            contentLength = objects.firstNotNullOfOrNull {
+                it.long("contentLength", "content_length", "fileSize", "file_size", "size")
+            }?.takeIf { it > 0L } ?: 0L,
         )
     }
 
@@ -823,6 +884,12 @@ object LosslessSource {
             raw.toIntOrNull() ?: raw.toDoubleOrNull()?.toInt()
         }
 
+    private fun JsonObject.long(vararg keys: String): Long? =
+        keys.firstNotNullOfOrNull { key ->
+            val raw = (this[key] as? JsonPrimitive)?.contentOrNull?.trim() ?: return@firstNotNullOfOrNull null
+            raw.toLongOrNull() ?: raw.toDoubleOrNull()?.toLong()
+        }
+
     private val NESTED = listOf("stream", "data", "track")
 
     /** A row needs a real title match; artist and runtime only order the rest. */
@@ -830,5 +897,7 @@ object LosslessSource {
 
     private const val TAG = "LosslessSource"
 
-    private const val MAX_CACHED = 48
+    private const val MAX_CACHED = 512
+    private const val MAX_SUSPENDED = 256
+    private const val FAILURE_SUSPENSION_MS = 10 * 60 * 1000L
 }

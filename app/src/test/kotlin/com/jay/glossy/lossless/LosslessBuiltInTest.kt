@@ -129,6 +129,133 @@ class LosslessBuiltInTest {
     }
 
     @Test
+    fun `arcod search reads quality fields and skips rows that are not streamable`() {
+        val body =
+            """
+            {
+              "success": true,
+              "data": {
+                "tracks": {
+                  "items": [
+                    {
+                      "item": {
+                        "id": 1,
+                        "title": "Hi-res Track",
+                        "duration": 200,
+                        "streamable": true,
+                        "hires": true,
+                        "hires_streamable": true,
+                        "maximum_bit_depth": 24,
+                        "maximum_sampling_rate": 96,
+                        "performer": { "name": "Artist" }
+                      }
+                    },
+                    {
+                      "id": "2",
+                      "title": "CD Track",
+                      "duration": 200,
+                      "streamable": true,
+                      "hires": false,
+                      "maximum_bit_depth": 16,
+                      "maximum_sampling_rate": 44.1,
+                      "artists": [{ "name": "Artist" }]
+                    },
+                    {
+                      "id": 3,
+                      "title": "24-bit flagged as lossless",
+                      "duration": 180,
+                      "streamable": true,
+                      "hires": false,
+                      "maximum_bit_depth": "24",
+                      "maximum_sampling_rate": "48",
+                      "performer": { "name": "Artist" }
+                    },
+                    {
+                      "id": 4,
+                      "title": "Unavailable master",
+                      "duration": 200,
+                      "streamable": false,
+                      "hires": true,
+                      "maximum_bit_depth": 24,
+                      "maximum_sampling_rate": 96,
+                      "performer": { "name": "Artist" }
+                    }
+                  ]
+                }
+              }
+            }
+            """.trimIndent()
+
+        val rows = LosslessMatch.parseArcodSearch(body)
+        assertNotNull(rows)
+        val parsed = rows!!
+        assertEquals(3, parsed.size)
+
+        assertEquals("1", parsed[0].id)
+        assertTrue(parsed[0].hiRes)
+        assertEquals(96_000, parsed[0].sampleRateHz)
+
+        assertEquals("2", parsed[1].id)
+        assertFalse(parsed[1].hiRes)
+        assertEquals(44_100, parsed[1].sampleRateHz)
+
+        assertEquals("3", parsed[2].id)
+        assertTrue("24-bit is hi-res even when the flag is false", parsed[2].hiRes)
+        assertEquals(48_000, parsed[2].sampleRateHz)
+    }
+
+    @Test
+    fun `arcod search skips multichannel masters the player cannot render`() {
+        val body =
+            """
+            {
+              "success": true,
+              "data": {
+                "tracks": {
+                  "items": [
+                    {
+                      "item": {
+                        "id": 1,
+                        "title": "Surround Mix",
+                        "duration": 200,
+                        "streamable": true,
+                        "maximum_channel_count": 6,
+                        "maximum_bit_depth": 24,
+                        "maximum_sampling_rate": 96,
+                        "performer": { "name": "Artist" }
+                      }
+                    },
+                    {
+                      "item": {
+                        "id": 2,
+                        "title": "Stereo Mix",
+                        "duration": 200,
+                        "streamable": true,
+                        "maximum_channel_count": 2,
+                        "maximum_bit_depth": 24,
+                        "maximum_sampling_rate": 96,
+                        "performer": { "name": "Artist" }
+                      }
+                    },
+                    {
+                      "id": 3,
+                      "title": "String channel count",
+                      "duration": 180,
+                      "streamable": true,
+                      "maximum_channel_count": "6",
+                      "performer": { "name": "Artist" }
+                    }
+                  ]
+                }
+              }
+            }
+            """.trimIndent()
+
+        val parsed = LosslessMatch.parseArcodSearch(body)!!
+        assertEquals(listOf("2"), parsed.map { it.id })
+    }
+
+    @Test
     fun `arcod search rejects failed or malformed payloads`() {
         assertNull(LosslessMatch.parseArcodSearch("not json"))
         assertNull(LosslessMatch.parseArcodSearch("""{"success":false}"""))
@@ -296,6 +423,44 @@ class LosslessBuiltInTest {
     }
 
     @Test
+    fun `ranking prefers a hi-res master and the highest sample rate`() {
+        val ranked =
+            LosslessMatch.rank(
+                listOf(
+                    candidate("cd", "Blinding Lights", "The Weeknd", 200, sampleRateHz = 44_100),
+                    candidate(
+                        "hi-res 44",
+                        "Blinding Lights",
+                        "The Weeknd",
+                        200,
+                        hiRes = true,
+                        sampleRateHz = 44_100,
+                    ),
+                    candidate(
+                        "hi-res 96",
+                        "Blinding Lights",
+                        "The Weeknd",
+                        200,
+                        hiRes = true,
+                        sampleRateHz = 96_000,
+                    ),
+                    candidate(
+                        "hi-res 48",
+                        "Blinding Lights",
+                        "The Weeknd",
+                        200,
+                        hiRes = true,
+                        sampleRateHz = 48_000,
+                    ),
+                ),
+                "Blinding Lights",
+                "The Weeknd",
+                200,
+            )
+        assertEquals(listOf("hi-res 96", "hi-res 48", "hi-res 44", "cd"), ranked.map { it.id })
+    }
+
+    @Test
     fun `ranking keeps a requested live version and matches feature credits`() {
         val live =
             LosslessMatch.rank(
@@ -372,6 +537,8 @@ class LosslessBuiltInTest {
         artist: String,
         durationSeconds: Int,
         version: String = "",
+        hiRes: Boolean = false,
+        sampleRateHz: Int = 0,
     ): LosslessCandidate =
         LosslessCandidate(
             provider = BuiltInProvider.ARCOD,
@@ -383,6 +550,8 @@ class LosslessBuiltInTest {
             kuwoBitrate = "2000",
             kuwoTime = "1",
             kuwoSign = "0123456789abcdef0123456789abcdef",
+            hiRes = hiRes,
+            sampleRateHz = sampleRateHz,
         )
 
     private fun flacHeader(

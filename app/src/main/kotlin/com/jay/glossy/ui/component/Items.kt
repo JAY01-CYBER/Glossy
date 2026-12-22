@@ -343,6 +343,20 @@ fun TiledListRows(content: @Composable () -> Unit) {
 }
 
 /**
+ * Draws [content] with its list rows and grid cards painted as glass tiles
+ * while Liquid Glass is enabled, leaving the ordinary ghost rows untouched
+ * when it is off.
+ */
+@Composable
+fun GlassTiledListRows(content: @Composable () -> Unit) {
+    if (LocalGlassBackdrop.current != null) {
+        TiledListRows(content)
+    } else {
+        content()
+    }
+}
+
+/**
  * The colour list rows write their text in, or null to follow the theme.
  *
  * Every ordinary list is drawn on a surface the theme chose, so the scheme's own
@@ -618,24 +632,42 @@ fun GridItem(
     )
     // The artwork is the card: a floating, softly shadowed tile instead of a
     // grey box drawn behind it.
+    val glassBackdrop = LocalGlassBackdrop.current
+    val glassCard = LocalListRowsTiled.current && glassBackdrop != null
+    val glassTint = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.58f)
     Column(
-        modifier = if (fillMaxWidth) {
-            modifier
-                .padding(horizontal = 6.dp, vertical = 8.dp)
-                .graphicsLayer {
-                    scaleX = cardScale
-                    scaleY = cardScale
-                }
-                .fillMaxWidth()
-        } else {
-            modifier
-                .padding(horizontal = 6.dp, vertical = 8.dp)
-                .graphicsLayer {
-                    scaleX = cardScale
-                    scaleY = cardScale
-                }
-                .width(gridHeight * thumbnailRatio)
-        }
+        modifier = (
+            if (fillMaxWidth) {
+                modifier
+                    .padding(horizontal = 6.dp, vertical = 8.dp)
+                    .graphicsLayer {
+                        scaleX = cardScale
+                        scaleY = cardScale
+                    }
+                    .fillMaxWidth()
+            } else {
+                modifier
+                    .padding(horizontal = 6.dp, vertical = 8.dp)
+                    .graphicsLayer {
+                        scaleX = cardScale
+                        scaleY = cardScale
+                    }
+                    .width(gridHeight * thumbnailRatio)
+            }
+        ).then(
+            if (glassBackdrop != null && glassCard) {
+                Modifier
+                    .clip(CardThumbnailShape)
+                    .liquidGlassSurface(
+                        backdrop = glassBackdrop,
+                        shape = CardThumbnailShape,
+                        tint = glassTint,
+                    )
+                    .padding(8.dp)
+            } else {
+                Modifier
+            },
+        )
     ) {
         BoxWithConstraints(
             contentAlignment = Alignment.Center,

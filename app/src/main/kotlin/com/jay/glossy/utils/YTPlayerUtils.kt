@@ -602,7 +602,10 @@ object YTPlayerUtils {
             audioConfig,
             videoDetails,
             playbackTracking,
-            format,
+            // When a master is played, the format describes the master rather
+            // than the YouTube stream it replaced: its byte length, bitrate and
+            // sample rate are what the player caches and the badge reports.
+            if (lossless != null) losslessFormat(lossless) else format,
             lossless?.url ?: streamUrl,
             streamLifetime,
             streamClient = if (lossless != null) LOSSLESS_CLIENT else successClient ?: "unknown",
@@ -649,7 +652,7 @@ object YTPlayerUtils {
             bitrate = stream.bitrate,
             width = null,
             height = null,
-            contentLength = null,
+            contentLength = stream.contentLength.takeIf { it > 0L },
             quality = "LOSSLESS",
             fps = null,
             qualityLabel = null,

@@ -244,7 +244,7 @@ fun AppearanceSettings(
     // Import custom greeting animation
     val scope = rememberCoroutineScope()
     val importGreetingAnimation =
-        rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
             if (uri == null) return@rememberLauncherForActivityResult
             scope.launch {
                 when (val result = withContext(Dispatchers.IO) { copyGreetingAnimation(activity, uri) }) {
@@ -663,7 +663,10 @@ fun AppearanceSettings(
             },
             // The picker opens over the app; the dialog stays underneath so the
             // imported filename lands right in view when the picker comes back.
-            onImport = { importGreetingAnimation.launch("video/*,image/gif") },
+            // OpenDocument takes a MIME list through EXTRA_MIME_TYPES; GetContent
+            // only accepts a single type, so "video/*,image/gif" was read as one
+            // invalid type and pickers hid every file, GIFs included.
+            onImport = { importGreetingAnimation.launch(arrayOf("video/*", "image/gif")) },
             onDismiss = { showGreetingAnimationDialog = false },
         )
     }

@@ -26,6 +26,9 @@ import okhttp3.Request
 import okhttp3.Response
 import timber.log.Timber
 
+/** Glossy's audio processor chain supports mono and stereo; wider masters fall back to YouTube. */
+private const val MAX_SUPPORTED_CHANNELS = 2
+
 /**
  * The STREAMINFO block of a FLAC stream, read from the first 42 bytes.
  *
@@ -105,6 +108,10 @@ internal data class LosslessCandidate(
     val kuwoBitrate: String = "",
     val kuwoTime: String = "",
     val kuwoSign: String = "",
+    /** Whether the row advertises a hi-res master (24-bit or higher). */
+    val hiRes: Boolean = false,
+    /** The row's maximum sample rate in hertz, or 0 when it did not say. */
+    val sampleRateHz: Int = 0,
 )
 
 internal data class BuiltInResult(
@@ -214,9 +221,18 @@ internal object LosslessMatch {
         return items.mapNotNull { element ->
             val row = element as? JsonObject ?: return@mapNotNull null
             val track = row["item"] as? JsonObject ?: row
+            if (track.bool("streamable") == false) return@mapNotNull null
+            val channelCount = track.int("maximum_channel_count")
+            if (channelCount != null && channelCount > MAX_SUPPORTED_CHANNELS) return@mapNotNull null
             val id = track.text("id")?.takeIf { isNumericId(it) } ?: return@mapNotNull null
             val title = track.text("title") ?: return@mapNotNull null
             val duration = track.int("duration")?.takeIf { it in 1..86_400 } ?: return@mapNotNull null
+            val bitDepth = track.int("maximum_bit_depth")
+            val sampleRateHz =
+                parseSampleRateHz(
+                    track.double("maximum_sampling_rate", "maximum_sample_rate", "sample_rate"),
+                )
+            val hiRes = track.bool("hires") == true || (bitDepth ?: 0) > 16
             val performer = (track["performer"] as? JsonObject)?.text("name")
             val artists =
                 (track["artists"] as? JsonArray)
@@ -233,6 +249,8 @@ internal object LosslessMatch {
                 artist = artist,
                 durationSeconds = duration,
                 version = version,
+                hiRes = hiRes,
+                sampleRateHz = sampleRateHz,
             )
         }.distinctBy { it.id }
     }
@@ -341,6 +359,8 @@ internal object LosslessMatch {
             }
             .sortedWith(
                 compareByDescending<Pair<LosslessCandidate, CandidateScore>> { it.second.total }
+                    .thenByDescending { it.first.hiRes }
+                    .thenByDescending { it.first.sampleRateHz }
                     .thenBy { it.second.durationDelta },
             )
             .map { it.first }
@@ -507,6 +527,23 @@ internal object LosslessMatch {
             raw.toIntOrNull() ?: raw.toDoubleOrNull()?.toInt()
         }
 
+    private fun JsonObject.double(vararg keys: String): Double? =
+        keys.firstNotNullOfOrNull { key ->
+            val raw = (this[key] as? JsonPrimitive)?.contentOrNull?.trim() ?: return@firstNotNullOfOrNull null
+            raw.toDoubleOrNull()
+        }
+
+    /**
+     * Qobuz-based rows report the sample rate in kHz (`44.1`, `96`), while an
+     * addon-style row may report hertz (`44100`). Nothing below 1 kHz is a
+     * valid rate, so a small number is always kHz; returned in hertz.
+     */
+    private fun parseSampleRateHz(raw: Double?): Int {
+        if (raw == null || raw.isNaN() || raw <= 0.0) return 0
+        val hz = if (raw < 1_000.0) raw * 1_000.0 else raw
+        return hz.roundToInt().takeIf { it in 8_000..384_000 } ?: 0
+    }
+
     private fun JsonObject.bool(key: String): Boolean? =
         (this[key] as? JsonPrimitive)?.contentOrNull?.toBooleanStrictOrNull()
 
@@ -534,12 +571,13 @@ internal object LosslessMatch {
 /**
  * Automatic lossless lookup used when no endpoint or override is configured.
  *
- * Arcod (Qobuz) is asked first for the best master it has — quality 27 yields
- * 24-bit when the label supplies one and falls back to CD quality otherwise —
- * then quality 6 as a second try. Kuwo through the flac.music.hi.cn resolver is
- * the fallback for tracks Arcod lacks. Every candidate stream is verified with
- * an 8 KB range probe before it is handed to Media3: the probe must start with
- * `fLaC`, carry a valid STREAMINFO block and agree with the row's duration.
+ * Arcod (Qobuz) is asked first for the best master it has — quality 27
+ * (24-bit up to 192 kHz) when the label supplies one, falling through 7
+ * (24-bit up to 96 kHz) and 6 (CD-quality 16-bit/44.1 kHz) before giving up.
+ * Kuwo through the flac.music.hi.cn resolver is the fallback for tracks Arcod
+ * lacks. Every candidate stream is verified with an 8 KB range probe before it
+ * is handed to Media3: the probe must start with `fLaC`, carry a valid
+ * STREAMINFO block and agree with the row's duration.
  */
 internal object BuiltInLossless {
     const val DISPLAY_NAME = "Arcod + Kuwo"
@@ -559,7 +597,7 @@ internal object BuiltInLossless {
         "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) " +
             "Chrome/124.0.0.0 Mobile Safari/537.36"
 
-    private val ARCOD_QUALITIES = intArrayOf(27, 6)
+    private val ARCOD_QUALITIES = intArrayOf(27, 7, 6)
 
     private val ARCOD_HEADERS =
         mapOf(
@@ -860,6 +898,9 @@ internal object BuiltInLossless {
                 val body = response.body ?: return FlacProbe(null, 0L, "empty stream")
                 val bytes = readPrefix(body.byteStream(), PROBE_BYTES)
                 val info = FlacStreamInfo.parse(bytes) ?: return FlacProbe(null, 0L, "stream was not FLAC")
+                if (info.channels > MAX_SUPPORTED_CHANNELS) {
+                    return FlacProbe(null, 0L, "multichannel master is not supported")
+                }
                 if (!info.durationMatches(expectedDurationSeconds)) {
                     return FlacProbe(null, 0L, "stream duration did not match")
                 }
@@ -918,6 +959,7 @@ internal object BuiltInLossless {
             bitrate = bitrate,
             expiresInSeconds = expiresInSeconds,
             provider = provider.label,
+            contentLength = contentLength,
         )
     }
 }

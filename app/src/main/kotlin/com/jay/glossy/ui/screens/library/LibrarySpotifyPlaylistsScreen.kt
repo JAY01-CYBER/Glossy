@@ -19,9 +19,12 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import coil3.compose.AsyncImage
+import com.jay.glossy.LocalGlassBackdrop
 import com.jay.glossy.LocalPlayerAwareWindowInsets
 import com.jay.glossy.spotify.SpotifyAccountViewModel
 import com.jay.glossy.ui.component.ExpressivePullToRefreshBox
+import com.jay.glossy.ui.component.ListTileShape
+import com.jay.glossy.ui.component.liquidGlassSurface
 
 @Composable
 fun LibrarySpotifyPlaylistsScreen(
@@ -32,6 +35,8 @@ fun LibrarySpotifyPlaylistsScreen(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val playlists by viewModel.playlists.collectAsStateWithLifecycle()
     val isRefreshing by viewModel.isRefreshing.collectAsStateWithLifecycle()
+    val glassBackdrop = LocalGlassBackdrop.current
+    val glassTint = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.58f)
 
     ExpressivePullToRefreshBox(
         isRefreshing = isRefreshing,
@@ -83,10 +88,30 @@ fun LibrarySpotifyPlaylistsScreen(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
+                            .then(
+                                if (glassBackdrop != null) {
+                                    Modifier
+                                        .padding(horizontal = 6.dp, vertical = 3.dp)
+                                        .clip(ListTileShape)
+                                        .liquidGlassSurface(
+                                            backdrop = glassBackdrop,
+                                            shape = ListTileShape,
+                                            tint = glassTint,
+                                        )
+                                } else {
+                                    Modifier
+                                },
+                            )
                             .clickable {
                                 navController.navigate("spotify_playlist/${playlist.id}")
                             }
-                            .padding(horizontal = 24.dp, vertical = 8.dp),
+                            .then(
+                                if (glassBackdrop != null) {
+                                    Modifier.padding(horizontal = 18.dp, vertical = 9.dp)
+                                } else {
+                                    Modifier.padding(horizontal = 24.dp, vertical = 8.dp)
+                                },
+                            ),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         val thumbnailUrl = playlist.images.firstOrNull()?.url
