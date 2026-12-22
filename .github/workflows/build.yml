@@ -61,6 +61,10 @@ jobs:
           GITHUB_EVENT_NAME: ${{ github.event_name }}
           LASTFM_API_KEY: ${{ secrets.LASTFM_API_KEY }}
           LASTFM_SECRET: ${{ secrets.LASTFM_SECRET }}
+          # Optional FLAC/ALAC resolver embedded as BuildConfig.LOSSLESS_SOURCE_URL.
+          # Empty keeps the Lossless tier on YouTube's best stream until a listener
+          # saves an override in Settings › Playback › Lossless.
+          LOSSLESS_SOURCE_URL: ${{ secrets.LOSSLESS_SOURCE_URL }}
 
       - name: Sign APK
         uses: ilharp/sign-android-release@v2.0.0
