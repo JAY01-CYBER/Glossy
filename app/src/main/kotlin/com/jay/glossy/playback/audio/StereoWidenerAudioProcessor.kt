@@ -20,6 +20,7 @@ package com.jay.glossy.playback.audio
 import androidx.media3.common.C
 import androidx.media3.common.audio.AudioProcessor
 import androidx.media3.common.util.UnstableApi
+import java.lang.ref.Cleaner
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import kotlin.math.abs
@@ -49,7 +50,7 @@ class StereoWidenerAudioProcessor : AudioProcessor {
     companion object {
         private val EMPTY_BUFFER: ByteBuffer =
             ByteBuffer.allocateDirect(0).order(ByteOrder.nativeOrder())
-        
+
         // Load native library
         init {
             try {
@@ -123,9 +124,9 @@ class StereoWidenerAudioProcessor : AudioProcessor {
         // Copy to byte array for JNI
         val inputArray = ByteArray(inputSize)
         inputBuffer.duplicate().order(ByteOrder.LITTLE_ENDIAN).get(inputArray)
-        
+
         nativeQueueInput(nativePtr, inputArray)
-        
+
         // Get processed output
         val outputArray = nativeGetOutput(nativePtr)
         if (outputArray.isNotEmpty()) {
