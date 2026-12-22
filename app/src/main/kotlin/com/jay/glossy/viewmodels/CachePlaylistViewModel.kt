@@ -67,7 +67,7 @@ class CachePlaylistViewModel
                     val stillValid = mutableListOf<Song>()
 
                     for (song in flagged) {
-                        val contentLength = song.format?.contentLength
+                        val contentLength = song.format?.contentLength?.takeIf { it > 0L }
                         val stillCached =
                             song.song.isDownloaded ||
                                 (

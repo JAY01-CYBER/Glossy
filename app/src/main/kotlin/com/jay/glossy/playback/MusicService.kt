@@ -3241,6 +3241,16 @@ class MusicService :
         }
 
         if (mediaId != null) {
+            if (audioQuality == AudioQuality.LOSSLESS &&
+                isNetworkConnected.value &&
+                (currentMediaIdRetryCount[mediaId] ?: 0) >= 1
+            ) {
+                // A master that already failed once is unlikely to start
+                // working on the next try: pause the lossless lane for this
+                // track so the retry falls back to YouTube's stream instead of
+                // replaying a dead FLAC URL.
+                LosslessSource.suspendFor(mediaId)
+            }
             performAggressiveCacheClear(mediaId)
         }
 
@@ -3318,6 +3328,7 @@ class MusicService :
         Timber.tag(TAG).d("Performing aggressive cache clear for $mediaId")
 
         songUrlCache.remove(mediaId)
+        LosslessSource.forget(mediaId)
 
         try {
             playerCache.removeResource(mediaId)
@@ -3984,40 +3995,46 @@ class MusicService :
                         database.getSongByIdBlocking(mediaId)
                     }
 
-                val contentLength = cachedSong?.format?.contentLength
+                val contentLength =
+                    cachedSong?.format?.contentLength?.takeIf { it > 0L }
                 // Switching to Lossless has to reach songs whose lossy stream
                 // was cached by an earlier play. Downloads are deliberately
                 // excluded: those bytes are the user's file and work offline.
                 val fetchMaster = needsFreshLosslessFetch(mediaId, cachedSong?.format)
+                // Only a request whose extent is known can be answered from
+                // cache directly: returning an open-ended dataSpec on a partial
+                // cache hit makes Media3 fall back to the bare media id as a URL.
                 val requiredLength =
                     when {
                         dataSpec.length >= 0 -> dataSpec.length
                         contentLength != null -> (contentLength - dataSpec.position).coerceAtLeast(1)
-                        else -> CHUNK_LENGTH // contentLength unknown yet — fall back to old probe size
+                        else -> null
                     }
 
-                if (downloadCache.isCached(mediaId, dataSpec.position, requiredLength)) {
+                if (
+                    requiredLength != null &&
+                    downloadCache.isCached(mediaId, dataSpec.position, requiredLength)
+                ) {
                     recoverSongDeduped(mediaId)
                     return@Factory dataSpec
                 }
 
-                if (usePlayerCache && playerCache.isCached(mediaId, dataSpec.position, requiredLength)) {
-                    if (fetchMaster) {
-                        // A cached lossy stream must not stand in for the
-                        // master; drop it and resolve the song again.
-                        playerCache.removeResource(mediaId)
-                        Timber.tag(TAG).i("Dropped lossy player cache for $mediaId to fetch lossless")
-                    } else {
+                if (fetchMaster) {
+                    // A cached lossy stream (or stale partial bytes) must not
+                    // stand in for the master; drop it and resolve again.
+                    playerCache.removeResource(mediaId)
+                    songUrlCache.remove(mediaId)
+                    Timber.tag(TAG).i("Dropped cached player stream for $mediaId to fetch lossless")
+                } else {
+                    if (
+                        usePlayerCache &&
+                        requiredLength != null &&
+                        playerCache.isCached(mediaId, dataSpec.position, requiredLength)
+                    ) {
                         recoverSongDeduped(mediaId)
                         return@Factory dataSpec
                     }
-                }
 
-                if (fetchMaster) {
-                    // Likewise for the resolved URL: it points at the lossy
-                    // stream from the previous play, not at the master.
-                    songUrlCache.remove(mediaId)
-                } else {
                     songUrlCache[mediaId]?.takeIf { it.second > System.currentTimeMillis() }?.let {
                         recoverSongDeduped(mediaId)
                         return@Factory dataSpec.withUri(it.first.toUri())
@@ -4082,6 +4099,16 @@ class MusicService :
             run {
                 val format = nonNullPlayback.format
                 val lossless = nonNullPlayback.lossless
+                // A master's own byte length is what the player caches under
+                // this id; YouTube's length describes a different stream and
+                // would make partial cache spans look complete. Unknown master
+                // length is stored as 0 so cache checks stay conservative.
+                val storedContentLength =
+                    if (lossless != null) {
+                        lossless.contentLength.takeIf { it > 0L } ?: 0L
+                    } else {
+                        format.contentLength?.takeIf { it > 0L } ?: 0L
+                    }
                 val loudnessDb = nonNullPlayback.audioConfig?.loudnessDb
                 val perceptualLoudnessDb = nonNullPlayback.audioConfig?.perceptualLoudnessDb
 
@@ -4105,7 +4132,7 @@ class MusicService :
                                 ?: format.mimeType.split("codecs=")[1].removeSurrounding("\""),
                             bitrate = lossless?.bitrate?.takeIf { it > 0 } ?: format.bitrate,
                             sampleRate = lossless?.sampleRateHz?.takeIf { it > 0 } ?: format.audioSampleRate,
-                            contentLength = format.contentLength ?: 0L,
+                            contentLength = storedContentLength,
                             loudnessDb = loudnessDb,
                             perceptualLoudnessDb = perceptualLoudnessDb,
                             playbackUrl = nonNullPlayback.playbackTracking?.videostatsPlaybackUrl?.baseUrl,

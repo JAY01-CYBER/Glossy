@@ -50,6 +50,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import okhttp3.OkHttpClient
+import okhttp3.Request
 import timber.log.Timber
 import java.time.LocalDateTime
 import java.util.Collections
@@ -108,6 +109,56 @@ constructor(
     }
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    private val probeClient by lazy {
+        OkHttpClient.Builder()
+            .proxy(YouTube.proxy)
+            .proxyAuthenticator { _, response ->
+                YouTube.proxyAuth?.let { auth ->
+                    response.request.newBuilder()
+                        .header("Proxy-Authorization", auth)
+                        .build()
+                } ?: response.request
+            }
+            .build()
+    }
+
+    /**
+     * Reads the stream's true byte length: HEAD's Content-Length, or the total
+     * in a one-byte range response for hosts that refuse HEAD.
+     */
+    private fun probeContentLength(url: String): Long? {
+        val head = Request.Builder().head().url(url).build()
+        val fromHead =
+            runCatching {
+                probeClient.newCall(head).execute().use { response ->
+                    if (!response.isSuccessful) return@use null
+                    response.header("Content-Length")?.toLongOrNull()?.takeIf { it > 0L }
+                }
+            }.getOrNull()
+        if (fromHead != null) return fromHead
+
+        val range = Request.Builder().url(url).header("Range", "bytes=0-0").build()
+        return runCatching {
+            probeClient.newCall(range).execute().use { response ->
+                if (!response.isSuccessful) return@use null
+                val total =
+                    response.header("Content-Range")
+                        ?.substringAfterLast('/', "")
+                        ?.trim()
+                        ?.toLongOrNull()
+                        ?.takeIf { it > 0L }
+                if (total != null) return@use total
+                // A server that ignored the Range header answers 200 with the
+                // whole body, so Content-Length is then the full size.
+                if (response.code == 200) {
+                    response.header("Content-Length")?.toLongOrNull()?.takeIf { it > 0L }
+                } else {
+                    null
+                }
+            }
+        }.getOrNull()
+    }
 
     val downloads = MutableStateFlow<Map<String, Download>>(emptyMap())
 
@@ -171,27 +222,15 @@ constructor(
             // so it is what the download's format row describes.
             val lossless = playbackData.lossless
 
-            val actualContentLength = format.contentLength ?: run {
-                var length: Long? = null
-                val client = OkHttpClient.Builder()
-                    .proxy(YouTube.proxy)
-                    .proxyAuthenticator { _, response ->
-                        YouTube.proxyAuth?.let { auth ->
-                            response.request.newBuilder()
-                                .header("Proxy-Authorization", auth)
-                                .build()
-                        } ?: response.request
+            val actualContentLength =
+                (
+                    if (lossless != null) {
+                        lossless.contentLength.takeIf { it > 0L }
+                    } else {
+                        format.contentLength?.takeIf { it > 0L }
                     }
-                    .build()
-                val request = okhttp3.Request.Builder()
-                    .head()
-                    .url(playbackData.streamUrl)
-                    .build()
-                client.newCall(request).execute().use { response ->
-                    length = response.header("Content-Length")?.toLongOrNull()
-                }
-                length ?: error("Failed to retrieve content length")
-            }
+                ) ?: probeContentLength(playbackData.streamUrl)
+                    ?: error("Failed to retrieve content length")
 
             database.query {
                 upsert(
