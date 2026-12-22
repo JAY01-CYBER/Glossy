@@ -10,7 +10,9 @@ import com.jay.glossy.R
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
 import android.os.Build
+import android.provider.OpenableColumns
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -29,6 +31,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.Image
@@ -61,6 +64,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
@@ -242,32 +246,22 @@ fun AppearanceSettings(
     val importGreetingAnimation =
         rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
             if (uri == null) return@rememberLauncherForActivityResult
-            val originalName = uri.lastPathSegment?.substringAfterLast('/').orEmpty()
-            val extension = originalName.substringAfterLast('.', "").lowercase()
-            if (extension !in setOf("mp4", "gif", "mov", "webm")) {
-                Toast.makeText(activity, "Unsupported format. Pick an MP4, GIF, MOV, or WebM file.", Toast.LENGTH_LONG).show()
-                return@rememberLauncherForActivityResult
-            }
             scope.launch {
-                val imported =
-                    withContext(Dispatchers.IO) {
-                        runCatching {
-                            val target = File(activity.filesDir, "greeting_animation.$extension")
-                            activity.contentResolver.openInputStream(uri)?.use { input ->
-                                target.outputStream().use { output -> input.copyTo(output) }
-                            } ?: error("The picker handed back a file that cannot be opened")
-                            target
-                        }.getOrNull()
+                when (val result = withContext(Dispatchers.IO) { copyGreetingAnimation(activity, uri) }) {
+                    is GreetingAnimationImport.Imported -> {
+                        onCustomGreetingAnimationPathChange(result.path)
+                        onCustomGreetingAnimationNameChange(result.name)
+                        // Importing is the whole intent of the import tap, so the new
+                        // clip becomes the chosen one instead of waiting for a second
+                        // tap on its own row.
+                        onGreetingAnimationChange(GreetingAnimation.CUSTOM)
                     }
-                if (imported == null) {
-                    Toast.makeText(activity, "Failed to import animation", Toast.LENGTH_LONG).show()
-                } else {
-                    onCustomGreetingAnimationPathChange(imported.absolutePath)
-                    onCustomGreetingAnimationNameChange(originalName.ifBlank { imported.name })
-                    // Importing is the whole intent of the tap, so the animation it
-                    // brought becomes the chosen one rather than waiting for a
-                    // second tap on its own row.
-                    onGreetingAnimationChange(GreetingAnimation.CUSTOM)
+                    GreetingAnimationImport.Unsupported ->
+                        Toast.makeText(activity, R.string.greeting_animation_import_unsupported, Toast.LENGTH_LONG).show()
+                    GreetingAnimationImport.TooLarge ->
+                        Toast.makeText(activity, R.string.greeting_animation_import_too_large, Toast.LENGTH_LONG).show()
+                    GreetingAnimationImport.Failed ->
+                        Toast.makeText(activity, R.string.greeting_animation_import_failed, Toast.LENGTH_LONG).show()
                 }
             }
         }
@@ -659,114 +653,19 @@ fun AppearanceSettings(
     }
     
     if (showGreetingAnimationDialog) {
-        DefaultDialog(
+        GreetingAnimationDialog(
+            selected = greetingAnimation,
+            customPath = customGreetingAnimationPath,
+            customName = customGreetingAnimationName,
+            onSelect = { animation ->
+                onGreetingAnimationChange(animation)
+                showGreetingAnimationDialog = false
+            },
+            // The picker opens over the app; the dialog stays underneath so the
+            // imported filename lands right in view when the picker comes back.
+            onImport = { importGreetingAnimation.launch("video/*,image/gif") },
             onDismiss = { showGreetingAnimationDialog = false },
-            title = { Text("Greeting section animation") },
-        ) {
-            Column(modifier = Modifier.padding(16.dp)) {
-                // Import custom animation - sits at the top like the font import
-                Surface(
-                    onClick = {
-                        importGreetingAnimation.launch("video/*,image/gif")
-                        showGreetingAnimationDialog = false
-                    },
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 14.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(
-                            painter = painterResource(R.drawable.upload),
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary
-                        )
-                        Spacer(modifier = Modifier.width(16.dp))
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = "Upload your own animation",
-                                style = MaterialTheme.typography.bodyLarge,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                            Text(
-                                text = "An MP4, GIF, MOV, or WebM from your device. It is copied into the app.",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                        if (greetingAnimation == GreetingAnimation.CUSTOM) {
-                            Icon(
-                                painter = painterResource(R.drawable.check),
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(24.dp)
-                            )
-                        }
-                    }
-                }
-
-                HorizontalDivider(
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.15f)
-                )
-
-                // Built-in options
-                GreetingAnimation.entries.forEach { animation ->
-                    val isSelected = greetingAnimation == animation
-                    Surface(
-                        onClick = {
-                            onGreetingAnimationChange(animation)
-                            showGreetingAnimationDialog = false
-                        },
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 16.dp, vertical = 14.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            RadioButton(
-                                selected = isSelected,
-                                onClick = null,
-                                colors = RadioButtonDefaults.colors(
-                                    selectedColor = MaterialTheme.colorScheme.primary
-                                )
-                            )
-                            Spacer(modifier = Modifier.width(16.dp))
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = greetingAnimationLabel(animation),
-                                    style = MaterialTheme.typography.bodyLarge,
-                                    color = MaterialTheme.colorScheme.onSurface
-                                )
-                                Text(
-                                    text = when (animation) {
-                                        GreetingAnimation.OFF -> "The plain card, no video"
-                                        else -> "Loops behind the greeting and your name"
-                                    },
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                        }
-                    }
-                }
-
-                // Show current custom animation name if one is imported
-                if (customGreetingAnimationName.isNotBlank() && greetingAnimation != GreetingAnimation.CUSTOM) {
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Text(
-                        text = "Custom animation imported: $customGreetingAnimationName",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(horizontal = 16.dp)
-                    )
-                }
-            }
-        }
+        )
     }
 
     if (showAppIconDialog) {
@@ -1569,22 +1468,30 @@ fun AppearanceSettings(
                 ),
                 Material3SettingsItem(
                     icon = painterResource(R.drawable.slow_motion_video),
-                    title = { Text("Greeting section animation") },
+                    title = { Text(stringResource(R.string.greeting_animation_title)) },
                     description = {
+                        val customLabel = when {
+                            customGreetingAnimationName.isNotBlank() -> customGreetingAnimationName
+                            customGreetingAnimationPath.isNotBlank() ->
+                                stringResource(R.string.greeting_animation_custom_title)
+                            else -> stringResource(R.string.greeting_animation_custom_none)
+                        }
                         Text(
-                            when (greetingAnimation) {
-                                GreetingAnimation.OFF -> "Off — the plain card"
-                                GreetingAnimation.BOHO_HOME -> "Reddish tree"
-                                GreetingAnimation.STREET_MARKET -> "Sunset samurai"
-                                GreetingAnimation.CUSTOM -> if (customGreetingAnimationName.isNotBlank()) customGreetingAnimationName else "Your animation"
-                            }
+                            text = when (greetingAnimation) {
+                                GreetingAnimation.OFF -> stringResource(R.string.greeting_animation_off_title)
+                                GreetingAnimation.BOHO_HOME -> stringResource(R.string.greeting_animation_boho_title)
+                                GreetingAnimation.STREET_MARKET -> stringResource(R.string.greeting_animation_market_title)
+                                GreetingAnimation.CUSTOM -> customLabel
+                            },
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                         )
                     },
                     onClick = { showGreetingAnimationDialog = true }
                 ),
                 Material3SettingsItem(
                     icon = painterResource(R.drawable.tune),
-                    title = { Text("Greeting animation opacity") },
+                    title = { Text(stringResource(R.string.greeting_animation_opacity_title)) },
                     description = {
                         Column {
                             Text("${(greetingOpacity * 100).toInt()}%")
@@ -3110,14 +3017,293 @@ private fun canvasHealthLabelResource(health: CanvasUrlHealth): Int =
         CanvasUrlHealth.UNKNOWN -> R.string.canvas_check_health_unknown
     }
 
-/** How the greeting-animation picker names each clip. */
-private fun greetingAnimationLabel(animation: GreetingAnimation): String =
-    when (animation) {
-        GreetingAnimation.OFF -> "Off (plain card)"
-        GreetingAnimation.BOHO_HOME -> "Reddish tree"
-        GreetingAnimation.STREET_MARKET -> "Sunset samurai"
-        GreetingAnimation.CUSTOM -> "Your animation"
+/** Clip extensions the greeting animation picker accepts. */
+private val GreetingAnimationExtensions = setOf("mp4", "gif", "mov", "webm")
+
+/** Hard ceiling for an imported clip; the guidance in the picker names the same limit. */
+private const val GreetingAnimationMaxBytes = 10L * 1024L * 1024L
+
+private sealed interface GreetingAnimationImport {
+    data class Imported(val path: String, val name: String) : GreetingAnimationImport
+    data object Unsupported : GreetingAnimationImport
+    data object TooLarge : GreetingAnimationImport
+    data object Failed : GreetingAnimationImport
+}
+
+/**
+ * Copies a picked clip into the app's own files directory so the greeting card
+ * can keep playing it after the picker's temporary URI grant expires.
+ *
+ * Runs on an IO dispatcher. Writes through a `.part` file so a failed or
+ * oversize import never clobbers the clip that was already there.
+ */
+private fun copyGreetingAnimation(activity: Activity, uri: Uri): GreetingAnimationImport {
+    val resolver = activity.contentResolver
+    val displayName = queryDisplayName(activity, uri)
+    val extension =
+        displayName
+            ?.substringAfterLast('.', "")
+            ?.lowercase()
+            ?.takeIf { it in GreetingAnimationExtensions }
+            ?: greetingAnimationExtensionForMimeType(resolver.getType(uri))
+            ?: return GreetingAnimationImport.Unsupported
+    val target = File(activity.filesDir, "greeting_animation.$extension")
+    val partial = File(activity.filesDir, "greeting_animation.$extension.part")
+    return try {
+        var total = 0L
+        var tooLarge = false
+        val source = resolver.openInputStream(uri) ?: return GreetingAnimationImport.Failed
+        source.use { input ->
+            partial.outputStream().use { output ->
+                val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+                while (true) {
+                    val read = input.read(buffer)
+                    if (read < 0) break
+                    total += read
+                    if (total > GreetingAnimationMaxBytes) {
+                        tooLarge = true
+                        break
+                    }
+                    output.write(buffer, 0, read)
+                }
+            }
+        }
+        if (tooLarge) {
+            partial.delete()
+            return GreetingAnimationImport.TooLarge
+        }
+        if (total == 0L) {
+            partial.delete()
+            return GreetingAnimationImport.Failed
+        }
+        if (target.exists()) target.delete()
+        if (!partial.renameTo(target)) {
+            partial.delete()
+            return GreetingAnimationImport.Failed
+        }
+        // One clip slot: drop older copies that used a different extension.
+        GreetingAnimationExtensions
+            .map { File(activity.filesDir, "greeting_animation.$it") }
+            .filter { it != target && it.exists() }
+            .forEach { it.delete() }
+        GreetingAnimationImport.Imported(
+            path = target.absolutePath,
+            name = displayName?.takeIf { it.isNotBlank() } ?: target.name,
+        )
+    } catch (_: Exception) {
+        partial.delete()
+        GreetingAnimationImport.Failed
     }
+}
+
+/** The provider's own display name for a picked file, falling back to the URI tail. */
+private fun queryDisplayName(activity: Activity, uri: Uri): String? =
+    runCatching {
+        activity.contentResolver
+            .query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
+            ?.use { cursor ->
+                val index = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                if (index >= 0 && cursor.moveToFirst()) cursor.getString(index) else null
+            }
+    }.getOrNull()?.takeIf { it.isNotBlank() }
+        ?: uri.lastPathSegment?.substringAfterLast('/')?.takeIf { it.isNotBlank() }
+
+private fun greetingAnimationExtensionForMimeType(mimeType: String?): String? =
+    when (mimeType?.lowercase()) {
+        "video/mp4", "video/m4v" -> "mp4"
+        "image/gif" -> "gif"
+        "video/quicktime" -> "mov"
+        "video/webm" -> "webm"
+        else -> null
+    }
+
+/**
+ * The greeting animation picker: import row, clip guidance, then the built-in
+ * clips and the listener's imported file. The imported filename stands in for
+ * the custom row's title and the import row's subtitle once one exists.
+ */
+@Composable
+private fun GreetingAnimationDialog(
+    selected: GreetingAnimation,
+    customPath: String,
+    customName: String,
+    onSelect: (GreetingAnimation) -> Unit,
+    onImport: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val hasCustomClip = customPath.isNotBlank()
+    val customTitle =
+        if (customName.isNotBlank()) {
+            customName
+        } else {
+            stringResource(R.string.greeting_animation_custom_title)
+        }
+
+    DefaultDialog(
+        onDismiss = onDismiss,
+        title = { Text(stringResource(R.string.greeting_animation_title)) },
+    ) {
+        Column(
+            modifier = Modifier
+                .widthIn(max = 360.dp)
+                .fillMaxWidth()
+                // Tall guidance plus every clip row can outgrow a short screen;
+                // the picker scrolls instead of clipping its last row.
+                .verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Surface(
+                shape = RoundedCornerShape(16.dp),
+                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Column(
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    Text(
+                        text = stringResource(R.string.greeting_animation_guidance_title),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                    Text(
+                        text = stringResource(R.string.greeting_animation_guidance_length),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    Text(
+                        text = stringResource(R.string.greeting_animation_guidance_format),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+
+            Surface(
+                onClick = onImport,
+                shape = RoundedCornerShape(16.dp),
+                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(
+                        painter = painterResource(R.drawable.upload),
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                    )
+                    Spacer(modifier = Modifier.width(16.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = stringResource(
+                                if (hasCustomClip) R.string.greeting_animation_import_replace
+                                else R.string.greeting_animation_import_action
+                            ),
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                        Text(
+                            text = if (hasCustomClip && customName.isNotBlank()) {
+                                customName
+                            } else {
+                                stringResource(R.string.greeting_animation_import_desc)
+                            },
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+            }
+
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
+
+            GreetingAnimation.entries.forEach { animation ->
+                val isCustom = animation == GreetingAnimation.CUSTOM
+                val enabled = !isCustom || hasCustomClip
+                val isSelected = selected == animation
+                val title = when (animation) {
+                    GreetingAnimation.OFF -> stringResource(R.string.greeting_animation_off_title)
+                    GreetingAnimation.BOHO_HOME -> stringResource(R.string.greeting_animation_boho_title)
+                    GreetingAnimation.STREET_MARKET -> stringResource(R.string.greeting_animation_market_title)
+                    GreetingAnimation.CUSTOM -> if (hasCustomClip) customTitle else stringResource(R.string.greeting_animation_custom_title)
+                }
+                val description = when (animation) {
+                    GreetingAnimation.OFF -> stringResource(R.string.greeting_animation_off_desc)
+                    GreetingAnimation.CUSTOM -> stringResource(
+                        if (hasCustomClip) R.string.greeting_animation_custom_desc
+                        else R.string.greeting_animation_custom_none
+                    )
+                    else -> stringResource(R.string.greeting_animation_builtin_desc)
+                }
+                val contentColor =
+                    if (enabled) MaterialTheme.colorScheme.onSurface
+                    else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
+                val secondaryColor =
+                    if (enabled) MaterialTheme.colorScheme.onSurfaceVariant
+                    else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.38f)
+
+                Surface(
+                    onClick = { onSelect(animation) },
+                    enabled = enabled,
+                    shape = RoundedCornerShape(14.dp),
+                    color = if (isSelected) {
+                        MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.6f)
+                    } else {
+                        Color.Transparent
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 8.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        RadioButton(
+                            selected = isSelected,
+                            onClick = null,
+                            enabled = enabled,
+                            colors = RadioButtonDefaults.colors(
+                                selectedColor = MaterialTheme.colorScheme.primary,
+                            ),
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = title,
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = contentColor,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            Text(
+                                text = description,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = secondaryColor,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                        if (isSelected) {
+                            Icon(
+                                painter = painterResource(R.drawable.check),
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(20.dp),
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
 
 /**
  * The icon picker's row preview. Launcher icons are adaptives on API 26+, which

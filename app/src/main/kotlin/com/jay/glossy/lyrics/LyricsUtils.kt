@@ -581,7 +581,7 @@ object LyricsUtils {
                     }
                 }
                 
-                list.add(LyricsEntry(time, text, words, MutableStateFlow(null), MutableStateFlow(null), agent, isBackground))
+                list.add(LyricsEntry(time, text, words, agent = agent, isBackground = isBackground))
             }
         } catch (e: Exception) {
             // If JSON parsing fails, return empty list

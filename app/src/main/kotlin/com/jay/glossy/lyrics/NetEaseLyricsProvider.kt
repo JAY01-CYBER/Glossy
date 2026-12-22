@@ -31,4 +31,28 @@ object NetEaseLyricsProvider : LyricsProvider {
     ) {
         NetEase.getAllLyrics(title = title, artist = artist, duration = duration, callback = callback)
     }
+
+    override fun getSupportedLanguageCodes(): List<String> {
+        return listOf("zh", "en", "ja", "ko", "fr", "de", "es", "it", "pt", "ru", "th", "vi", "id", "tl", "ms")
+    }
+
+    override fun getLanguageNames(): Map<String, String> {
+        return mapOf(
+            "zh" to "Chinese (Simplified)",
+            "en" to "English",
+            "ja" to "Japanese",
+            "ko" to "Korean",
+            "fr" to "French",
+            "de" to "German",
+            "es" to "Spanish",
+            "it" to "Italian",
+            "pt" to "Portuguese",
+            "ru" to "Russian",
+            "th" to "Thai",
+            "vi" to "Vietnamese",
+            "id" to "Indonesian",
+            "tl" to "Tagalog",
+            "ms" to "Malay",
+        )
+    }
 }

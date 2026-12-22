@@ -507,9 +507,10 @@ val ShowAudioFormatKey = booleanPreferencesKey("showAudioFormat")
  * The lossless lane's saved override: the endpoint of a source that answers
  * with a FLAC/ALAC stream for a track (see `LosslessSource` for the contract).
  *
- * Blank is the normal state: the build's built-in endpoint is used when it has
- * one, and YouTube's best audio otherwise. The source is an upgrade, never a
- * requirement, so choosing Lossless never breaks playback.
+ * Blank is the normal state: the build's endpoint is used when it has one, and
+ * the built-in Arcod + Kuwo lookups otherwise. YouTube's best audio remains the
+ * fallback either way. The source is an upgrade, never a requirement, so
+ * choosing Lossless never breaks playback.
  */
 val LosslessSourceKey = stringPreferencesKey("losslessSource")
 
@@ -591,6 +592,58 @@ val MaxCanvasCacheSizeKey = intPreferencesKey("maxCanvasCacheSize")
 
 val EnableSongCacheKey = booleanPreferencesKey("enableSongCache")
 val SmartTrimmerKey = booleanPreferencesKey("smart_trimmer")
+
+/**
+ * Whether to enable the local recommendation engine that suggests songs based
+ * on your listening habits. Collects playback signals (play, skip, complete)
+ * to build an on-device model without any external tracking.
+ */
+val EnableLocalRecommendationsKey = booleanPreferencesKey("enableLocalRecommendations")
+
+/**
+ * Resets the local recommendation model, clearing all accumulated listening
+ * history. Use this if you want to start fresh with new listening patterns.
+ */
+val LocalRecommendationsResetKey = booleanPreferencesKey("localRecommendationsReset")
+
+/**
+ * The version of the local recommendation model. Incremented when the model
+ * architecture or training algorithm changes, triggering a reset or re-training.
+ */
+val RecommendationModelVersionKey = stringPreferencesKey("recommendationModelVersion")
+
+/**
+ * Whether to show translated lyrics alongside original.
+ */
+val EnableLyricsTranslationKey = booleanPreferencesKey("enableLyricsTranslation")
+
+/**
+ * The target language for lyrics translation.
+ * Maps to language codes used by translation APIs.
+ */
+val LyricsTranslationLanguageKey = stringPreferencesKey("lyricsTranslationLanguage")
+
+/**
+ * The translation mode to use.
+ */
+enum class LyricsTranslationMode {
+    TRANSLATE,
+    TRANSLATE_AND_ROMANISE,
+    ROMANISE_ONLY,
+}
+
+val LyricsTranslationModeKey = stringPreferencesKey("lyricsTranslationMode")
+
+/**
+ * Whether to show romanised version as the main lyrics (replaces original).
+ */
+val LyricsRomanizeAsMainKey = booleanPreferencesKey("lyricsRomanizeAsMain")
+
+/**
+ * Whether to romanise Cyrillic script line-by-line (keeps original meaning
+ * but converts script).
+ */
+val LyricsRomanizeCyrillicByLineKey = booleanPreferencesKey("lyricsRomanizeCyrillicByLine")
 
 val PauseListenHistoryKey = booleanPreferencesKey("pauseListenHistory")
 val PauseSearchHistoryKey = booleanPreferencesKey("pauseSearchHistory")
@@ -903,8 +956,6 @@ val LyricsTextPositionKey = stringPreferencesKey("lyricsTextPosition")
 val LyricsClickKey = booleanPreferencesKey("lyricsClick")
 val LyricsScrollKey = booleanPreferencesKey("lyricsScrollKey")
 val HideStatusBarOnFullscreenKey = booleanPreferencesKey("hideStatusBarOnFullscreen")
-val LyricsRomanizeAsMainKey = booleanPreferencesKey("lyricsRomanizeAsMain")
-val LyricsRomanizeCyrillicByLineKey = booleanPreferencesKey("lyricsRomanizeCyrillicByLine")
 val OpenRouterApiKey = stringPreferencesKey("openRouterApiKey")
 val AiProviderKey = stringPreferencesKey("aiProvider")
 val OpenRouterBaseUrlKey = stringPreferencesKey("openRouterBaseUrl")

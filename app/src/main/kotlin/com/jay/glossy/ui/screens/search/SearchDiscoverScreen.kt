@@ -73,6 +73,7 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.jay.glossy.LocalDatabase
+import com.jay.glossy.LocalGlassBackdrop
 import com.jay.glossy.LocalNavController
 import com.jay.glossy.LocalPlayerAwareWindowInsets
 import com.jay.glossy.LocalPlayerConnection
@@ -80,6 +81,7 @@ import com.jay.glossy.R
 import com.metrolist.models.MediaMetadata
 import com.jay.glossy.playback.queues.YouTubeQueue
 import com.jay.glossy.ui.component.GlossyPillButton
+import com.jay.glossy.ui.component.liquidGlassSurface
 import com.jay.glossy.ui.theme.GlossyDimens
 import com.jay.glossy.ui.theme.GlossyPalette
 import com.jay.glossy.ui.theme.glossySwatchFor
@@ -375,12 +377,28 @@ private fun DiscoverTabChip(
         label = "discoverTabContainer",
     )
     val content = if (active) GlossyPalette.OnAccent else GlossyPalette.TextSecondary
+    val shape = RoundedCornerShape(GlossyDimens.CornerPill)
+    val glassBackdrop = LocalGlassBackdrop.current
     Row(
         modifier =
             Modifier
                 .height(44.dp)
-                .clip(RoundedCornerShape(GlossyDimens.CornerPill))
-                .background(container)
+                .clip(shape)
+                .then(
+                    if (glassBackdrop != null) {
+                        Modifier.liquidGlassSurface(
+                            backdrop = glassBackdrop,
+                            shape = shape,
+                            tint = if (active) {
+                                GlossyPalette.Accent.copy(alpha = 0.82f)
+                            } else {
+                                GlossyPalette.Chip.copy(alpha = 0.58f)
+                            },
+                        )
+                    } else {
+                        Modifier.background(container)
+                    },
+                )
                 .clickable(role = Role.Tab, onClick = onClick)
                 .padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -520,13 +538,25 @@ private fun RankedSongRow(
     isActive: Boolean,
     onClick: () -> Unit,
 ) {
+    val glassBackdrop = LocalGlassBackdrop.current
+    val shape = RoundedCornerShape(14.dp)
     Row(
         modifier =
             Modifier
                 .fillMaxWidth()
                 .padding(horizontal = GlossyDimens.ScreenPadding, vertical = 2.5.dp)
-                .clip(RoundedCornerShape(14.dp))
-                .background(GlossyPalette.Row)
+                .clip(shape)
+                .then(
+                    if (glassBackdrop != null) {
+                        Modifier.liquidGlassSurface(
+                            backdrop = glassBackdrop,
+                            shape = shape,
+                            tint = GlossyPalette.Row.copy(alpha = 0.58f),
+                        )
+                    } else {
+                        Modifier.background(GlossyPalette.Row)
+                    },
+                )
                 .combinedClickable(onClick = onClick)
                 .padding(horizontal = 16.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -679,6 +709,8 @@ private fun RecentSearches(
     queries: List<String>,
     onSearch: (String) -> Unit,
 ) {
+    val glassBackdrop = LocalGlassBackdrop.current
+    val shape = RoundedCornerShape(14.dp)
     Column(modifier = Modifier.padding(horizontal = GlossyDimens.ScreenPadding)) {
         queries.forEach { entry ->
             Row(
@@ -686,8 +718,18 @@ private fun RecentSearches(
                     Modifier
                         .fillMaxWidth()
                         .padding(vertical = 2.5.dp)
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(GlossyPalette.Row)
+                        .clip(shape)
+                        .then(
+                            if (glassBackdrop != null) {
+                                Modifier.liquidGlassSurface(
+                                    backdrop = glassBackdrop,
+                                    shape = shape,
+                                    tint = GlossyPalette.Row.copy(alpha = 0.58f),
+                                )
+                            } else {
+                                Modifier.background(GlossyPalette.Row)
+                            },
+                        )
                         .clickable(role = Role.Button) { onSearch(entry) }
                         .padding(horizontal = 16.dp, vertical = 14.dp),
                 verticalAlignment = Alignment.CenterVertically,

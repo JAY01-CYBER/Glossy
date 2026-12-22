@@ -396,7 +396,7 @@ impl StereoWidenerProcessor {
 // JNI bindings for VolumeNormalizationProcessor
 
 #[no_mangle]
-pub extern "system" fn Java_com_jay_glossy_playback_audio_VolumeNormalizationAudioProcessor_00024Companion_nativeCreate(
+pub extern "system" fn Java_com_jay_glossy_playback_audio_VolumeNormalizationAudioProcessor_nativeCreate(
     _env: JNIEnv,
     _class: JClass,
 ) -> jlong {
@@ -405,7 +405,7 @@ pub extern "system" fn Java_com_jay_glossy_playback_audio_VolumeNormalizationAud
 }
 
 #[no_mangle]
-pub extern "system" fn Java_com_jay_glossy_playback_audio_VolumeNormalizationAudioProcessor_00024Companion_nativeConfigure(
+pub extern "system" fn Java_com_jay_glossy_playback_audio_VolumeNormalizationAudioProcessor_nativeConfigure(
     mut env: JNIEnv,
     _class: JClass,
     ptr: jlong,
@@ -427,7 +427,7 @@ pub extern "system" fn Java_com_jay_glossy_playback_audio_VolumeNormalizationAud
 }
 
 #[no_mangle]
-pub extern "system" fn Java_com_jay_glossy_playback_audio_VolumeNormalizationAudioProcessor_00024Companion_nativeSetEnabled(
+pub extern "system" fn Java_com_jay_glossy_playback_audio_VolumeNormalizationAudioProcessor_nativeSetEnabled(
     _env: JNIEnv,
     _class: JClass,
     ptr: jlong,
@@ -438,7 +438,7 @@ pub extern "system" fn Java_com_jay_glossy_playback_audio_VolumeNormalizationAud
 }
 
 #[no_mangle]
-pub extern "system" fn Java_com_jay_glossy_playback_audio_VolumeNormalizationAudioProcessor_00024Companion_nativeSetTargetGain(
+pub extern "system" fn Java_com_jay_glossy_playback_audio_VolumeNormalizationAudioProcessor_nativeSetTargetGain(
     _env: JNIEnv,
     _class: JClass,
     ptr: jlong,
@@ -449,7 +449,7 @@ pub extern "system" fn Java_com_jay_glossy_playback_audio_VolumeNormalizationAud
 }
 
 #[no_mangle]
-pub extern "system" fn Java_com_jay_glossy_playback_audio_VolumeNormalizationAudioProcessor_00024Companion_nativeQueueInput(
+pub extern "system" fn Java_com_jay_glossy_playback_audio_VolumeNormalizationAudioProcessor_nativeQueueInput(
     mut env: JNIEnv,
     _class: JClass,
     ptr: jlong,
@@ -461,7 +461,7 @@ pub extern "system" fn Java_com_jay_glossy_playback_audio_VolumeNormalizationAud
 }
 
 #[no_mangle]
-pub extern "system" fn Java_com_jay_glossy_playback_audio_VolumeNormalizationAudioProcessor_00024Companion_nativeGetOutput(
+pub extern "system" fn Java_com_jay_glossy_playback_audio_VolumeNormalizationAudioProcessor_nativeGetOutput(
     mut env: JNIEnv,
     _class: JClass,
     ptr: jlong,
@@ -472,7 +472,7 @@ pub extern "system" fn Java_com_jay_glossy_playback_audio_VolumeNormalizationAud
 }
 
 #[no_mangle]
-pub extern "system" fn Java_com_jay_glossy_playback_audio_VolumeNormalizationAudioProcessor_00024Companion_nativeQueueEndOfStream(
+pub extern "system" fn Java_com_jay_glossy_playback_audio_VolumeNormalizationAudioProcessor_nativeQueueEndOfStream(
     _env: JNIEnv,
     _class: JClass,
     ptr: jlong,
@@ -482,7 +482,7 @@ pub extern "system" fn Java_com_jay_glossy_playback_audio_VolumeNormalizationAud
 }
 
 #[no_mangle]
-pub extern "system" fn Java_com_jay_glossy_playback_audio_VolumeNormalizationAudioProcessor_00024Companion_nativeIsEnded(
+pub extern "system" fn Java_com_jay_glossy_playback_audio_VolumeNormalizationAudioProcessor_nativeIsEnded(
     _env: JNIEnv,
     _class: JClass,
     ptr: jlong,
@@ -492,7 +492,7 @@ pub extern "system" fn Java_com_jay_glossy_playback_audio_VolumeNormalizationAud
 }
 
 #[no_mangle]
-pub extern "system" fn Java_com_jay_glossy_playback_audio_VolumeNormalizationAudioProcessor_00024Companion_nativeFlush(
+pub extern "system" fn Java_com_jay_glossy_playback_audio_VolumeNormalizationAudioProcessor_nativeFlush(
     _env: JNIEnv,
     _class: JClass,
     ptr: jlong,
@@ -502,7 +502,7 @@ pub extern "system" fn Java_com_jay_glossy_playback_audio_VolumeNormalizationAud
 }
 
 #[no_mangle]
-pub extern "system" fn Java_com_jay_glossy_playback_audio_VolumeNormalizationAudioProcessor_00024Companion_nativeReset(
+pub extern "system" fn Java_com_jay_glossy_playback_audio_VolumeNormalizationAudioProcessor_nativeReset(
     _env: JNIEnv,
     _class: JClass,
     ptr: jlong,
@@ -512,7 +512,7 @@ pub extern "system" fn Java_com_jay_glossy_playback_audio_VolumeNormalizationAud
 }
 
 #[no_mangle]
-pub extern "system" fn Java_com_jay_glossy_playback_audio_VolumeNormalizationAudioProcessor_00024Companion_nativeIsActive(
+pub extern "system" fn Java_com_jay_glossy_playback_audio_VolumeNormalizationAudioProcessor_nativeIsActive(
     _env: JNIEnv,
     _class: JClass,
     ptr: jlong,
@@ -522,7 +522,7 @@ pub extern "system" fn Java_com_jay_glossy_playback_audio_VolumeNormalizationAud
 }
 
 #[no_mangle]
-pub extern "system" fn Java_com_jay_glossy_playback_audio_VolumeNormalizationAudioProcessor_00024Companion_nativeDestroy(
+pub extern "system" fn Java_com_jay_glossy_playback_audio_VolumeNormalizationAudioProcessor_nativeDestroy(
     _env: JNIEnv,
     _class: JClass,
     ptr: jlong,

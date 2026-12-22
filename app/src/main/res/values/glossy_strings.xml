@@ -24,12 +24,13 @@
     <string name="audio_quality_very_high">Very high (best bitrate)</string>
     <!-- Audio quality — the very high tier: where its ceiling actually comes from -->
     <string name="audio_quality_very_high_desc">Takes the highest-bitrate stream YouTube will serve this account. Free accounts top out around 160 kbps Opus; 256 kbps Opus (itag 774) appears only when the app is signed in to YouTube Music Premium.</string>
-    <!-- Audio quality — the lossless tier: a source module's FLAC/ALAC master, YouTube's best stream as fallback -->
+    <!-- Audio quality — the lossless tier: built-in Arcod/Kuwo lookups or a custom source, YouTube's best stream as fallback -->
     <string name="audio_quality_lossless">Lossless</string>
-    <string name="audio_quality_lossless_desc">FLAC or ALAC from your lossless source; YouTube\'s best stream when it has nothing for the track</string>
-    <!-- Lossless — status shown when the tier is on but no source can answer -->
-    <string name="lossless_fallback_title">Lossless is falling back</string>
-    <string name="lossless_fallback_desc">No source is set, so tracks play YouTube\'s best stream — usually Opus around 130–160 kbps. Add a source to hear FLAC or ALAC.</string>
+    <string name="audio_quality_lossless_desc">FLAC from the built-in Arcod and Kuwo lookups or your own source; YouTube\'s best stream when no master matches</string>
+    <!-- Lossless — automatic built-in lookups when no source URL is configured -->
+    <string name="lossless_builtin_intro">A FLAC master, fetched automatically through Arcod and Kuwo. When neither has a track, the player falls back to the best audio YouTube serves — so choosing Lossless never leaves a song silent, and there is nothing to set up.</string>
+    <string name="lossless_builtin_desc">Built in · %1$s · nothing to configure; a URL here overrides it.</string>
+    <string name="lossless_clear_builtin_auto">Use the built-in automatic lookup.</string>
     <string name="lossless_last_check_title">Last check</string>
     <!-- Lossless — the source field also accepts a BitChord addon: manifest, catalogue search, then a stream -->
     <string name="lossless_source_addon_hint">A BitChord addon URL also works: Glossy reads its manifest, searches its catalogue with the track\'s title and artist, and asks it for the lossless stream.</string>
@@ -169,4 +170,135 @@
     <string name="go_to_playlist">Go to Playlist</string>
     <string name="go_to_album">Go to Album</string>
     <string name="go_to_artist">Go to Artist</string>
+    <!-- Playlist import/export -->
+    <string name="playlist_import_export">Import/Export Playlists</string>
+    <string name="playlist_import">Import Playlist</string>
+    <string name="playlist_export">Export Playlist</string>
+    <string name="playlist_import_format">Format</string>
+    <string name="playlist_import_format_json">JSON</string>
+    <string name="playlist_import_format_csv">CSV</string>
+    <string name="playlist_import_format_m3u">M3U</string>
+    <string name="playlist_import_format_pls">PLS</string>
+    <string name="playlist_import_format_xspf">XSPF</string>
+    <string name="playlist_import_source">Source</string>
+    <string name="playlist_import_source_spotify">Spotify</string>
+    <string name="playlist_import_source_apple_music">Apple Music</string>
+    <string name="playlist_import_source_youtube_music">YouTube Music</string>
+    <string name="playlist_import_source_tidal">Tidal</string>
+    <string name="playlist_import_source_deezer">Deezer</string>
+    <string name="playlist_import_source_soundcloud">SoundCloud</string>
+    <string name="playlist_import_source_local">Local File</string>
+    <string name="playlist_export_format">Format</string>
+    <string name="playlist_export_format_json">JSON</string>
+    <string name="playlist_export_format_csv">CSV</string>
+    <string name="playlist_export_format_m3u">M3U</string>
+    <string name="playlist_export_format_pls">PLS</string>
+    <string name="playlist_export_format_xspf">XSPF</string>
+    <string name="playlist_export_share">Share</string>
+    <string name="playlist_import_success">Import successful</string>
+    <string name="playlist_import_failed">Import failed</string>
+    <string name="playlist_export_success">Export successful</string>
+    <string name="playlist_export_failed">Export failed</string>
+    <string name="playlist_no_playlists_to_export">No playlists to export</string>
+    <string name="playlist_select_playlist_to_export">Select playlist to export</string>
+    <string name="playlist_export_format_description">Choose the format for exporting your playlist</string>
+    <string name="playlist_import_format_description">Choose the format for importing your playlist</string>
+    <string name="playlist_import_source_description">Select the source of the playlist to import</string>
+    <string name="playlist_cancel">Cancel</string>
+
+    <!-- Local Recommendations -->
+    <string name="enable_local_recommendations">Enable local recommendations</string>
+    <string name="enable_local_recommendations_desc">Suggest songs based on your listening habits, analyzed on-device</string>
+    <string name="local_recommendations_reset">Reset recommendations</string>
+    <string name="local_recommendations_reset_desc">Clear all listening history and start fresh</string>
+    <string name="recommendation_model_version">Model version %1$s</string>
+
+    <!-- Lyrics Settings -->
+    <string name="lyrics_translation_enabled">Enable lyrics translation</string>
+    <string name="lyrics_translation_enabled_desc">Translate lyrics to your preferred language using AI</string>
+    <string name="lyrics_translation_language">Translation language</string>
+    <string name="lyrics_translation_language_desc">Choose the target language for translated lyrics</string>
+    <string name="lyrics_translation_mode">Translation mode</string>
+    <string name="lyrics_translation_mode_desc">How to handle non-Latin scripts in translated lyrics</string>
+    <string name="lyrics_translation_mode_translate">Translate only</string>
+    <string name="lyrics_translation_mode_translate_desc">Translate lyrics to the target language</string>
+    <string name="lyrics_translation_mode_translate_and_romanise">Translate and romanise</string>
+    <string name="lyrics_translation_mode_translate_and_romanise_desc">Translate and convert non-Latin scripts to Latin characters</string>
+    <string name="lyrics_translation_mode_romanise_only">Romanise only</string>
+    <string name="lyrics_translation_mode_romanise_only_desc">Convert original lyrics to Latin characters without translation</string>
+    <string name="lyrics_romanize_cyrillic_by_line">Romanise Cyrillic line-by-line</string>
+
+    <!-- Language names for translation selection -->
+    <string name="language_en">English</string>
+    <string name="language_es">Spanish</string>
+    <string name="language_fr">French</string>
+    <string name="language_de">German</string>
+    <string name="language_it">Italian</string>
+    <string name="language_pt">Portuguese</string>
+    <string name="language_ru">Russian</string>
+    <string name="language_ja">Japanese</string>
+    <string name="language_ko">Korean</string>
+    <string name="language_zh">Chinese (Simplified)</string>
+    <string name="language_zh_TW">Chinese (Traditional)</string>
+    <string name="language_ar">Arabic</string>
+    <string name="language_hi">Hindi</string>
+    <string name="language_bn">Bengali</string>
+    <string name="language_pa">Punjabi</string>
+    <string name="language_tr">Turkish</string>
+    <string name="language_vi">Vietnamese</string>
+    <string name="language_th">Thai</string>
+    <string name="language_id">Indonesian</string>
+    <string name="language_pl">Polish</string>
+    <string name="language_nl">Dutch</string>
+    <string name="language_sv">Swedish</string>
+    <string name="language_uk">Ukrainian</string>
+    <string name="language_tl">Tagalog</string>
+    <string name="language_ms">Malay</string>
+    <string name="language_ta">Tamil</string>
+    <string name="language_te">Telugu</string>
+    <string name="language_kn">Kannada</string>
+    <string name="language_ml">Malayalam</string>
+    <string name="language_gu">Gujarati</string>
+    <string name="language_ur">Urdu</string>
+    <string name="language_fa">Persian</string>
+    <string name="language_am">Amharic</string>
+    <string name="language_sw">Swahili</string>
+
+    <!-- Script types for reference -->
+    <string name="script_latin">Latin</string>
+    <string name="script_cyrillic">Cyrillic</string>
+    <string name="script_chinese">Chinese</string>
+    <string name="script_japanese">Japanese</string>
+    <string name="script_korean">Korean</string>
+    <string name="script_arabic">Arabic</string>
+    <string name="script_devanagari">Devanagari</string>
+    <string name="script_bengali">Bengali</string>
+    <string name="script_gurmukhi">Gurmukhi</string>
+    <string name="script_persian">Persian</string>
+    <string name="script_telugu">Telugu</string>
+    <string name="script_tamil">Tamil</string>
+    <string name="script_kannada">Kannada</string>
+    <string name="script_malayalam">Malayalam</string>
+    <string name="script_gujarati">Gujarati</string>
+
+    <!-- Greeting animation - picker dialog and its rows under Appearance -->
+    <string name="greeting_animation_title">Greeting animation</string>
+    <string name="greeting_animation_opacity_title">Greeting animation opacity</string>
+    <string name="greeting_animation_off_title">Off (plain card)</string>
+    <string name="greeting_animation_off_desc">The plain card, no video</string>
+    <string name="greeting_animation_boho_title">Reddish tree</string>
+    <string name="greeting_animation_market_title">Sunset samurai</string>
+    <string name="greeting_animation_builtin_desc">Loops silently behind the greeting and your name</string>
+    <string name="greeting_animation_custom_title">Your own clip</string>
+    <string name="greeting_animation_custom_desc">The clip you imported from your device</string>
+    <string name="greeting_animation_custom_none">Nothing imported yet</string>
+    <string name="greeting_animation_guidance_title">What works best</string>
+    <string name="greeting_animation_guidance_length">5-20 seconds, landscape, 10 MB or smaller</string>
+    <string name="greeting_animation_guidance_format">MP4 (H.264) works best; GIF, WebM and MOV also play. The clip loops muted and is cropped to fill the card, so keep the subject centered.</string>
+    <string name="greeting_animation_import_action">Import your own clip</string>
+    <string name="greeting_animation_import_replace">Replace imported clip</string>
+    <string name="greeting_animation_import_desc">An MP4, GIF, MOV or WebM file, copied into the app</string>
+    <string name="greeting_animation_import_unsupported">Unsupported format. Pick an MP4, GIF, MOV or WebM file.</string>
+    <string name="greeting_animation_import_too_large">That file is over 10 MB. Pick a smaller clip.</string>
+    <string name="greeting_animation_import_failed">The animation could not be copied into the app.</string>
 </resources>

@@ -74,10 +74,14 @@ import com.jay.glossy.ui.theme.GlossyPalette
 import com.jay.glossy.ui.theme.OutfitFontFamily
 import com.jay.glossy.utils.rememberEnumPreference
 import com.jay.glossy.utils.rememberPreference
+import com.kyant.backdrop.Backdrop
 
 /** Home header: the greeting card, and nothing else. */
 @Composable
-fun GreetingSection(userName: String) {
+fun GreetingSection(
+    userName: String,
+    glassBackdrop: Backdrop? = null,
+) {
     val currentHour = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)
     val greeting = stringResource(
         when (currentHour) {
@@ -140,10 +144,20 @@ fun GreetingSection(userName: String) {
                 .fillMaxWidth()
                 .height(104.dp)
                 .clip(cardShape)
-                .background(
-                    Brush.linearGradient(
-                        colors = listOf(fill, lerp(fill, Color.White, 0.12f)),
-                    ),
+                .then(
+                    if (glassBackdrop != null) {
+                        Modifier.liquidGlassSurface(
+                            backdrop = glassBackdrop,
+                            shape = cardShape,
+                            tint = fill.copy(alpha = 0.36f),
+                        )
+                    } else {
+                        Modifier.background(
+                            Brush.linearGradient(
+                                colors = listOf(fill, lerp(fill, Color.White, 0.12f)),
+                            ),
+                        )
+                    },
                 ),
         ) {
             if (greetingAnimation != GreetingAnimation.OFF && motionAllowed) {

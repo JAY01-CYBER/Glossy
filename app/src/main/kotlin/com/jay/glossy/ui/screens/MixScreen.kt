@@ -66,6 +66,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import coil3.compose.AsyncImage
+import com.jay.glossy.LocalGlassBackdrop
 import com.jay.glossy.LocalPlayerAwareWindowInsets
 import com.jay.glossy.R
 import com.jay.glossy.ui.component.GlossyChipRow
@@ -106,6 +107,7 @@ fun MixScreen(
     val isLoading by mixViewModel.isLoading.collectAsStateWithLifecycle()
 
     val insetsPadding = LocalPlayerAwareWindowInsets.current.asPaddingValues()
+    val glassBackdrop = LocalGlassBackdrop.current
 
     val menuState = LocalMenuState.current
     val haptic = LocalHapticFeedback.current
@@ -173,6 +175,7 @@ fun MixScreen(
                     currentValue = filter,
                     onValueUpdate = { filter = it },
                     contentPadding = 0.dp,
+                    glassBackdrop = glassBackdrop,
                 )
             }
 

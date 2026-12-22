@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -44,6 +45,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -63,6 +65,7 @@ import com.metrolist.innertube.models.PlaylistItem
 import com.metrolist.innertube.models.PodcastItem
 import com.metrolist.innertube.models.SongItem
 import com.jay.glossy.LocalDatabase
+import com.jay.glossy.LocalGlassBackdrop
 import com.jay.glossy.LocalPlayerConnection
 import com.jay.glossy.constants.AutoRadioQueueKey
 import com.jay.glossy.constants.SuggestionItemHeight
@@ -72,6 +75,7 @@ import com.jay.glossy.playback.queues.ListQueue
 import com.jay.glossy.playback.queues.YouTubeQueue
 import com.jay.glossy.ui.component.LocalMenuState
 import com.jay.glossy.ui.component.YouTubeListItem
+import com.jay.glossy.ui.component.liquidGlassSurface
 import com.jay.glossy.ui.menu.YouTubeAlbumMenu
 import com.jay.glossy.ui.menu.YouTubeArtistMenu
 import com.jay.glossy.ui.menu.YouTubePlaylistMenu
@@ -651,49 +655,79 @@ fun SuggestionItem(
     onFillTextField: () -> Unit,
     pureBlack: Boolean,
 ) {
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
+    val glassBackdrop = LocalGlassBackdrop.current
+    val glass = glassBackdrop != null
+    val shape = RoundedCornerShape(14.dp)
+    Box(
         modifier =
             modifier
                 .fillMaxWidth()
                 .height(SuggestionItemHeight)
-                .background(if (pureBlack) Color.Black else MaterialTheme.colorScheme.surface)
-                .clickable(onClick = onClick)
-                .windowInsetsPadding(WindowInsets.systemBars.only(WindowInsetsSides.Horizontal)),
+                .then(
+                    if (glass) {
+                        Modifier.padding(horizontal = 6.dp, vertical = 3.dp)
+                    } else {
+                        Modifier
+                    },
+                ),
     ) {
-        Icon(
-            painterResource(if (online) R.drawable.search else R.drawable.history),
-            contentDescription = null,
-            modifier = Modifier.padding(horizontal = 16.dp).alpha(0.5f),
-        )
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier =
+                Modifier
+                    .fillMaxSize()
+                    .then(
+                        if (glassBackdrop != null) {
+                            Modifier
+                                .clip(shape)
+                                .liquidGlassSurface(
+                                    backdrop = glassBackdrop,
+                                    shape = shape,
+                                    tint =
+                                        (if (pureBlack) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.surfaceContainer)
+                                            .copy(alpha = 0.58f),
+                                )
+                        } else {
+                            Modifier.background(if (pureBlack) Color.Black else MaterialTheme.colorScheme.surface)
+                        },
+                    )
+                    .clickable(onClick = onClick)
+                    .windowInsetsPadding(WindowInsets.systemBars.only(WindowInsetsSides.Horizontal)),
+        ) {
+            Icon(
+                painterResource(if (online) R.drawable.search else R.drawable.history),
+                contentDescription = null,
+                modifier = Modifier.padding(horizontal = 16.dp).alpha(0.5f),
+            )
 
-        Text(
-            text = query,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f),
-        )
+            Text(
+                text = query,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
 
-        if (!online) {
+            if (!online) {
+                IconButton(
+                    onClick = onDelete,
+                    modifier = Modifier.alpha(0.5f),
+                ) {
+                    Icon(
+                        painter = painterResource(R.drawable.close),
+                        contentDescription = null,
+                    )
+                }
+            }
+
             IconButton(
-                onClick = onDelete,
+                onClick = onFillTextField,
                 modifier = Modifier.alpha(0.5f),
             ) {
                 Icon(
-                    painter = painterResource(R.drawable.close),
+                    painter = painterResource(R.drawable.arrow_top_left),
                     contentDescription = null,
                 )
             }
-        }
-
-        IconButton(
-            onClick = onFillTextField,
-            modifier = Modifier.alpha(0.5f),
-        ) {
-            Icon(
-                painter = painterResource(R.drawable.arrow_top_left),
-                contentDescription = null,
-            )
         }
     }
 }

@@ -34,4 +34,15 @@ interface LyricsProvider {
     ) {
         getLyrics(context, id, title, artist, duration, album).onSuccess(callback)
     }
+
+    /**
+     * Get supported language codes for this provider.
+     * Returns list of language codes this provider can fetch lyrics in.
+     */
+    fun getSupportedLanguageCodes(): List<String>
+
+    /**
+     * Get human-readable language names for display in UI.
+     */
+    fun getLanguageNames(): Map<String, String>
 }

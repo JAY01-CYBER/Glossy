@@ -124,6 +124,31 @@ private data class BinimumLyricsFetchResult(
 
 object LyricsPlusProvider : LyricsProvider {
     override val name = "LyricsPlus"
+
+    override fun getSupportedLanguageCodes(): List<String> {
+        return listOf("zh", "en", "ja", "ko", "th", "vi", "id", "tl", "ms", "ru", "fr", "de", "es", "it", "pt")
+    }
+
+    override fun getLanguageNames(): Map<String, String> {
+        return mapOf(
+            "zh" to "Chinese (Simplified)",
+            "en" to "English",
+            "ja" to "Japanese",
+            "ko" to "Korean",
+            "th" to "Thai",
+            "vi" to "Vietnamese",
+            "id" to "Indonesian",
+            "tl" to "Tagalog",
+            "ms" to "Malay",
+            "ru" to "Russian",
+            "fr" to "French",
+            "de" to "German",
+            "es" to "Spanish",
+            "it" to "Italian",
+            "pt" to "Portuguese",
+        )
+    }
+
     // ISRC format: 2-letter country code + 3-char alphanumeric registrant + 2-digit year + 5-digit designation.
     private const val ISRC_PATTERN = "^[A-Z]{2}[A-Z0-9]{3}\\d{2}\\d{5}$"
     private val ISRC_REGEX by lazy { Regex(ISRC_PATTERN) }

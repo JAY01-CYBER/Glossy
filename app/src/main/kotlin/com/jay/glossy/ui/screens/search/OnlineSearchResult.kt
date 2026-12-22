@@ -51,6 +51,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
@@ -86,6 +87,7 @@ import com.metrolist.innertube.models.SongItem
 import com.metrolist.innertube.models.WatchEndpoint
 import com.metrolist.innertube.models.YTItem
 import com.jay.glossy.LocalDatabase
+import com.jay.glossy.LocalGlassBackdrop
 import com.jay.glossy.LocalPlayerConnection
 import com.jay.glossy.constants.AutoRadioQueueKey
 import com.jay.glossy.constants.HideVideoSongsKey
@@ -105,6 +107,7 @@ import com.jay.glossy.ui.component.LocalMenuState
 import com.jay.glossy.ui.component.NavigationTitle
 import com.jay.glossy.ui.component.TiledListRows
 import com.jay.glossy.ui.component.YouTubeListItem
+import com.jay.glossy.ui.component.liquidGlassSurface
 import com.jay.glossy.ui.component.shimmer.ListItemPlaceHolder
 import com.jay.glossy.ui.component.shimmer.ShimmerHost
 import com.jay.glossy.ui.menu.YouTubeAlbumMenu
@@ -362,6 +365,15 @@ fun OnlineSearchResult(
         )
     }
 
+    val glassBackdrop = LocalGlassBackdrop.current
+    val searchFieldShape = RoundedCornerShape(28.dp)
+    val searchFieldGlassTint =
+        if (pureBlack) {
+            MaterialTheme.colorScheme.surface.copy(alpha = 0.55f)
+        } else {
+            MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.55f)
+        }
+
     Column(
         modifier =
             Modifier
@@ -419,17 +431,21 @@ fun OnlineSearchResult(
                     },
                 ),
             singleLine = true,
-            shape = RoundedCornerShape(28.dp),
+            shape = searchFieldShape,
             colors =
                 OutlinedTextFieldDefaults.colors(
                     focusedContainerColor =
-                        if (pureBlack) {
+                        if (glassBackdrop != null) {
+                            Color.Transparent
+                        } else if (pureBlack) {
                             MaterialTheme.colorScheme.surface
                         } else {
                             MaterialTheme.colorScheme.surfaceContainerHigh
                         },
                     unfocusedContainerColor =
-                        if (pureBlack) {
+                        if (glassBackdrop != null) {
+                            Color.Transparent
+                        } else if (pureBlack) {
                             MaterialTheme.colorScheme.surface
                         } else {
                             MaterialTheme.colorScheme.surfaceContainerHigh
@@ -441,6 +457,19 @@ fun OnlineSearchResult(
                 Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp, vertical = 8.dp)
+                    .then(
+                        if (glassBackdrop != null) {
+                            Modifier.clip(searchFieldShape).then(
+                                Modifier.liquidGlassSurface(
+                                    backdrop = glassBackdrop,
+                                    shape = searchFieldShape,
+                                    tint = searchFieldGlassTint,
+                                ),
+                            )
+                        } else {
+                            Modifier
+                        },
+                    )
                     .focusRequester(focusRequester)
                     .onFocusChanged { focusState ->
                         if (focusState.isFocused) {

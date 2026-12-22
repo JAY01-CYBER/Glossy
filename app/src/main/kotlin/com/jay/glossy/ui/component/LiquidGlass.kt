@@ -27,13 +27,17 @@ import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.fastCoerceAtMost
 
 import com.kyant.backdrop.*
-import com.kyant.backdrop.effects.*
 import com.kyant.backdrop.backdrops.LayerBackdrop
 import com.kyant.backdrop.backdrops.layerBackdrop as kyantLayerBackdrop
+import com.kyant.backdrop.effects.*
+import com.kyant.backdrop.highlight.Highlight
+import com.kyant.backdrop.highlight.HighlightStyle
+import com.kyant.backdrop.shadow.Shadow
 
 import kotlin.math.abs
 import kotlin.math.atan2
@@ -160,11 +164,36 @@ fun Modifier.liquidGlass(
     )
 }
 
+/** Directional rim light: bright at the top-left, fading round the corners. */
+private val SurfaceGlassHighlight =
+    Highlight(
+        width = 1.dp,
+        blurRadius = 0.75.dp,
+        alpha = 0.9f,
+        style =
+            HighlightStyle.Default(
+                color = Color.White.copy(alpha = 0.62f),
+                blendMode = BlendMode.Plus,
+                angle = 45f,
+                falloff = 1.1f,
+            ),
+    )
+
+/** Soft contact shadow under the pane; callers with their own elevation can keep it. */
+private val SurfaceGlassShadow =
+    Shadow(
+        radius = 12.dp,
+        offset = DpOffset(0.dp, 4.dp),
+        color = Color.Black.copy(alpha = 0.12f),
+        alpha = 0.75f,
+    )
+
 /**
  * A static liquid-glass pane over whatever [Modifier.layerBackdrop] recorded
  * behind it. Unlike [liquidGlass] this does not install a press interaction,
  * so it can sit under a row of tabs without stealing their gestures.
- * [tint] is laid over the refracted backdrop to keep the controls legible.
+ * [tint] is the body colour of the glass; keep it translucent so the refracted
+ * backdrop stays visible through it.
  *
  * Blur needs a RenderEffect (Android 12), and the lens shader needs Android 13.
  * Older devices get the flat translucent [tint] instead, which matches the
@@ -182,25 +211,71 @@ fun Modifier.liquidGlassSurface(
             backdrop = backdrop,
             shape = { shape },
             effects = {
+                // Scale the lens to the pane: a tall pane wants a wide clear rim,
+                // while a chip or row would warp end to end under the full values.
+                // The attach pass can run before layout, when size is still
+                // unspecified, so fall back to a mid-size pane for that pass.
+                val measuredSide = size.minDimension
+                val minSide =
+                    if (measuredSide.isFinite() && measuredSide > 0f) {
+                        measuredSide
+                    } else {
+                        200.dp.toPx()
+                    }
+                val refractionHeight = minOf(20.dp.toPx(), minSide * 0.36f)
+                val refractionAmount = minOf(34.dp.toPx(), minSide * 0.56f)
+                val blurRadius = minOf(6.dp.toPx(), minSide * 0.20f)
+
                 vibrancy()
-                colorControls(brightness = 0.02f, contrast = 1.02f, saturation = 1.5f)
-                blur(8.dp.toPx())
+                colorControls(brightness = 0.04f, contrast = 1.04f, saturation = 1.35f)
+                blur(blurRadius)
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                    lens(22.dp.toPx(), 36.dp.toPx())
+                    lens(
+                        refractionHeight = refractionHeight,
+                        refractionAmount = refractionAmount,
+                        // Bend the backdrop towards the centre so the surface reads
+                        // as a thick curved sheet instead of a flat cut-out.
+                        depthEffect = true,
+                        // Dispersion is seven texture taps in the rim band; save it
+                        // for large panes where the spectral edge actually shows.
+                        chromaticAberration = minSide >= 120.dp.toPx(),
+                    )
                 }
             },
+            highlight = { SurfaceGlassHighlight },
+            shadow = { SurfaceGlassShadow },
             onDrawSurface = {
                 drawRect(tint)
-                // A faint sheen along the top edge: glass catches the light
-                // there, which keeps the pill reading as a pane even when the
-                // content behind it happens to be a flat colour.
+                // Specular wash from the top-left: a curved pane catches light
+                // across its face, not just at one edge.
+                drawRect(
+                    brush =
+                        Brush.linearGradient(
+                            colorStops =
+                                arrayOf(
+                                    0.0f to Color.White.copy(alpha = 0.20f),
+                                    0.38f to Color.White.copy(alpha = 0.05f),
+                                    0.72f to Color.Transparent,
+                                ),
+                            start = Offset.Zero,
+                            end = Offset(size.width * 0.85f, size.height),
+                        ),
+                    blendMode = BlendMode.Plus,
+                )
+                // A faint bounce along the bottom rim finishes the glass thickness
+                // without drawing a hard border over the content.
                 drawRect(
                     brush =
                         Brush.verticalGradient(
-                            colors = listOf(Color.White.copy(alpha = 0.14f), Color.Transparent),
-                            startY = 0f,
-                            endY = size.height * 0.6f,
+                            colors =
+                                listOf(
+                                    Color.Transparent,
+                                    Color.White.copy(alpha = 0.08f),
+                                ),
+                            startY = size.height * 0.74f,
+                            endY = size.height,
                         ),
+                    blendMode = BlendMode.Plus,
                 )
             },
         )

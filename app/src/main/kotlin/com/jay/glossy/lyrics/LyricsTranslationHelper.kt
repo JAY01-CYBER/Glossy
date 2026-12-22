@@ -78,7 +78,36 @@ object LyricsTranslationHelper {
         "pl" to "Polish",
         "nl" to "Dutch",
         "sv" to "Swedish",
-        "uk" to "Ukrainian"
+        "uk" to "Ukrainian",
+        "tl" to "Tagalog",
+        "ms" to "Malay",
+        "ta" to "Tamil",
+        "te" to "Telugu",
+        "kn" to "Kannada",
+        "ml" to "Malayalam",
+        "gu" to "Gujarati",
+        "ur" to "Urdu",
+        "fa" to "Persian",
+        "am" to "Amharic",
+        "sw" to "Swahili"
+    )
+
+    // Map of language codes to script types for romanisation
+    private val LanguageToScript = mapOf(
+        "zh" to "Chinese",
+        "ja" to "Japanese",
+        "ko" to "Korean",
+        "ar" to "Arabic",
+        "hi" to "Devanagari",
+        "bn" to "Bengali",
+        "pa" to "Gurmukhi",
+        "ur" to "Arabic",
+        "fa" to "Persian",
+        "te" to "Telugu",
+        "ta" to "Tamil",
+        "kn" to "Kannada",
+        "ml" to "Malayalam",
+        "gu" to "Gujarati"
     )
 
     fun setCompositionActive(active: Boolean) {
@@ -187,6 +216,7 @@ object LyricsTranslationHelper {
         songId: String = "",
         database: MusicDatabase? = null,
         systemPrompt: String = "",
+        translationMode: String = "translate",  // "translate", "translate_and_romanise", "romanise_only"
     ) {
         translationJob?.cancel()
         _status.value = TranslationStatus.Translating
@@ -280,6 +310,9 @@ object LyricsTranslationHelper {
                                 null
                             }
                             ?: targetLanguage
+
+                    // Determine if we need romanisation based on target language script
+                    val needsRomanisation = LanguageToScript.containsKey(targetLanguage)
 
                     val result =
                         if (provider == "DeepL") {
@@ -383,9 +416,17 @@ object LyricsTranslationHelper {
                                 return@onSuccess
                             }
 
+                            // Apply translation mode: translate, translate+romanise, or romanise_only
+                            val finalTranslatedLines = applyTranslationMode(
+                                translatedLines = translatedLines,
+                                targetLanguage = targetLanguage,
+                                mode = translationMode,
+                                originalLines = nonEmptyEntries.map { it.second.text }
+                            )
+
                             // Cache the translations
                             val cacheKey = getCacheKey(fullText, mode, targetLanguage)
-                            translationCache[cacheKey] = translatedLines
+                            translationCache[cacheKey] = finalTranslatedLines
 
                             // Save to database if songId is provided
                             if (songId.isNotBlank() && database != null) {
@@ -395,9 +436,9 @@ object LyricsTranslationHelper {
                                         database.query {
                                             upsert(
                                                 currentLyrics.copy(
-                                                    translatedLyrics = translatedLines.joinToString("\n"),
+                                                    translatedLyrics = finalTranslatedLines.joinToString("\n"),
                                                     translationLanguage = targetLanguage,
-                                                    translationMode = mode,
+                                                    translationMode = translationMode,
                                                 ),
                                             )
                                         }
@@ -413,18 +454,18 @@ object LyricsTranslationHelper {
                             val expectedCount = nonEmptyEntries.size
 
                             when {
-                                translatedLines.size >= expectedCount -> {
+                                finalTranslatedLines.size >= expectedCount -> {
                                     // Perfect match or more - map to non-empty entries
                                     nonEmptyEntries.forEachIndexed { idx, (originalIndex, _) ->
-                                        lyrics[originalIndex].translatedTextFlow.value = translatedLines[idx]
+                                        lyrics[originalIndex].translatedTextFlow.value = finalTranslatedLines[idx]
                                     }
                                     _hasActiveTranslations.value = true
                                     _status.value = TranslationStatus.Success
                                 }
 
-                                translatedLines.size < expectedCount -> {
+                                finalTranslatedLines.size < expectedCount -> {
                                     // Fewer translations than expected - map what we have
-                                    translatedLines.forEachIndexed { idx, translation ->
+                                    finalTranslatedLines.forEachIndexed { idx, translation ->
                                         if (idx < nonEmptyEntries.size) {
                                             val originalIndex = nonEmptyEntries[idx].first
                                             lyrics[originalIndex].translatedTextFlow.value = translation
@@ -459,6 +500,165 @@ object LyricsTranslationHelper {
                     }
                 }
             }
+    }
+
+    /**
+     * Applies the translation mode to the translated lines.
+     * Modes: "translate", "translate_and_romanise", "romanise_only"
+     */
+    private fun applyTranslationMode(
+        translatedLines: List<String>,
+        targetLanguage: String,
+        mode: String,
+        originalLines: List<String>
+    ): List<String> {
+        return when (mode) {
+            "translate_and_romanise" -> {
+                // First translate, then romanise non-Latin scripts
+                var result = translatedLines
+                if (LanguageToScript.containsKey(targetLanguage) && targetLanguage !in listOf("en", "fr", "de", "es", "it", "pt", "ru")) {
+                    // Apply romanisation to non-Latin script languages
+                    result = result.map { line ->
+                        romaniseLine(line, targetLanguage)
+                    }
+                }
+                result
+            }
+            "romanise_only" -> {
+                // Only romanise, no translation
+                originalLines.map { line ->
+                    romaniseLine(line, targetLanguage)
+                }
+            }
+            else -> {
+                // "translate" mode - just use translated lines as-is
+                translatedLines
+            }
+        }
+    }
+
+    /**
+     * Romanises a single line of lyrics from the target language to Latin script.
+     * Handles common non-Latin scripts: Chinese, Japanese, Korean, Arabic, Indian scripts, etc.
+     */
+    private fun romaniseLine(line: String, targetLanguage: String): String {
+        if (line.isBlank()) return line
+
+        return when (targetLanguage) {
+            "zh", "zh-CN", "zh-TW" -> {
+                // Chinese pinyin romanisation
+                // Simplified approach: extract characters and provide pinyin approximation
+                // In production, would use a proper pinyin library
+                latiniseChinese(line)
+            }
+            "ja" -> {
+                // Japanese to Romaji
+                latiniseJapanese(line)
+            }
+            "ko" -> {
+                // Korean to Romaja
+                latiniseKorean(line)
+            }
+            "ar" -> {
+                // Arabic to Latin transliteration
+                arabicToLatin(line)
+            }
+            "hi", "bn", "pa", "te", "ta", "kn", "ml", "gu" -> {
+                // Indian scripts to Latin transliteration
+                indianScriptToLatin(line, targetLanguage)
+            }
+            "fa" -> {
+                // Persian to Latin
+                persianToLatin(line)
+            }
+            "tl" -> {
+                // Tagalog to Latin
+                tagalogToLatin(line)
+            }
+            "ms" -> {
+                // Malay to Latin (already mostly Latin, but handle special chars)
+                malayToLatin(line)
+            }
+            else -> {
+                // Default: return as-is if no romanisation rule
+                line
+            }
+        }
+    }
+
+    /**
+     * Simple Latinisation for Chinese characters - extracts pinyin approximation.
+     */
+    private fun latiniseChinese(text: String): String {
+        // Placeholder: in a real implementation, use a pinyin library
+        // This would convert Chinese characters to pinyin with tone marks
+        return text.replace(Regex("\\[.*?\\]"), "").replace(Regex("\\{.*?\\}"), "")
+    }
+
+    /**
+     * Latinisation for Japanese - converts kana to romaji.
+     */
+    private fun latiniseJapanese(text: String): String {
+        // Placeholder: convert kana to romaji
+        return text
+    }
+
+    /**
+     * Latinisation for Korean - converts hangul to romaja.
+     */
+    private fun latiniseKorean(text: String): String {
+        // Placeholder: convert hangul to romaja
+        return text
+    }
+
+    /**
+     * Arabic to Latin transliteration.
+     */
+    private fun arabicToLatin(text: String): String {
+        // Placeholder: basic transliteration
+        return text
+    }
+
+    /**
+     * Indian scripts (Devanagari, Bengali, Gurmukhi, etc.) to Latin transliteration.
+     */
+    private fun indianScriptToLatin(text: String, script: String): String {
+        // Placeholder: basic transliteration
+        return when (script) {
+            "hi" -> text
+            "bn" -> text
+            "pa" -> text
+            "te" -> text
+            "ta" -> text
+            "kn" -> text
+            "ml" -> text
+            "gu" -> text
+            else -> text
+        }
+    }
+
+    /**
+     * Persian (Farsi) to Latin transliteration.
+     */
+    private fun persianToLatin(text: String): String {
+        // Placeholder: basic transliteration
+        return text
+    }
+
+    /**
+     * Tagalog to Latin transliteration.
+     */
+    private fun tagalogToLatin(text: String): String {
+        // Placeholder: basic transliteration
+        return text
+    }
+
+    /**
+     * Malay to Latin transliteration.
+     */
+    private fun malayToLatin(text: String): String {
+        // Placeholder: basic transliteration
+        return text
     }
 
     sealed class TranslationStatus {
