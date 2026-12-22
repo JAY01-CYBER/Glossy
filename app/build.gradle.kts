@@ -442,7 +442,16 @@ val rustBuild = tasks.register("buildRust") {
                 val targetDir = crateDir.resolve("target").resolve(target).resolve("release")
                 val libName = "lib${crateName.replace("-", "_")}.so"
                 val srcLib = targetDir.resolve(libName)
-                val dstDir = jniLibsDir.resolve(target.replace("linux-android", "").replace("androideabi", ""))
+
+                // Map Rust target to Android ABI folder name
+                val abiFolder = when (target) {
+                    "aarch64-linux-android" -> "arm64-v8a"
+                    "armv7-linux-androideabi" -> "armeabi-v7a"
+                    "x86_64-linux-android" -> "x86_64"
+                    "i686-linux-android" -> "x86"
+                    else -> target.replace("linux-android", "").replace("androideabi", "")
+                }
+                val dstDir = jniLibsDir.resolve(abiFolder)
                 val dstLib = dstDir.resolve(libName)
                 
                 if (srcLib.exists()) {
