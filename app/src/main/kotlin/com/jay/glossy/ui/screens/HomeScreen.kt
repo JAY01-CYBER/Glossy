@@ -1319,6 +1319,11 @@ fun HomeScreen(
                                                 MaterialTheme.colorScheme.surfaceContainerLow,
                                             )
                                         )
+                                    // Translucent body for the glass card: the wallpaper
+                                    // refracts through the rim and body while the footer
+                                    // keeps enough surface tone to hold its copy.
+                                    val cardGlassTint =
+                                        MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.38f)
 
                                     Box(
                                         modifier = Modifier
@@ -1339,7 +1344,17 @@ fun HomeScreen(
                                                 spotColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.40f),
                                             )
                                             .clip(cardShape)
-                                            .background(cardBrush)
+                                            .then(
+                                                if (glassBackdrop != null) {
+                                                    Modifier.liquidGlassSurface(
+                                                        backdrop = glassBackdrop,
+                                                        shape = cardShape,
+                                                        tint = cardGlassTint,
+                                                    )
+                                                } else {
+                                                    Modifier.background(cardBrush)
+                                                },
+                                            )
                                             .border(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.26f), cardShape)
                                             .combinedClickable(
                                                 onClick = {
