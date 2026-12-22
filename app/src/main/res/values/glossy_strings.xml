@@ -280,4 +280,25 @@
     <string name="script_kannada">Kannada</string>
     <string name="script_malayalam">Malayalam</string>
     <string name="script_gujarati">Gujarati</string>
+
+    <!-- Greeting animation - picker dialog and its rows under Appearance -->
+    <string name="greeting_animation_title">Greeting animation</string>
+    <string name="greeting_animation_opacity_title">Greeting animation opacity</string>
+    <string name="greeting_animation_off_title">Off (plain card)</string>
+    <string name="greeting_animation_off_desc">The plain card, no video</string>
+    <string name="greeting_animation_boho_title">Reddish tree</string>
+    <string name="greeting_animation_market_title">Sunset samurai</string>
+    <string name="greeting_animation_builtin_desc">Loops silently behind the greeting and your name</string>
+    <string name="greeting_animation_custom_title">Your own clip</string>
+    <string name="greeting_animation_custom_desc">The clip you imported from your device</string>
+    <string name="greeting_animation_custom_none">Nothing imported yet</string>
+    <string name="greeting_animation_guidance_title">What works best</string>
+    <string name="greeting_animation_guidance_length">5-20 seconds, landscape, 10 MB or smaller</string>
+    <string name="greeting_animation_guidance_format">MP4 (H.264) works best; GIF, WebM and MOV also play. The clip loops muted and is cropped to fill the card, so keep the subject centered.</string>
+    <string name="greeting_animation_import_action">Import your own clip</string>
+    <string name="greeting_animation_import_replace">Replace imported clip</string>
+    <string name="greeting_animation_import_desc">An MP4, GIF, MOV or WebM file, copied into the app</string>
+    <string name="greeting_animation_import_unsupported">Unsupported format. Pick an MP4, GIF, MOV or WebM file.</string>
+    <string name="greeting_animation_import_too_large">That file is over 10 MB. Pick a smaller clip.</string>
+    <string name="greeting_animation_import_failed">The animation could not be copied into the app.</string>
 </resources>
