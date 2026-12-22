@@ -55,12 +55,61 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.jay.glossy.LocalGlassBackdrop
 import com.jay.glossy.ui.screens.OptionStats
+import com.kyant.backdrop.Backdrop
+
+@Composable
+fun LibraryActiveFilterChip(
+    label: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    contentDescription: String = "",
+) {
+    val chipShape = RoundedCornerShape(16.dp)
+    val glassBackdrop = LocalGlassBackdrop.current
+    val glassTint = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.58f)
+    FilterChip(
+        modifier = modifier.then(
+            if (glassBackdrop != null) {
+                Modifier
+                    .clip(chipShape)
+                    .liquidGlassSurface(
+                        backdrop = glassBackdrop,
+                        shape = chipShape,
+                        tint = glassTint,
+                    )
+            } else {
+                Modifier
+            },
+        ),
+        label = { Text(label) },
+        selected = true,
+        colors = FilterChipDefaults.filterChipColors(
+            selectedContainerColor =
+                if (glassBackdrop != null) {
+                    Color.Transparent
+                } else {
+                    MaterialTheme.colorScheme.secondaryContainer
+                },
+        ),
+        onClick = onClick,
+        shape = chipShape,
+        border = null,
+        leadingIcon = {
+            Icon(
+                painter = painterResource(R.drawable.close),
+                contentDescription = contentDescription,
+            )
+        },
+    )
+}
 
 @Composable
 fun <E> ChipsRow(
@@ -69,6 +118,7 @@ fun <E> ChipsRow(
     onValueUpdate: (E) -> Unit,
     modifier: Modifier = Modifier,
     containerColor: Color = MaterialTheme.colorScheme.surfaceContainer,
+    glassBackdrop: Backdrop? = null,
 ) {
     Row(
         modifier =
@@ -105,21 +155,41 @@ fun <E> ChipsRow(
                 }
             } else null
 
+            val chipShape = RoundedCornerShape(cornerRadius)
+            val glassTint = if (isSelected) {
+                MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.58f)
+            } else {
+                containerColor.copy(alpha = 0.58f)
+            }
+
             FilterChip(
                 label = { Text(displayText) },
                 selected = isSelected,
                 colors = FilterChipDefaults.filterChipColors(
-                    containerColor = containerColor,
-                    selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                    containerColor = if (glassBackdrop != null) Color.Transparent else containerColor,
+                    selectedContainerColor = if (glassBackdrop != null) Color.Transparent else MaterialTheme.colorScheme.primaryContainer,
                     selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
                     selectedLeadingIconColor = MaterialTheme.colorScheme.onPrimaryContainer
                 ),
                 onClick = { onValueUpdate(value) },
                 leadingIcon = leadingIconComposable,
-                shape = RoundedCornerShape(cornerRadius),
+                shape = chipShape,
                 border = null,
                 modifier = Modifier
                     .height(35.dp)
+                    .then(
+                        if (glassBackdrop != null) {
+                            Modifier
+                                .clip(chipShape)
+                                .liquidGlassSurface(
+                                    backdrop = glassBackdrop,
+                                    shape = chipShape,
+                                    tint = glassTint,
+                                )
+                        } else {
+                            Modifier
+                        },
+                    )
                     .animateContentSize( // Smooth bouncy text shift
                         animationSpec = spring(
                             dampingRatio = Spring.DampingRatioMediumBouncy,

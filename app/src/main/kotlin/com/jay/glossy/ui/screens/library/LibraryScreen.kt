@@ -2,9 +2,6 @@ package com.jay.glossy.ui.screens.library
 
 import com.jay.glossy.R
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,21 +11,13 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -37,9 +26,7 @@ import com.jay.glossy.LocalGlassBackdrop
 import com.jay.glossy.constants.ChipSortTypeKey
 import com.jay.glossy.constants.LibraryFilter
 import com.jay.glossy.ui.component.GlossyChipRow
-import com.jay.glossy.ui.component.GlossyDashedTile
 import com.jay.glossy.ui.component.GlossyEyebrow
-import com.jay.glossy.ui.component.GlossyIconAction
 import com.jay.glossy.ui.component.GlossyQuickTile
 import com.jay.glossy.ui.component.GlossySearchDock
 import com.jay.glossy.ui.screens.SectionRule
@@ -76,8 +63,6 @@ fun LibraryScreen() {
     val glassBackdrop = LocalGlassBackdrop.current
     var filterType by rememberEnumPreference(ChipSortTypeKey, LibraryFilter.PLAYLISTS)
 
-    var showOverflowMenu by remember { mutableStateOf(false) }
-
     val filterContent = @Composable {
         Column(
             modifier = Modifier.fillMaxWidth(),
@@ -102,54 +87,6 @@ fun LibraryScreen() {
                         fontWeight = FontWeight.SemiBold,
                         color = GlossyPalette.TextPrimary,
                     )
-                }
-                Box {
-                    GlossyIconAction(
-                        icon = R.drawable.more_vert,
-                        contentDescription = stringResource(R.string.more_options),
-                        tint = GlossyPalette.TextSecondary,
-                        onClick = { showOverflowMenu = true },
-                    )
-                    DropdownMenu(
-                        expanded = showOverflowMenu,
-                        onDismissRequest = { showOverflowMenu = false },
-                    ) {
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.cached_playlist)) },
-                            onClick = {
-                                showOverflowMenu = false
-                                navController.navigate("cache_playlist/cached")
-                            },
-                        )
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.glossy_downloaded)) },
-                            onClick = {
-                                showOverflowMenu = false
-                                navController.navigate("auto_playlist/downloaded")
-                            },
-                        )
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.history)) },
-                            onClick = {
-                                showOverflowMenu = false
-                                navController.navigate("history")
-                            },
-                        )
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.glossy_explore_charts)) },
-                            onClick = {
-                                showOverflowMenu = false
-                                navController.navigate("charts_screen")
-                            },
-                        )
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.stats)) },
-                            onClick = {
-                                showOverflowMenu = false
-                                navController.navigate("stats")
-                            },
-                        )
-                    }
                 }
             }
 

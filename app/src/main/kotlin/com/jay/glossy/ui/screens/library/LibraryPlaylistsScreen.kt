@@ -14,7 +14,6 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -22,7 +21,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
@@ -35,7 +33,6 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -67,6 +64,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.navigation.NavController
 import androidx.navigation.compose.currentBackStackEntryAsState
 import com.metrolist.innertube.utils.parseCookieString
+import com.jay.glossy.LocalGlassBackdrop
 import com.jay.glossy.LocalPlayerAwareWindowInsets
 import com.jay.glossy.constants.CONTENT_TYPE_HEADER
 import com.jay.glossy.constants.CONTENT_TYPE_PLAYLIST
@@ -88,6 +86,9 @@ import com.jay.glossy.constants.YtmSyncKey
 import com.jay.glossy.db.entities.Playlist
 import com.jay.glossy.db.entities.PlaylistEntity
 import com.jay.glossy.ui.component.CreatePlaylistDialog
+import com.jay.glossy.ui.component.GlassTiledListRows
+import com.jay.glossy.ui.component.GlossyCreatePlaylistFab
+import com.jay.glossy.ui.component.LibraryHeaderActionPill
 import com.jay.glossy.ui.component.LibrarySearchEmptyPlaceholder
 import com.jay.glossy.ui.component.LibrarySearchHeader
 import com.jay.glossy.ui.component.LibraryPlaylistGridItem
@@ -170,6 +171,7 @@ fun LibraryPlaylistsScreen(
     val menuState = LocalMenuState.current
     val haptic = LocalHapticFeedback.current
     val keyboardController = LocalSoftwareKeyboardController.current
+    val glassBackdrop = LocalGlassBackdrop.current
 
     val coroutineScope = rememberCoroutineScope()
 
@@ -427,13 +429,6 @@ fun LibraryPlaylistsScreen(
         )
     }
 
-    val inactivePillGradient = Brush.horizontalGradient(
-        colors = listOf(
-            MaterialTheme.colorScheme.primary.copy(alpha = 0.15f),
-            MaterialTheme.colorScheme.tertiary.copy(alpha = 0.15f)
-        )
-    )
-
     val headerContent = @Composable {
         LibrarySearchHeader(
             isSearchActive = isSearchActive,
@@ -460,6 +455,7 @@ fun LibraryPlaylistsScreen(
                         PlaylistSortType.LAST_UPDATED -> R.string.sort_by_last_updated
                     }
                 },
+                glassBackdrop = glassBackdrop,
             )
 
             Spacer(Modifier.weight(1f))
@@ -476,13 +472,7 @@ fun LibraryPlaylistsScreen(
             )
 
             // Pill shape for Search and Grid
-            Row(
-                modifier = Modifier
-                    .padding(end = 16.dp)
-                    .clip(RoundedCornerShape(50.dp))
-                    .background(inactivePillGradient),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
+            LibraryHeaderActionPill(modifier = Modifier.padding(end = 16.dp)) {
                 IconButton(
                     onClick = { isSearchActive = true },
                     modifier = Modifier.size(40.dp),
@@ -524,71 +514,124 @@ fun LibraryPlaylistsScreen(
     ) {
         when (viewType) {
             LibraryViewType.LIST -> {
-                LazyColumn(
-                    state = lazyListState,
-                    contentPadding = LocalPlayerAwareWindowInsets.current.asPaddingValues(),
-                ) {
-                    item(
-                        key = "filter",
-                        contentType = CONTENT_TYPE_HEADER,
+                GlassTiledListRows {
+                    LazyColumn(
+                        state = lazyListState,
+                        contentPadding = LocalPlayerAwareWindowInsets.current.asPaddingValues(),
                     ) {
-                        filterContent()
-                    }
+                        item(
+                            key = "filter",
+                            contentType = CONTENT_TYPE_HEADER,
+                        ) {
+                            filterContent()
+                        }
 
-                    item(
-                        key = "header",
-                        contentType = CONTENT_TYPE_HEADER,
-                    ) {
-                        headerContent()
-                    }
+                        item(
+                            key = "header",
+                            contentType = CONTENT_TYPE_HEADER,
+                        ) {
+                            headerContent()
+                        }
 
-                    if (visibleResults.isEmpty()) {
-                        item(key = "empty_placeholder") {
-                            if (searchQuery.isNotBlank()) {
-                                LibrarySearchEmptyPlaceholder(modifier = Modifier.animateItem())
-                            } else {
-                                LibrarySearchEmptyPlaceholder(
-                                    modifier = Modifier.animateItem(),
-                                    icon = R.drawable.playlist_play,
-                                    text = stringResource(R.string.library_playlist_empty),
-                                )
+                        if (visibleResults.isEmpty()) {
+                            item(key = "empty_placeholder") {
+                                if (searchQuery.isNotBlank()) {
+                                    LibrarySearchEmptyPlaceholder(modifier = Modifier.animateItem())
+                                } else {
+                                    LibrarySearchEmptyPlaceholder(
+                                        modifier = Modifier.animateItem(),
+                                        icon = R.drawable.playlist_play,
+                                        text = stringResource(R.string.library_playlist_empty),
+                                    )
+                                }
                             }
                         }
-                    }
 
-                    val autoPlaylists = visibleResults.filter { it.autoPlaylist }
-                    val regularPlaylists = visibleResults.filter { !it.autoPlaylist }
+                        val autoPlaylists = visibleResults.filter { it.autoPlaylist }
+                        val regularPlaylists = visibleResults.filter { !it.autoPlaylist }
 
-                    if (newDesign) {
-                        items(
-                            items = autoPlaylists,
-                            key = { "auto_row_${it.key}" },
-                            contentType = { CONTENT_TYPE_PLAYLIST },
-                        ) { item ->
-                            val offline = item.route?.contains("download") == true ||
-                                item.route?.contains("cache") == true
-                            // Cached and My Top have no count this screen can
-                            // know, so they get an empty subtitle instead of the
-                            // "0 songs" fallback. The other three carry the
-                            // count their own screen would show.
-                            val subtitle = when {
-                                item.key == "cachedPlaylist" || item.key == "TopPlaylist" -> ""
-                                offline -> stringResource(
-                                    R.string.glossy_playlist_songs_offline,
-                                    item.playlist.songCount,
-                                )
-                                else -> stringResource(
-                                    R.string.glossy_playlist_songs,
-                                    item.playlist.songCount,
+                        if (newDesign) {
+                            items(
+                                items = autoPlaylists,
+                                key = { "auto_row_${it.key}" },
+                                contentType = { CONTENT_TYPE_PLAYLIST },
+                            ) { item ->
+                                val offline = item.route?.contains("download") == true ||
+                                    item.route?.contains("cache") == true
+                                // Cached and My Top have no count this screen can
+                                // know, so they get an empty subtitle instead of the
+                                // "0 songs" fallback. The other three carry the
+                                // count their own screen would show.
+                                val subtitle = when {
+                                    item.key == "cachedPlaylist" || item.key == "TopPlaylist" -> ""
+                                    offline -> stringResource(
+                                        R.string.glossy_playlist_songs_offline,
+                                        item.playlist.songCount,
+                                    )
+                                    else -> stringResource(
+                                        R.string.glossy_playlist_songs,
+                                        item.playlist.songCount,
+                                    )
+                                }
+                                GlossyPlaylistListRow(
+                                    playlist = item.playlist,
+                                    route = item.route,
+                                    subtitle = subtitle,
+                                    swatch = virtualPlaylistStyle(item.key)?.gradient?.start,
+                                    modifier = Modifier.animateItem(),
                                 )
                             }
-                            GlossyPlaylistListRow(
-                                playlist = item.playlist,
-                                route = item.route,
-                                subtitle = subtitle,
-                                swatch = virtualPlaylistStyle(item.key)?.gradient?.start,
-                                modifier = Modifier.animateItem(),
-                            )
+
+                            items(
+                                items = regularPlaylists,
+                                key = { it.key },
+                                contentType = { CONTENT_TYPE_PLAYLIST },
+                            ) { item ->
+                                GlossyPlaylistListRow(
+                                    playlist = item.playlist,
+                                    menuState = menuState,
+                                    coroutineScope = coroutineScope,
+                                    modifier = Modifier.animateItem(),
+                                )
+                            }
+
+                            items(
+                                items = visibleSpotifyPlaylists,
+                                key = { "spotify_row_${it.id}" },
+                                contentType = { CONTENT_TYPE_PLAYLIST },
+                            ) { playlist ->
+                                GlossyPlaylistListRow(
+                                    playlist = playlist.asLibraryPlaylist(),
+                                    route = "spotify_playlist/${playlist.id}",
+                                    modifier = Modifier.animateItem(),
+                                )
+                            }
+                        } else {
+                        autoPlaylists.chunked(2).forEach { rowItems ->
+                            item(
+                                key = "auto_row_${rowItems.first().key}",
+                                contentType = CONTENT_TYPE_PLAYLIST
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 8.dp)
+                                        .animateItem()
+                                ) {
+                                    rowItems.forEach { item ->
+                                        Box(modifier = Modifier.weight(1f)) {
+                                            AutoPlaylistGridItem(
+                                                playlist = item.playlist,
+                                                style = virtualPlaylistStyle(item.key),
+                                                onClick = { item.route?.let(navController::navigate) }
+                                            )
+                                        }
+                                    }
+                                    if (rowItems.size == 1) {
+                                        Spacer(modifier = Modifier.weight(1f).padding(8.dp))
+                                    }
+                                }
+                            }
                         }
 
                         items(
@@ -596,10 +639,10 @@ fun LibraryPlaylistsScreen(
                             key = { it.key },
                             contentType = { CONTENT_TYPE_PLAYLIST },
                         ) { item ->
-                            GlossyPlaylistListRow(
-                                playlist = item.playlist,
+                            LibraryPlaylistListItem(
                                 menuState = menuState,
                                 coroutineScope = coroutineScope,
+                                playlist = item.playlist,
                                 modifier = Modifier.animateItem(),
                             )
                         }
@@ -609,171 +652,110 @@ fun LibraryPlaylistsScreen(
                             key = { "spotify_row_${it.id}" },
                             contentType = { CONTENT_TYPE_PLAYLIST },
                         ) { playlist ->
-                            GlossyPlaylistListRow(
+                            PlaylistListItem(
                                 playlist = playlist.asLibraryPlaylist(),
-                                route = "spotify_playlist/${playlist.id}",
-                                modifier = Modifier.animateItem(),
+                                badges = {},
+                                modifier = Modifier
+                                    .animateItem()
+                                    .combinedClickable(
+                                        onClick = { navController.navigate("spotify_playlist/${playlist.id}") },
+                                    ),
                             )
                         }
-                    } else {
-                    autoPlaylists.chunked(2).forEach { rowItems ->
-                        item(
-                            key = "auto_row_${rowItems.first().key}",
-                            contentType = CONTENT_TYPE_PLAYLIST
-                        ) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 8.dp)
-                                    .animateItem()
-                            ) {
-                                rowItems.forEach { item ->
-                                    Box(modifier = Modifier.weight(1f)) {
-                                        AutoPlaylistGridItem(
-                                            playlist = item.playlist,
-                                            style = virtualPlaylistStyle(item.key),
-                                            onClick = { item.route?.let(navController::navigate) }
-                                        )
-                                    }
-                                }
-                                if (rowItems.size == 1) {
-                                    Spacer(modifier = Modifier.weight(1f).padding(8.dp))
-                                }
-                            }
                         }
-                    }
-
-                    items(
-                        items = regularPlaylists,
-                        key = { it.key },
-                        contentType = { CONTENT_TYPE_PLAYLIST },
-                    ) { item ->
-                        LibraryPlaylistListItem(
-                            menuState = menuState,
-                            coroutineScope = coroutineScope,
-                            playlist = item.playlist,
-                            modifier = Modifier.animateItem(),
-                        )
-                    }
-
-                    items(
-                        items = visibleSpotifyPlaylists,
-                        key = { "spotify_row_${it.id}" },
-                        contentType = { CONTENT_TYPE_PLAYLIST },
-                    ) { playlist ->
-                        PlaylistListItem(
-                            playlist = playlist.asLibraryPlaylist(),
-                            badges = {},
-                            modifier = Modifier
-                                .animateItem()
-                                .combinedClickable(
-                                    onClick = { navController.navigate("spotify_playlist/${playlist.id}") },
-                                ),
-                        )
-                    }
                     }
                 }
             }
 
             LibraryViewType.GRID -> {
-                LazyVerticalGrid(
-                    state = lazyGridState,
-                    columns =
-                    GridCells.Adaptive(
-                        minSize = GridThumbnailHeight + if (gridItemSize == GridItemSize.BIG) 24.dp else (-24).dp,
-                    ),
-                    contentPadding = LocalPlayerAwareWindowInsets.current.asPaddingValues(),
-                ) {
-                    item(
-                        key = "filter",
-                        span = { GridItemSpan(maxLineSpan) },
-                        contentType = CONTENT_TYPE_HEADER,
+                GlassTiledListRows {
+                    LazyVerticalGrid(
+                        state = lazyGridState,
+                        columns =
+                        GridCells.Adaptive(
+                            minSize = GridThumbnailHeight + if (gridItemSize == GridItemSize.BIG) 24.dp else (-24).dp,
+                        ),
+                        contentPadding = LocalPlayerAwareWindowInsets.current.asPaddingValues(),
                     ) {
-                        filterContent()
-                    }
+                        item(
+                            key = "filter",
+                            span = { GridItemSpan(maxLineSpan) },
+                            contentType = CONTENT_TYPE_HEADER,
+                        ) {
+                            filterContent()
+                        }
 
-                    item(
-                        key = "header",
-                        span = { GridItemSpan(maxLineSpan) },
-                        contentType = CONTENT_TYPE_HEADER,
-                    ) {
-                        headerContent()
-                    }
+                        item(
+                            key = "header",
+                            span = { GridItemSpan(maxLineSpan) },
+                            contentType = CONTENT_TYPE_HEADER,
+                        ) {
+                            headerContent()
+                        }
 
-                    if (visibleResults.isEmpty()) {
-                        item(span = { GridItemSpan(maxLineSpan) }) {
-                            if (searchQuery.isNotBlank()) {
-                                LibrarySearchEmptyPlaceholder(modifier = Modifier.animateItem())
+                        if (visibleResults.isEmpty()) {
+                            item(span = { GridItemSpan(maxLineSpan) }) {
+                                if (searchQuery.isNotBlank()) {
+                                    LibrarySearchEmptyPlaceholder(modifier = Modifier.animateItem())
+                                } else {
+                                    LibrarySearchEmptyPlaceholder(
+                                        modifier = Modifier.animateItem(),
+                                        icon = R.drawable.playlist_play,
+                                        text = stringResource(R.string.library_playlist_empty),
+                                    )
+                                }
+                            }
+                        }
+
+                        items(
+                            items = visibleResults,
+                            key = { it.key },
+                            contentType = { CONTENT_TYPE_PLAYLIST },
+                        ) { item ->
+                            if (item.autoPlaylist) {
+                                AutoPlaylistGridItem(
+                                    playlist = item.playlist,
+                                    style = virtualPlaylistStyle(item.key),
+                                    onClick = {
+                                        item.route?.let(navController::navigate)
+                                    },
+                                    modifier = Modifier.animateItem()
+                                )
                             } else {
-                                LibrarySearchEmptyPlaceholder(
+                                LibraryPlaylistGridItem(
+                                    menuState = menuState,
+                                    coroutineScope = coroutineScope,
+                                    playlist = item.playlist,
                                     modifier = Modifier.animateItem(),
-                                    icon = R.drawable.playlist_play,
-                                    text = stringResource(R.string.library_playlist_empty),
                                 )
                             }
                         }
-                    }
 
-                    items(
-                        items = visibleResults,
-                        key = { it.key },
-                        contentType = { CONTENT_TYPE_PLAYLIST },
-                    ) { item ->
-                        if (item.autoPlaylist) {
-                            AutoPlaylistGridItem(
-                                playlist = item.playlist,
-                                style = virtualPlaylistStyle(item.key),
-                                onClick = {
-                                    item.route?.let(navController::navigate)
-                                },
-                                modifier = Modifier.animateItem()
-                            )
-                        } else {
-                            LibraryPlaylistGridItem(
-                                menuState = menuState,
-                                coroutineScope = coroutineScope,
-                                playlist = item.playlist,
-                                modifier = Modifier.animateItem(),
+                        items(
+                            items = visibleSpotifyPlaylists,
+                            key = { "spotify_grid_${it.id}" },
+                            contentType = { CONTENT_TYPE_PLAYLIST },
+                        ) { playlist ->
+                            PlaylistGridItem(
+                                playlist = playlist.asLibraryPlaylist(),
+                                fillMaxWidth = true,
+                                badges = {},
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .animateItem()
+                                    .combinedClickable(
+                                        onClick = { navController.navigate("spotify_playlist/${playlist.id}") },
+                                    ),
                             )
                         }
-                    }
-
-                    items(
-                        items = visibleSpotifyPlaylists,
-                        key = { "spotify_grid_${it.id}" },
-                        contentType = { CONTENT_TYPE_PLAYLIST },
-                    ) { playlist ->
-                        PlaylistGridItem(
-                            playlist = playlist.asLibraryPlaylist(),
-                            fillMaxWidth = true,
-                            badges = {},
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .animateItem()
-                                .combinedClickable(
-                                    onClick = { navController.navigate("spotify_playlist/${playlist.id}") },
-                                ),
-                        )
                     }
                 }
             }
         }
 
-        FloatingActionButton(
+        GlossyCreatePlaylistFab(
             onClick = { showCreatePlaylistDialog = true },
-            modifier = Modifier
-                .align(Alignment.BottomEnd)
-                .windowInsetsPadding(
-                    LocalPlayerAwareWindowInsets.current
-                        .only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal)
-                )
-                .padding(16.dp)
-        ) {
-            Icon(
-                painter = painterResource(R.drawable.add),
-                contentDescription = stringResource(R.string.create_playlist),
-            )
-        }
+        )
     }
 }
 

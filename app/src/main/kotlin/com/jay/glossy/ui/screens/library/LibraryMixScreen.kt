@@ -8,20 +8,14 @@ package com.jay.glossy.ui.screens.library
 import com.jay.glossy.R
 
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
@@ -30,9 +24,7 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -50,8 +42,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLocale
@@ -64,6 +54,7 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.navigation.NavController
 import androidx.navigation.compose.currentBackStackEntryAsState
+import com.jay.glossy.LocalGlassBackdrop
 import com.jay.glossy.LocalPlayerAwareWindowInsets
 import com.jay.glossy.LocalPlayerConnection
 import com.jay.glossy.constants.AlbumViewTypeKey
@@ -94,6 +85,9 @@ import com.jay.glossy.ui.component.AlbumListItem
 import com.jay.glossy.ui.component.ArtistGridItem
 import com.jay.glossy.ui.component.ArtistListItem
 import com.jay.glossy.ui.component.CreatePlaylistDialog
+import com.jay.glossy.ui.component.GlassTiledListRows
+import com.jay.glossy.ui.component.GlossyCreatePlaylistFab
+import com.jay.glossy.ui.component.LibraryHeaderActionPill
 import com.jay.glossy.ui.component.LibraryQuickCards
 import com.jay.glossy.ui.component.LibrarySearchEmptyPlaceholder
 import com.jay.glossy.ui.component.LibrarySearchHeader
@@ -126,6 +120,7 @@ fun LibraryMixScreen(
     val menuState = LocalMenuState.current
     val haptic = LocalHapticFeedback.current
     val keyboardController = LocalSoftwareKeyboardController.current
+    val glassBackdrop = LocalGlassBackdrop.current
     val queueSearchedSongsStr = stringResource(R.string.queue_searched_songs)
     val playerConnection = LocalPlayerConnection.current ?: return
     val isPlaying by playerConnection.isEffectivelyPlaying.collectAsStateWithLifecycle()
@@ -323,13 +318,6 @@ fun LibraryMixScreen(
         }
     }
 
-    val inactivePillGradient = Brush.horizontalGradient(
-        colors = listOf(
-            MaterialTheme.colorScheme.primary.copy(alpha = 0.15f),
-            MaterialTheme.colorScheme.tertiary.copy(alpha = 0.15f)
-        )
-    )
-
     val headerContent = @Composable {
         LibrarySearchHeader(
             isSearchActive = isSearchActive,
@@ -355,18 +343,13 @@ fun LibraryMixScreen(
                         MixSortType.NAME -> R.string.sort_by_name
                     }
                 },
+                glassBackdrop = glassBackdrop,
             )
 
             Spacer(Modifier.weight(1f))
 
             // Pill shape for Search and Grid
-            Row(
-                modifier = Modifier
-                    .padding(end = 16.dp)
-                    .clip(RoundedCornerShape(50.dp))
-                    .background(inactivePillGradient),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
+            LibraryHeaderActionPill(modifier = Modifier.padding(end = 16.dp)) {
                 IconButton(
                     onClick = { isSearchActive = true },
                     modifier = Modifier.size(40.dp),
@@ -418,394 +401,386 @@ fun LibraryMixScreen(
     ) {
         when (viewType) {
             LibraryViewType.LIST -> {
-                LazyColumn(
-                    state = lazyListState,
-                    contentPadding = LocalPlayerAwareWindowInsets.current.asPaddingValues(),
-                ) {
-                    item(
-                        key = "filter",
-                        contentType = CONTENT_TYPE_HEADER,
+                GlassTiledListRows {
+                    LazyColumn(
+                        state = lazyListState,
+                        contentPadding = LocalPlayerAwareWindowInsets.current.asPaddingValues(),
                     ) {
-                        filterContent()
-                    }
-
-                    item(
-                        key = "quick_cards",
-                        contentType = CONTENT_TYPE_HEADER,
-                    ) {
-                        LibraryQuickCards(
-                            onLiked = { navController.navigate("auto_playlist/liked") },
-                            onDownloads = { navController.navigate("auto_playlist/downloaded") },
-                            onUploads = { navController.navigate("auto_playlist/uploaded") },
-                            showLiked = showLiked,
-                            showDownloads = showDownloaded,
-                            showUploads = showUploaded,
-                        )
-                    }
-
-                    item(
-                        key = "header",
-                        contentType = CONTENT_TYPE_HEADER,
-                    ) {
-                        headerContent()
-                    }
-
-                    if (groupedPlaylists.isNotEmpty()) {
-                        item(key = "header_playlists", contentType = CONTENT_TYPE_HEADER) {
-                            SectionHeader(title = "Playlists")
+                        item(
+                            key = "filter",
+                            contentType = CONTENT_TYPE_HEADER,
+                        ) {
+                            filterContent()
                         }
-                        items(
-                            items = groupedPlaylists,
-                            key = { it.id },
-                            contentType = { CONTENT_TYPE_PLAYLIST },
-                        ) { item ->
-                            PlaylistListItem(
-                                playlist = item,
-                                trailingContent = {
-                                    IconButton(
-                                        onClick = {
-                                            menuState.show {
-                                                PlaylistMenu(
-                                                    playlist = item,
-                                                    coroutineScope = coroutineScope,
-                                                    onDismiss = menuState::dismiss,
-                                                )
-                                            }
-                                        },
-                                    ) {
-                                        Icon(painter = painterResource(R.drawable.more_vert), contentDescription = null)
-                                    }
-                                },
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .combinedClickable(
-                                        onClick = {
-                                            if (!item.playlist.isEditable && item.songCount == 0 && item.playlist.browseId != null) {
-                                                navController.navigate("online_playlist/${item.playlist.browseId}")
-                                            } else {
-                                                navController.navigate("local_playlist/${item.id}")
-                                            }
-                                        },
-                                        onLongClick = {
-                                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                            menuState.show { PlaylistMenu(playlist = item, coroutineScope = coroutineScope, onDismiss = menuState::dismiss) }
-                                        },
-                                    ).animateItem(),
+
+                        item(
+                            key = "quick_cards",
+                            contentType = CONTENT_TYPE_HEADER,
+                        ) {
+                            LibraryQuickCards(
+                                onLiked = { navController.navigate("auto_playlist/liked") },
+                                onDownloads = { navController.navigate("auto_playlist/downloaded") },
+                                onUploads = { navController.navigate("auto_playlist/uploaded") },
+                                showLiked = showLiked,
+                                showDownloads = showDownloaded,
+                                showUploads = showUploaded,
                             )
                         }
-                    }
 
-                    if (groupedAlbums.isNotEmpty()) {
-                        item(key = "header_albums", contentType = CONTENT_TYPE_HEADER) {
-                            SectionHeader(title = "Albums")
+                        item(
+                            key = "header",
+                            contentType = CONTENT_TYPE_HEADER,
+                        ) {
+                            headerContent()
                         }
-                        items(
-                            items = groupedAlbums,
-                            key = { it.id },
-                            contentType = { CONTENT_TYPE_PLAYLIST }, 
-                        ) { item ->
-                            AlbumListItem(
-                                album = item,
-                                isActive = item.id == mediaMetadata?.album?.id,
-                                isPlaying = isPlaying,
-                                trailingContent = {
-                                    IconButton(
-                                        onClick = { menuState.show { AlbumMenu(originalAlbum = item, onDismiss = menuState::dismiss) } }
-                                    ) {
-                                        Icon(painter = painterResource(R.drawable.more_vert), contentDescription = null)
-                                    }
-                                },
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .combinedClickable(
-                                        onClick = { navController.navigate("album/${item.id}") },
-                                        onLongClick = {
-                                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                            menuState.show { AlbumMenu(originalAlbum = item, onDismiss = menuState::dismiss) }
-                                        },
-                                    ).animateItem(),
-                            )
-                        }
-                    }
 
-                    if (groupedArtists.isNotEmpty()) {
-                        item(key = "header_artists", contentType = CONTENT_TYPE_HEADER) {
-                            SectionHeader(title = "Artists")
+                        if (groupedPlaylists.isNotEmpty()) {
+                            item(key = "header_playlists", contentType = CONTENT_TYPE_HEADER) {
+                                SectionHeader(title = "Playlists")
+                            }
+                            items(
+                                items = groupedPlaylists,
+                                key = { it.id },
+                                contentType = { CONTENT_TYPE_PLAYLIST },
+                            ) { item ->
+                                PlaylistListItem(
+                                    playlist = item,
+                                    trailingContent = {
+                                        IconButton(
+                                            onClick = {
+                                                menuState.show {
+                                                    PlaylistMenu(
+                                                        playlist = item,
+                                                        coroutineScope = coroutineScope,
+                                                        onDismiss = menuState::dismiss,
+                                                    )
+                                                }
+                                            },
+                                        ) {
+                                            Icon(painter = painterResource(R.drawable.more_vert), contentDescription = null)
+                                        }
+                                    },
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .combinedClickable(
+                                            onClick = {
+                                                if (!item.playlist.isEditable && item.songCount == 0 && item.playlist.browseId != null) {
+                                                    navController.navigate("online_playlist/${item.playlist.browseId}")
+                                                } else {
+                                                    navController.navigate("local_playlist/${item.id}")
+                                                }
+                                            },
+                                            onLongClick = {
+                                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                                menuState.show { PlaylistMenu(playlist = item, coroutineScope = coroutineScope, onDismiss = menuState::dismiss) }
+                                            },
+                                        ).animateItem(),
+                                )
+                            }
                         }
-                        items(
-                            items = groupedArtists,
-                            key = { it.id },
-                            contentType = { CONTENT_TYPE_PLAYLIST },
-                        ) { item ->
-                            ArtistListItem(
-                                artist = item,
-                                trailingContent = {
-                                    IconButton(
-                                        onClick = { menuState.show { ArtistMenu(originalArtist = item, coroutineScope = coroutineScope, onDismiss = menuState::dismiss) } }
-                                    ) {
-                                        Icon(painter = painterResource(R.drawable.more_vert), contentDescription = null)
-                                    }
-                                },
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .combinedClickable(
-                                        onClick = { navController.navigate("artist/${item.id}") },
-                                        onLongClick = {
-                                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                            menuState.show { ArtistMenu(originalArtist = item, coroutineScope = coroutineScope, onDismiss = menuState::dismiss) }
-                                        },
-                                    ).animateItem(),
-                            )
-                        }
-                    }
 
-                    if (groupedSongs.isNotEmpty()) {
-                        item(key = "header_songs", contentType = CONTENT_TYPE_HEADER) {
-                            SectionHeader(title = "Songs")
+                        if (groupedAlbums.isNotEmpty()) {
+                            item(key = "header_albums", contentType = CONTENT_TYPE_HEADER) {
+                                SectionHeader(title = "Albums")
+                            }
+                            items(
+                                items = groupedAlbums,
+                                key = { it.id },
+                                contentType = { CONTENT_TYPE_PLAYLIST },
+                            ) { item ->
+                                AlbumListItem(
+                                    album = item,
+                                    isActive = item.id == mediaMetadata?.album?.id,
+                                    isPlaying = isPlaying,
+                                    trailingContent = {
+                                        IconButton(
+                                            onClick = { menuState.show { AlbumMenu(originalAlbum = item, onDismiss = menuState::dismiss) } }
+                                        ) {
+                                            Icon(painter = painterResource(R.drawable.more_vert), contentDescription = null)
+                                        }
+                                    },
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .combinedClickable(
+                                            onClick = { navController.navigate("album/${item.id}") },
+                                            onLongClick = {
+                                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                                menuState.show { AlbumMenu(originalAlbum = item, onDismiss = menuState::dismiss) }
+                                            },
+                                        ).animateItem(),
+                                )
+                            }
                         }
-                        items(
-                            items = groupedSongs,
-                            key = { it.id },
-                            contentType = { CONTENT_TYPE_PLAYLIST },
-                        ) { item ->
-                            SongListItem(
-                                song = item,
-                                showInLibraryIcon = true,
-                                isActive = item.id == mediaMetadata?.id,
-                                isPlaying = isPlaying,
-                                trailingContent = {
-                                    IconButton(
-                                        onClick = { menuState.show { SongMenu(originalSong = item, onDismiss = menuState::dismiss) } }
-                                    ) {
-                                        Icon(painter = painterResource(R.drawable.more_vert), contentDescription = null)
-                                    }
-                                },
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .combinedClickable(
-                                        onClick = {
-                                            if (item.id == mediaMetadata?.id) {
-                                                playerConnection.togglePlayPause()
-                                            } else {
-                                                val fSongs = filteredItems.filterIsInstance<Song>()
-                                                playerConnection.playQueue(
-                                                    ListQueue(
-                                                        title = queueSearchedSongsStr,
-                                                        items = fSongs.map { it.toMediaItem() },
-                                                        startIndex = fSongs.indexOfFirst { it.id == item.id },
-                                                    ),
-                                                )
-                                            }
-                                        },
-                                        onLongClick = {
-                                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                            menuState.show { SongMenu(originalSong = item, onDismiss = menuState::dismiss) }
-                                        },
-                                    ).animateItem(),
-                            )
-                        }
-                    }
 
-                    if (filteredItems.isEmpty() && searchQuery.isNotBlank()) {
-                        item(key = "empty_search_result") {
-                            LibrarySearchEmptyPlaceholder(modifier = Modifier.animateItem())
+                        if (groupedArtists.isNotEmpty()) {
+                            item(key = "header_artists", contentType = CONTENT_TYPE_HEADER) {
+                                SectionHeader(title = "Artists")
+                            }
+                            items(
+                                items = groupedArtists,
+                                key = { it.id },
+                                contentType = { CONTENT_TYPE_PLAYLIST },
+                            ) { item ->
+                                ArtistListItem(
+                                    artist = item,
+                                    trailingContent = {
+                                        IconButton(
+                                            onClick = { menuState.show { ArtistMenu(originalArtist = item, coroutineScope = coroutineScope, onDismiss = menuState::dismiss) } }
+                                        ) {
+                                            Icon(painter = painterResource(R.drawable.more_vert), contentDescription = null)
+                                        }
+                                    },
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .combinedClickable(
+                                            onClick = { navController.navigate("artist/${item.id}") },
+                                            onLongClick = {
+                                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                                menuState.show { ArtistMenu(originalArtist = item, coroutineScope = coroutineScope, onDismiss = menuState::dismiss) }
+                                            },
+                                        ).animateItem(),
+                                )
+                            }
+                        }
+
+                        if (groupedSongs.isNotEmpty()) {
+                            item(key = "header_songs", contentType = CONTENT_TYPE_HEADER) {
+                                SectionHeader(title = "Songs")
+                            }
+                            items(
+                                items = groupedSongs,
+                                key = { it.id },
+                                contentType = { CONTENT_TYPE_PLAYLIST },
+                            ) { item ->
+                                SongListItem(
+                                    song = item,
+                                    showInLibraryIcon = true,
+                                    isActive = item.id == mediaMetadata?.id,
+                                    isPlaying = isPlaying,
+                                    trailingContent = {
+                                        IconButton(
+                                            onClick = { menuState.show { SongMenu(originalSong = item, onDismiss = menuState::dismiss) } }
+                                        ) {
+                                            Icon(painter = painterResource(R.drawable.more_vert), contentDescription = null)
+                                        }
+                                    },
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .combinedClickable(
+                                            onClick = {
+                                                if (item.id == mediaMetadata?.id) {
+                                                    playerConnection.togglePlayPause()
+                                                } else {
+                                                    val fSongs = filteredItems.filterIsInstance<Song>()
+                                                    playerConnection.playQueue(
+                                                        ListQueue(
+                                                            title = queueSearchedSongsStr,
+                                                            items = fSongs.map { it.toMediaItem() },
+                                                            startIndex = fSongs.indexOfFirst { it.id == item.id },
+                                                        ),
+                                                    )
+                                                }
+                                            },
+                                            onLongClick = {
+                                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                                menuState.show { SongMenu(originalSong = item, onDismiss = menuState::dismiss) }
+                                            },
+                                        ).animateItem(),
+                                )
+                            }
+                        }
+
+                        if (filteredItems.isEmpty() && searchQuery.isNotBlank()) {
+                            item(key = "empty_search_result") {
+                                LibrarySearchEmptyPlaceholder(modifier = Modifier.animateItem())
+                            }
                         }
                     }
                 }
             }
 
             LibraryViewType.GRID -> {
-                LazyVerticalGrid(
-                    state = lazyGridState,
-                    columns =
-                        GridCells.Adaptive(
-                            minSize = GridThumbnailHeight + if (gridItemSize == GridItemSize.BIG) 24.dp else (-24).dp,
-                        ),
-                    contentPadding = LocalPlayerAwareWindowInsets.current.asPaddingValues(),
-                ) {
-                    item(
-                        key = "filter",
-                        span = { GridItemSpan(maxLineSpan) },
-                        contentType = CONTENT_TYPE_HEADER,
+                GlassTiledListRows {
+                    LazyVerticalGrid(
+                        state = lazyGridState,
+                        columns =
+                            GridCells.Adaptive(
+                                minSize = GridThumbnailHeight + if (gridItemSize == GridItemSize.BIG) 24.dp else (-24).dp,
+                            ),
+                        contentPadding = LocalPlayerAwareWindowInsets.current.asPaddingValues(),
                     ) {
-                        filterContent()
-                    }
-
-                    item(
-                        key = "quick_cards",
-                        span = { GridItemSpan(maxLineSpan) },
-                        contentType = CONTENT_TYPE_HEADER,
-                    ) {
-                        LibraryQuickCards(
-                            onLiked = { navController.navigate("auto_playlist/liked") },
-                            onDownloads = { navController.navigate("auto_playlist/downloaded") },
-                            onUploads = { navController.navigate("auto_playlist/uploaded") },
-                            showLiked = showLiked,
-                            showDownloads = showDownloaded,
-                            showUploads = showUploaded,
-                        )
-                    }
-
-                    item(
-                        key = "header",
-                        span = { GridItemSpan(maxLineSpan) },
-                        contentType = CONTENT_TYPE_HEADER,
-                    ) {
-                        headerContent()
-                    }
-
-                    if (groupedPlaylists.isNotEmpty()) {
-                        item(key = "header_playlists_grid", span = { GridItemSpan(maxLineSpan) }, contentType = CONTENT_TYPE_HEADER) {
-                            SectionHeader(title = "Playlists")
-                        }
-                        items(
-                            items = groupedPlaylists,
-                            key = { it.id },
-                            contentType = { CONTENT_TYPE_PLAYLIST },
-                        ) { item ->
-                            PlaylistGridItem(
-                                playlist = item,
-                                fillMaxWidth = true,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .combinedClickable(
-                                        onClick = {
-                                            if (!item.playlist.isEditable && item.songCount == 0 && item.playlist.browseId != null) {
-                                                navController.navigate("online_playlist/${item.playlist.browseId}")
-                                            } else {
-                                                navController.navigate("local_playlist/${item.id}")
-                                            }
-                                        },
-                                        onLongClick = {
-                                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                            menuState.show { PlaylistMenu(playlist = item, coroutineScope = coroutineScope, onDismiss = menuState::dismiss) }
-                                        },
-                                    ).animateItem(),
-                            )
-                        }
-                    }
-
-                    if (groupedAlbums.isNotEmpty()) {
-                        item(key = "header_albums_grid", span = { GridItemSpan(maxLineSpan) }, contentType = CONTENT_TYPE_HEADER) {
-                            SectionHeader(title = "Albums")
-                        }
-                        items(
-                            items = groupedAlbums,
-                            key = { it.id },
-                            contentType = { CONTENT_TYPE_PLAYLIST },
-                        ) { item ->
-                            AlbumGridItem(
-                                album = item,
-                                isActive = item.id == mediaMetadata?.album?.id,
-                                isPlaying = isPlaying,
-                                coroutineScope = coroutineScope,
-                                fillMaxWidth = true,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .combinedClickable(
-                                        onClick = { navController.navigate("album/${item.id}") },
-                                        onLongClick = {
-                                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                            menuState.show { AlbumMenu(originalAlbum = item, onDismiss = menuState::dismiss) }
-                                        },
-                                    ).animateItem(),
-                            )
-                        }
-                    }
-
-                    if (groupedArtists.isNotEmpty()) {
-                        item(key = "header_artists_grid", span = { GridItemSpan(maxLineSpan) }, contentType = CONTENT_TYPE_HEADER) {
-                            SectionHeader(title = "Artists")
-                        }
-                        items(
-                            items = groupedArtists,
-                            key = { it.id },
-                            contentType = { CONTENT_TYPE_PLAYLIST },
-                        ) { item ->
-                            ArtistGridItem(
-                                artist = item,
-                                fillMaxWidth = true,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .combinedClickable(
-                                        onClick = { navController.navigate("artist/${item.id}") },
-                                        onLongClick = {
-                                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                            menuState.show { ArtistMenu(originalArtist = item, coroutineScope = coroutineScope, onDismiss = menuState::dismiss) }
-                                        },
-                                    ).animateItem(),
-                            )
-                        }
-                    }
-
-                    if (groupedSongs.isNotEmpty()) {
-                        item(key = "header_songs_grid", span = { GridItemSpan(maxLineSpan) }, contentType = CONTENT_TYPE_HEADER) {
-                            SectionHeader(title = "Songs")
-                        }
-                        items(
-                            items = groupedSongs,
-                            key = { it.id },
-                            contentType = { CONTENT_TYPE_PLAYLIST },
-                        ) { item ->
-                            SongGridItem(
-                                song = item,
-                                showInLibraryIcon = true,
-                                isActive = item.id == mediaMetadata?.id,
-                                isPlaying = isPlaying,
-                                fillMaxWidth = true,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .combinedClickable(
-                                        onClick = {
-                                            if (item.id == mediaMetadata?.id) {
-                                                playerConnection.togglePlayPause()
-                                            } else {
-                                                val fSongs = filteredItems.filterIsInstance<Song>()
-                                                playerConnection.playQueue(
-                                                    ListQueue(
-                                                        title = queueSearchedSongsStr,
-                                                        items = fSongs.map { it.toMediaItem() },
-                                                        startIndex = fSongs.indexOfFirst { it.id == item.id },
-                                                    ),
-                                                )
-                                            }
-                                        },
-                                        onLongClick = {
-                                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                            menuState.show { SongMenu(originalSong = item, onDismiss = menuState::dismiss) }
-                                        },
-                                    ).animateItem(),
-                            )
-                        }
-                    }
-
-                    if (filteredItems.isEmpty() && searchQuery.isNotBlank()) {
                         item(
-                            key = "empty_search_result",
+                            key = "filter",
                             span = { GridItemSpan(maxLineSpan) },
+                            contentType = CONTENT_TYPE_HEADER,
                         ) {
-                            LibrarySearchEmptyPlaceholder(modifier = Modifier.animateItem())
+                            filterContent()
+                        }
+
+                        item(
+                            key = "quick_cards",
+                            span = { GridItemSpan(maxLineSpan) },
+                            contentType = CONTENT_TYPE_HEADER,
+                        ) {
+                            LibraryQuickCards(
+                                onLiked = { navController.navigate("auto_playlist/liked") },
+                                onDownloads = { navController.navigate("auto_playlist/downloaded") },
+                                onUploads = { navController.navigate("auto_playlist/uploaded") },
+                                showLiked = showLiked,
+                                showDownloads = showDownloaded,
+                                showUploads = showUploaded,
+                            )
+                        }
+
+                        item(
+                            key = "header",
+                            span = { GridItemSpan(maxLineSpan) },
+                            contentType = CONTENT_TYPE_HEADER,
+                        ) {
+                            headerContent()
+                        }
+
+                        if (groupedPlaylists.isNotEmpty()) {
+                            item(key = "header_playlists_grid", span = { GridItemSpan(maxLineSpan) }, contentType = CONTENT_TYPE_HEADER) {
+                                SectionHeader(title = "Playlists")
+                            }
+                            items(
+                                items = groupedPlaylists,
+                                key = { it.id },
+                                contentType = { CONTENT_TYPE_PLAYLIST },
+                            ) { item ->
+                                PlaylistGridItem(
+                                    playlist = item,
+                                    fillMaxWidth = true,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .combinedClickable(
+                                            onClick = {
+                                                if (!item.playlist.isEditable && item.songCount == 0 && item.playlist.browseId != null) {
+                                                    navController.navigate("online_playlist/${item.playlist.browseId}")
+                                                } else {
+                                                    navController.navigate("local_playlist/${item.id}")
+                                                }
+                                            },
+                                            onLongClick = {
+                                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                                menuState.show { PlaylistMenu(playlist = item, coroutineScope = coroutineScope, onDismiss = menuState::dismiss) }
+                                            },
+                                        ).animateItem(),
+                                )
+                            }
+                        }
+
+                        if (groupedAlbums.isNotEmpty()) {
+                            item(key = "header_albums_grid", span = { GridItemSpan(maxLineSpan) }, contentType = CONTENT_TYPE_HEADER) {
+                                SectionHeader(title = "Albums")
+                            }
+                            items(
+                                items = groupedAlbums,
+                                key = { it.id },
+                                contentType = { CONTENT_TYPE_PLAYLIST },
+                            ) { item ->
+                                AlbumGridItem(
+                                    album = item,
+                                    isActive = item.id == mediaMetadata?.album?.id,
+                                    isPlaying = isPlaying,
+                                    coroutineScope = coroutineScope,
+                                    fillMaxWidth = true,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .combinedClickable(
+                                            onClick = { navController.navigate("album/${item.id}") },
+                                            onLongClick = {
+                                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                                menuState.show { AlbumMenu(originalAlbum = item, onDismiss = menuState::dismiss) }
+                                            },
+                                        ).animateItem(),
+                                )
+                            }
+                        }
+
+                        if (groupedArtists.isNotEmpty()) {
+                            item(key = "header_artists_grid", span = { GridItemSpan(maxLineSpan) }, contentType = CONTENT_TYPE_HEADER) {
+                                SectionHeader(title = "Artists")
+                            }
+                            items(
+                                items = groupedArtists,
+                                key = { it.id },
+                                contentType = { CONTENT_TYPE_PLAYLIST },
+                            ) { item ->
+                                ArtistGridItem(
+                                    artist = item,
+                                    fillMaxWidth = true,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .combinedClickable(
+                                            onClick = { navController.navigate("artist/${item.id}") },
+                                            onLongClick = {
+                                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                                menuState.show { ArtistMenu(originalArtist = item, coroutineScope = coroutineScope, onDismiss = menuState::dismiss) }
+                                            },
+                                        ).animateItem(),
+                                )
+                            }
+                        }
+
+                        if (groupedSongs.isNotEmpty()) {
+                            item(key = "header_songs_grid", span = { GridItemSpan(maxLineSpan) }, contentType = CONTENT_TYPE_HEADER) {
+                                SectionHeader(title = "Songs")
+                            }
+                            items(
+                                items = groupedSongs,
+                                key = { it.id },
+                                contentType = { CONTENT_TYPE_PLAYLIST },
+                            ) { item ->
+                                SongGridItem(
+                                    song = item,
+                                    showInLibraryIcon = true,
+                                    isActive = item.id == mediaMetadata?.id,
+                                    isPlaying = isPlaying,
+                                    fillMaxWidth = true,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .combinedClickable(
+                                            onClick = {
+                                                if (item.id == mediaMetadata?.id) {
+                                                    playerConnection.togglePlayPause()
+                                                } else {
+                                                    val fSongs = filteredItems.filterIsInstance<Song>()
+                                                    playerConnection.playQueue(
+                                                        ListQueue(
+                                                            title = queueSearchedSongsStr,
+                                                            items = fSongs.map { it.toMediaItem() },
+                                                            startIndex = fSongs.indexOfFirst { it.id == item.id },
+                                                        ),
+                                                    )
+                                                }
+                                            },
+                                            onLongClick = {
+                                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                                menuState.show { SongMenu(originalSong = item, onDismiss = menuState::dismiss) }
+                                            },
+                                        ).animateItem(),
+                                )
+                            }
+                        }
+
+                        if (filteredItems.isEmpty() && searchQuery.isNotBlank()) {
+                            item(
+                                key = "empty_search_result",
+                                span = { GridItemSpan(maxLineSpan) },
+                            ) {
+                                LibrarySearchEmptyPlaceholder(modifier = Modifier.animateItem())
+                            }
                         }
                     }
                 }
             }
         }
 
-        FloatingActionButton(
+        GlossyCreatePlaylistFab(
             onClick = { showCreatePlaylistDialog = true },
-            modifier = Modifier
-                .align(Alignment.BottomEnd)
-                .windowInsetsPadding(
-                    LocalPlayerAwareWindowInsets.current
-                        .only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal)
-                )
-                .padding(16.dp)
-        ) {
-            Icon(
-                painter = painterResource(R.drawable.add),
-                contentDescription = stringResource(R.string.create_playlist),
-            )
-        }
+        )
 
         PlayStoreRefreshIndicator(
             isRefreshing = isRefreshing,

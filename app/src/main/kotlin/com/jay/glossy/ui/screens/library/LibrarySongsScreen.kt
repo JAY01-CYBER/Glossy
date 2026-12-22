@@ -13,30 +13,21 @@ import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
-import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -56,8 +47,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.painterResource
@@ -68,6 +57,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.navigation.NavController
 import androidx.navigation.compose.currentBackStackEntryAsState
 import com.metrolist.innertube.YouTube
+import com.jay.glossy.LocalGlassBackdrop
 import com.jay.glossy.LocalPlayerAwareWindowInsets
 import com.jay.glossy.LocalPlayerConnection
 import com.jay.glossy.constants.CONTENT_TYPE_HEADER
@@ -85,14 +75,16 @@ import com.jay.glossy.extensions.toMediaItem
 import com.jay.glossy.playback.queues.ListQueue
 import com.jay.glossy.ui.component.ChipsRow
 import com.jay.glossy.ui.component.DefaultDialog
+import com.jay.glossy.ui.component.GlassTiledListRows
 import com.jay.glossy.ui.component.HideOnScrollFAB
+import com.jay.glossy.ui.component.LibraryActiveFilterChip
+import com.jay.glossy.ui.component.LibraryHeaderActionPill
 import com.jay.glossy.ui.component.LibrarySearchEmptyPlaceholder
 import com.jay.glossy.ui.component.LibrarySearchHeader
 import com.jay.glossy.ui.component.LocalMenuState
 import com.jay.glossy.ui.component.SongListItem
 import com.jay.glossy.ui.component.SortHeader
 import com.jay.glossy.ui.menu.SongMenu
-import com.jay.glossy.ui.utils.isScrollingUp
 import com.jay.glossy.utils.rememberEnumPreference
 import com.jay.glossy.utils.rememberPreference
 import com.jay.glossy.viewmodels.LibrarySongsViewModel
@@ -111,6 +103,7 @@ fun LibrarySongsScreen(
     val context = LocalContext.current
     val keyboardController = LocalSoftwareKeyboardController.current
     val menuState = LocalMenuState.current
+    val glassBackdrop = LocalGlassBackdrop.current
     val uploadUnsupportedFormatStr = stringResource(R.string.upload_unsupported_format)
     val uploadFileTooLargeStr = stringResource(R.string.upload_file_too_large)
     val uploadFailedStr = stringResource(R.string.upload_failed)
@@ -361,177 +354,159 @@ fun LibrarySongsScreen(
     Box(
         modifier = Modifier.fillMaxSize(),
     ) {
-        LazyColumn(
-            state = lazyListState,
-            contentPadding = LocalPlayerAwareWindowInsets.current.asPaddingValues(),
-        ) {
-            item(
-                key = "filter",
-                contentType = CONTENT_TYPE_HEADER,
+        GlassTiledListRows {
+            LazyColumn(
+                state = lazyListState,
+                contentPadding = LocalPlayerAwareWindowInsets.current.asPaddingValues(),
             ) {
-                Row(
-                    modifier = Modifier.padding(top = 12.dp, bottom = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                item(
+                    key = "filter",
+                    contentType = CONTENT_TYPE_HEADER,
                 ) {
-                    Spacer(Modifier.width(12.dp))
-                    FilterChip(
-                        modifier = Modifier.padding(end = 8.dp).height(36.dp),
-                        label = { Text(stringResource(R.string.songs)) },
-                        selected = true,
-                        colors = FilterChipDefaults.filterChipColors(containerColor = MaterialTheme.colorScheme.surface),
-                        onClick = onDeselect,
-                        shape = RoundedCornerShape(16.dp),
-                        leadingIcon = {
-                            Icon(
-                                painter = painterResource(R.drawable.close),
-                                contentDescription = "",
-                            )
-                        },
-                    )
-                    ChipsRow(
-                        chips =
-                            listOf(
-                                SongFilter.LIKED to stringResource(R.string.filter_liked),
-                                SongFilter.LIBRARY to stringResource(R.string.filter_library),
-                                SongFilter.UPLOADED to stringResource(R.string.filter_uploaded),
-                                SongFilter.DOWNLOADED to stringResource(R.string.filter_downloaded),
-                            ),
-                        currentValue = filter,
-                        onValueUpdate = {
-                            filter = it
-                        },
-                        modifier = Modifier.weight(1f),
-                    )
-                }
-            }
-
-            item(
-                key = "header",
-                contentType = CONTENT_TYPE_HEADER,
-            ) {
-                val inactivePillGradient = Brush.horizontalGradient(
-                    colors = listOf(
-                        MaterialTheme.colorScheme.primary.copy(alpha = 0.15f),
-                        MaterialTheme.colorScheme.tertiary.copy(alpha = 0.15f)
-                    )
-                )
-
-                LibrarySearchHeader(
-                    isSearchActive = isSearchActive,
-                    searchQuery = searchQuery,
-                    onSearchQueryChange = viewModel::updateSearchQuery,
-                    onBack = {
-                        isSearchActive = false
-                        viewModel.updateSearchQuery("")
-                    },
-                    keyboardController = keyboardController,
-                    modifier = Modifier.padding(start = 16.dp, top = 8.dp, bottom = 8.dp),
-                ) {
-                    SortHeader(
-                        sortType = sortType,
-                        sortDescending = sortDescending,
-                        onSortTypeChange = onSortTypeChange,
-                        onSortDescendingChange = onSortDescendingChange,
-                        sortTypeText = { sortType ->
-                            when (sortType) {
-                                SongSortType.CREATE_DATE -> R.string.sort_by_create_date
-                                SongSortType.NAME -> R.string.sort_by_name
-                                SongSortType.ARTIST -> R.string.sort_by_artist
-                                SongSortType.PLAY_TIME -> R.string.sort_by_play_time
-                            }
-                        },
-                    )
-
-                    Spacer(Modifier.weight(1f))
-
-                    Text(
-                        text =
-                            pluralStringResource(
-                                R.plurals.n_song,
-                                filteredSongs.size,
-                                filteredSongs.size,
-                            ),
-                        style = MaterialTheme.typography.titleSmall,
-                        color = MaterialTheme.colorScheme.secondary,
-                        modifier = Modifier.padding(end = 12.dp)
-                    )
-
-                    // Pill shape for Search Icon
                     Row(
-                        modifier = Modifier
-                            .padding(end = 16.dp)
-                            .clip(RoundedCornerShape(50.dp))
-                            .background(inactivePillGradient),
+                        modifier = Modifier.padding(top = 12.dp, bottom = 4.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        IconButton(
-                            onClick = { isSearchActive = true },
-                            modifier = Modifier.size(40.dp),
-                        ) {
-                            Icon(
-                                painter = painterResource(R.drawable.search),
-                                contentDescription = stringResource(R.string.search),
-                            )
+                        Spacer(Modifier.width(12.dp))
+                        LibraryActiveFilterChip(
+                            modifier = Modifier.padding(end = 8.dp).height(36.dp),
+                            label = stringResource(R.string.songs),
+                            onClick = onDeselect,
+                        )
+                        ChipsRow(
+                            chips =
+                                listOf(
+                                    SongFilter.LIKED to stringResource(R.string.filter_liked),
+                                    SongFilter.LIBRARY to stringResource(R.string.filter_library),
+                                    SongFilter.UPLOADED to stringResource(R.string.filter_uploaded),
+                                    SongFilter.DOWNLOADED to stringResource(R.string.filter_downloaded),
+                                ),
+                            currentValue = filter,
+                            onValueUpdate = {
+                                filter = it
+                            },
+                            modifier = Modifier.weight(1f),
+                            glassBackdrop = glassBackdrop,
+                        )
+                    }
+                }
+
+                item(
+                    key = "header",
+                    contentType = CONTENT_TYPE_HEADER,
+                ) {
+                    LibrarySearchHeader(
+                        isSearchActive = isSearchActive,
+                        searchQuery = searchQuery,
+                        onSearchQueryChange = viewModel::updateSearchQuery,
+                        onBack = {
+                            isSearchActive = false
+                            viewModel.updateSearchQuery("")
+                        },
+                        keyboardController = keyboardController,
+                        modifier = Modifier.padding(start = 16.dp, top = 8.dp, bottom = 8.dp),
+                    ) {
+                        SortHeader(
+                            sortType = sortType,
+                            sortDescending = sortDescending,
+                            onSortTypeChange = onSortTypeChange,
+                            onSortDescendingChange = onSortDescendingChange,
+                            sortTypeText = { sortType ->
+                                when (sortType) {
+                                    SongSortType.CREATE_DATE -> R.string.sort_by_create_date
+                                    SongSortType.NAME -> R.string.sort_by_name
+                                    SongSortType.ARTIST -> R.string.sort_by_artist
+                                    SongSortType.PLAY_TIME -> R.string.sort_by_play_time
+                                }
+                            },
+                            glassBackdrop = glassBackdrop,
+                        )
+
+                        Spacer(Modifier.weight(1f))
+
+                        Text(
+                            text =
+                                pluralStringResource(
+                                    R.plurals.n_song,
+                                    filteredSongs.size,
+                                    filteredSongs.size,
+                                ),
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.secondary,
+                            modifier = Modifier.padding(end = 12.dp)
+                        )
+
+                        // Pill shape for Search Icon
+                        LibraryHeaderActionPill(modifier = Modifier.padding(end = 16.dp)) {
+                            IconButton(
+                                onClick = { isSearchActive = true },
+                                modifier = Modifier.size(40.dp),
+                            ) {
+                                Icon(
+                                    painter = painterResource(R.drawable.search),
+                                    contentDescription = stringResource(R.string.search),
+                                )
+                            }
                         }
                     }
                 }
-            }
 
-            if (filteredSongs.isEmpty() && searchQuery.isNotBlank()) {
-                item(
-                    key = "empty_search_result",
-                    contentType = CONTENT_TYPE_HEADER,
-                ) {
-                    LibrarySearchEmptyPlaceholder(modifier = Modifier.animateItem())
+                if (filteredSongs.isEmpty() && searchQuery.isNotBlank()) {
+                    item(
+                        key = "empty_search_result",
+                        contentType = CONTENT_TYPE_HEADER,
+                    ) {
+                        LibrarySearchEmptyPlaceholder(modifier = Modifier.animateItem())
+                    }
                 }
-            }
 
-            itemsIndexed(
-                items = filteredSongs,
-                key = { index, item -> "${item.song.id}_$index" },
-                contentType = { _, _ -> CONTENT_TYPE_SONG },
-            ) { index, song ->
-                SongListItem(
-                    song = song,
-                    showInLibraryIcon = true,
-                    isActive = song.id == mediaMetadata?.id,
-                    isPlaying = isPlaying,
-                    showLikedIcon = true,
-                    showDownloadIcon = filter != SongFilter.DOWNLOADED,
-                    trailingContent = {
-                        IconButton(
-                            onClick = {
-                                menuState.show {
-                                    SongMenu(
-                                        originalSong = song,
-                                        onDismiss = menuState::dismiss,
-                                    )
-                                }
-                            },
-                        ) {
-                            Icon(
-                                painter = painterResource(R.drawable.more_vert),
-                                contentDescription = null,
-                            )
-                        }
-                    },
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .clickable {
-                                if (song.id == mediaMetadata?.id) {
-                                    playerConnection.togglePlayPause()
-                                } else {
-                                    playerConnection.playQueue(
-                                        ListQueue(
-                                            title = queueAllSongsStr,
-                                            items = filteredSongs.map { it.toMediaItem() },
-                                            startIndex = index,
-                                        ),
-                                    )
-                                }
-                            }.animateItem(),
-                )
+                itemsIndexed(
+                    items = filteredSongs,
+                    key = { index, item -> "${item.song.id}_$index" },
+                    contentType = { _, _ -> CONTENT_TYPE_SONG },
+                ) { index, song ->
+                    SongListItem(
+                        song = song,
+                        showInLibraryIcon = true,
+                        isActive = song.id == mediaMetadata?.id,
+                        isPlaying = isPlaying,
+                        showLikedIcon = true,
+                        showDownloadIcon = filter != SongFilter.DOWNLOADED,
+                        trailingContent = {
+                            IconButton(
+                                onClick = {
+                                    menuState.show {
+                                        SongMenu(
+                                            originalSong = song,
+                                            onDismiss = menuState::dismiss,
+                                        )
+                                    }
+                                },
+                            ) {
+                                Icon(
+                                    painter = painterResource(R.drawable.more_vert),
+                                    contentDescription = null,
+                                )
+                            }
+                        },
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    if (song.id == mediaMetadata?.id) {
+                                        playerConnection.togglePlayPause()
+                                    } else {
+                                        playerConnection.playQueue(
+                                            ListQueue(
+                                                title = queueAllSongsStr,
+                                                items = filteredSongs.map { it.toMediaItem() },
+                                                startIndex = index,
+                                            ),
+                                        )
+                                    }
+                                }.animateItem(),
+                    )
+                }
             }
         }
 
@@ -540,6 +515,7 @@ fun LibrarySongsScreen(
             visible = if (filter == SongFilter.UPLOADED) true else filteredSongs.isNotEmpty(),
             lazyListState = lazyListState,
             icon = if (filter == SongFilter.UPLOADED) R.drawable.upload else R.drawable.shuffle,
+            glassBackdrop = glassBackdrop,
             onClick = {
                 if (filter == SongFilter.UPLOADED) {
                     filePickerLauncher.launch(

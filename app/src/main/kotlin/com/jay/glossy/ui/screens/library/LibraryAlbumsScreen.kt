@@ -8,7 +8,6 @@ package com.jay.glossy.ui.screens.library
 import com.jay.glossy.R
 
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -26,10 +25,7 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -45,8 +41,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.painterResource
@@ -56,6 +50,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.navigation.NavController
 import androidx.navigation.compose.currentBackStackEntryAsState
+import com.jay.glossy.LocalGlassBackdrop
 import com.jay.glossy.LocalPlayerAwareWindowInsets
 import com.jay.glossy.LocalPlayerConnection
 import com.jay.glossy.constants.AlbumFilter
@@ -76,6 +71,9 @@ import com.jay.glossy.extensions.matchesNormalizedQuery
 import com.jay.glossy.extensions.normalizeForSearch
 import com.jay.glossy.ui.component.ChipsRow
 import com.jay.glossy.ui.component.EmptyPlaceholder
+import com.jay.glossy.ui.component.GlassTiledListRows
+import com.jay.glossy.ui.component.LibraryActiveFilterChip
+import com.jay.glossy.ui.component.LibraryHeaderActionPill
 import com.jay.glossy.ui.component.LibrarySearchEmptyPlaceholder
 import com.jay.glossy.ui.component.LibrarySearchHeader
 import com.jay.glossy.ui.component.LibraryAlbumGridItem
@@ -99,6 +97,7 @@ fun LibraryAlbumsScreen(
     val haptic = LocalHapticFeedback.current
     val keyboardController = LocalSoftwareKeyboardController.current
     val coroutineScope = rememberCoroutineScope()
+    val glassBackdrop = LocalGlassBackdrop.current
     val playerConnection = LocalPlayerConnection.current ?: return
     val isPlaying by playerConnection.isEffectivelyPlaying.collectAsStateWithLifecycle()
     val mediaMetadata by playerConnection.mediaMetadata.collectAsStateWithLifecycle()
@@ -122,16 +121,10 @@ fun LibraryAlbumsScreen(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Spacer(Modifier.width(12.dp))
-            FilterChip(
+            LibraryActiveFilterChip(
                 modifier = Modifier.padding(end = 8.dp).height(36.dp),
-                label = { Text(stringResource(R.string.albums)) },
-                selected = true,
-                colors = FilterChipDefaults.filterChipColors(containerColor = MaterialTheme.colorScheme.surface),
+                label = stringResource(R.string.albums),
                 onClick = onDeselect,
-                shape = RoundedCornerShape(16.dp),
-                leadingIcon = {
-                    Icon(painter = painterResource(R.drawable.close), contentDescription = "")
-                },
             )
             ChipsRow(
                 chips =
@@ -145,6 +138,7 @@ fun LibraryAlbumsScreen(
                     filter = it
                 },
                 modifier = Modifier.weight(1f),
+                glassBackdrop = glassBackdrop,
             )
         }
     }
@@ -186,14 +180,6 @@ fun LibraryAlbumsScreen(
         }
     }
 
-    // Dynamic gradient color logic for premium glossy look
-    val inactivePillGradient = Brush.horizontalGradient(
-        colors = listOf(
-            MaterialTheme.colorScheme.primary.copy(alpha = 0.15f),
-            MaterialTheme.colorScheme.tertiary.copy(alpha = 0.15f)
-        )
-    )
-
     val headerContent = @Composable {
         LibrarySearchHeader(
             isSearchActive = isSearchActive,
@@ -222,6 +208,7 @@ fun LibraryAlbumsScreen(
                         AlbumSortType.PLAY_TIME -> R.string.sort_by_play_time
                     }
                 },
+                glassBackdrop = glassBackdrop,
             )
 
             Spacer(Modifier.weight(1f))
@@ -234,13 +221,7 @@ fun LibraryAlbumsScreen(
             )
 
             // Pill shape for Search and Grid icons
-            Row(
-                modifier = Modifier
-                    .padding(end = 16.dp)
-                    .clip(RoundedCornerShape(50.dp))
-                    .background(inactivePillGradient),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
+            LibraryHeaderActionPill(modifier = Modifier.padding(end = 16.dp)) {
                 IconButton(
                     onClick = { isSearchActive = true },
                     modifier = Modifier.size(40.dp),
@@ -282,111 +263,115 @@ fun LibraryAlbumsScreen(
     ) {
         when (viewType) {
             LibraryViewType.LIST -> {
-                LazyColumn(
-                    state = lazyListState,
-                    contentPadding = LocalPlayerAwareWindowInsets.current.asPaddingValues(),
-                ) {
-                    item(
-                        key = "filter",
-                        contentType = CONTENT_TYPE_HEADER,
+                GlassTiledListRows {
+                    LazyColumn(
+                        state = lazyListState,
+                        contentPadding = LocalPlayerAwareWindowInsets.current.asPaddingValues(),
                     ) {
-                        filterContent()
-                    }
+                        item(
+                            key = "filter",
+                            contentType = CONTENT_TYPE_HEADER,
+                        ) {
+                            filterContent()
+                        }
 
-                    item(
-                        key = "header",
-                        contentType = CONTENT_TYPE_HEADER,
-                    ) {
-                        headerContent()
-                    }
+                        item(
+                            key = "header",
+                            contentType = CONTENT_TYPE_HEADER,
+                        ) {
+                            headerContent()
+                        }
 
-                    filteredAlbums.let { albums ->
-                        if (albums.isEmpty()) {
-                            item(key = "empty_placeholder") {
-                                if (searchQuery.isNotBlank()) {
-                                    LibrarySearchEmptyPlaceholder(modifier = Modifier.animateItem())
-                                } else {
-                                    EmptyPlaceholder(
-                                        icon = R.drawable.album,
-                                        text = stringResource(R.string.library_album_empty),
-                                        modifier = Modifier.animateItem(),
-                                    )
+                        filteredAlbums.let { albums ->
+                            if (albums.isEmpty()) {
+                                item(key = "empty_placeholder") {
+                                    if (searchQuery.isNotBlank()) {
+                                        LibrarySearchEmptyPlaceholder(modifier = Modifier.animateItem())
+                                    } else {
+                                        EmptyPlaceholder(
+                                            icon = R.drawable.album,
+                                            text = stringResource(R.string.library_album_empty),
+                                            modifier = Modifier.animateItem(),
+                                        )
+                                    }
                                 }
                             }
-                        }
-                        items(
-                            items = albums,
-                            key = { it.id },
-                            contentType = { CONTENT_TYPE_ALBUM },
-                        ) { album ->
-                            LibraryAlbumListItem(
-                                menuState = menuState,
-                                album = album,
-                                isActive = album.id == mediaMetadata?.album?.id,
-                                isPlaying = isPlaying,
-                                modifier =
-                                    Modifier
-                                        .animateItem(),
-                            )
+                            items(
+                                items = albums,
+                                key = { it.id },
+                                contentType = { CONTENT_TYPE_ALBUM },
+                            ) { album ->
+                                LibraryAlbumListItem(
+                                    menuState = menuState,
+                                    album = album,
+                                    isActive = album.id == mediaMetadata?.album?.id,
+                                    isPlaying = isPlaying,
+                                    modifier =
+                                        Modifier
+                                            .animateItem(),
+                                )
+                            }
                         }
                     }
                 }
             }
 
             LibraryViewType.GRID -> {
-                LazyVerticalGrid(
-                    state = lazyGridState,
-                    columns =
-                        GridCells.Adaptive(
-                            minSize = GridThumbnailHeight + if (gridItemSize == GridItemSize.BIG) 24.dp else (-24).dp,
-                        ),
-                    contentPadding = LocalPlayerAwareWindowInsets.current.asPaddingValues(),
-                ) {
-                    item(
-                        key = "filter",
-                        span = { GridItemSpan(maxLineSpan) },
-                        contentType = CONTENT_TYPE_HEADER,
+                GlassTiledListRows {
+                    LazyVerticalGrid(
+                        state = lazyGridState,
+                        columns =
+                            GridCells.Adaptive(
+                                minSize = GridThumbnailHeight + if (gridItemSize == GridItemSize.BIG) 24.dp else (-24).dp,
+                            ),
+                        contentPadding = LocalPlayerAwareWindowInsets.current.asPaddingValues(),
                     ) {
-                        filterContent()
-                    }
+                        item(
+                            key = "filter",
+                            span = { GridItemSpan(maxLineSpan) },
+                            contentType = CONTENT_TYPE_HEADER,
+                        ) {
+                            filterContent()
+                        }
 
-                    item(
-                        key = "header",
-                        span = { GridItemSpan(maxLineSpan) },
-                        contentType = CONTENT_TYPE_HEADER,
-                    ) {
-                        headerContent()
-                    }
+                        item(
+                            key = "header",
+                            span = { GridItemSpan(maxLineSpan) },
+                            contentType = CONTENT_TYPE_HEADER,
+                        ) {
+                            headerContent()
+                        }
 
-                    filteredAlbums.let { albums ->
-                        if (albums.isEmpty()) {
-                            item(span = { GridItemSpan(maxLineSpan) }) {
-                                if (searchQuery.isNotBlank()) {
-                                    LibrarySearchEmptyPlaceholder(modifier = Modifier.animateItem())
-                                } else {
-                                    EmptyPlaceholder(
-                                        icon = R.drawable.album,
-                                        text = stringResource(R.string.library_album_empty),
-                                        modifier = Modifier.animateItem(),
-                                    )
+                        filteredAlbums.let { albums ->
+                            if (albums.isEmpty()) {
+                                item(span = { GridItemSpan(maxLineSpan) }) {
+                                    if (searchQuery.isNotBlank()) {
+                                        LibrarySearchEmptyPlaceholder(modifier = Modifier.animateItem())
+                                    } else {
+                                        EmptyPlaceholder(
+                                            icon = R.drawable.album,
+                                            text = stringResource(R.string.library_album_empty),
+                                            modifier = Modifier.animateItem(),
+                                        )
+                                    }
                                 }
                             }
-                        }
-                        items(
-                            items = albums,
-                            key = { it.id },
-                            contentType = { CONTENT_TYPE_ALBUM },
-                        ) { album ->
-                            LibraryAlbumGridItem(
-                                menuState = menuState,
-                                coroutineScope = coroutineScope,
-                                album = album,
-                                isActive = album.id == mediaMetadata?.album?.id,
-                                isPlaying = isPlaying,
-                                modifier =
-                                    Modifier
-                                        .animateItem(),
-                            )
+                            items(
+                                items = albums,
+                                key = { it.id },
+                                contentType = { CONTENT_TYPE_ALBUM },
+                            ) { album ->
+                                LibraryAlbumGridItem(
+                                    menuState = menuState,
+                                    coroutineScope = coroutineScope,
+                                    album = album,
+                                    isActive = album.id == mediaMetadata?.album?.id,
+                                    isPlaying = isPlaying,
+                                    modifier =
+                                        Modifier
+                                            .animateItem(),
+                                )
+                            }
                         }
                     }
                 }

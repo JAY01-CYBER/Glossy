@@ -36,6 +36,40 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
+import com.jay.glossy.LocalGlassBackdrop
+
+@Composable
+fun LibraryHeaderActionPill(
+    modifier: Modifier = Modifier,
+    content: @Composable RowScope.() -> Unit,
+) {
+    val pillShape = RoundedCornerShape(50.dp)
+    val glassBackdrop = LocalGlassBackdrop.current
+    val pillGradient = Brush.horizontalGradient(
+        colors = listOf(
+            MaterialTheme.colorScheme.primary.copy(alpha = 0.15f),
+            MaterialTheme.colorScheme.tertiary.copy(alpha = 0.15f),
+        ),
+    )
+    val glassTint = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.55f)
+    Row(
+        modifier = modifier
+            .clip(pillShape)
+            .then(
+                if (glassBackdrop != null) {
+                    Modifier.liquidGlassSurface(
+                        backdrop = glassBackdrop,
+                        shape = pillShape,
+                        tint = glassTint,
+                    )
+                } else {
+                    Modifier.background(pillGradient)
+                },
+            ),
+        verticalAlignment = Alignment.CenterVertically,
+        content = content,
+    )
+}
 
 @Composable
 fun LibrarySearchHeader(
@@ -57,12 +91,15 @@ fun LibrarySearchHeader(
     }
 
     // Dynamic gradient color logic for premium glossy look
+    val activePillShape = RoundedCornerShape(50.dp)
+    val glassBackdrop = LocalGlassBackdrop.current
     val activePillGradient = Brush.horizontalGradient(
         colors = listOf(
             MaterialTheme.colorScheme.primary.copy(alpha = 0.15f),
             MaterialTheme.colorScheme.tertiary.copy(alpha = 0.15f)
         )
     )
+    val activeGlassTint = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.55f)
 
     Row(
         verticalAlignment = Alignment.CenterVertically,
@@ -75,8 +112,18 @@ fun LibrarySearchHeader(
                 modifier = Modifier
                     .weight(1f)
                     .padding(end = 16.dp)
-                    .clip(RoundedCornerShape(50.dp))
-                    .background(activePillGradient)
+                    .clip(activePillShape)
+                    .then(
+                        if (glassBackdrop != null) {
+                            Modifier.liquidGlassSurface(
+                                backdrop = glassBackdrop,
+                                shape = activePillShape,
+                                tint = activeGlassTint,
+                            )
+                        } else {
+                            Modifier.background(activePillGradient)
+                        },
+                    )
             ) {
                 TextField(
                     value = searchQuery,

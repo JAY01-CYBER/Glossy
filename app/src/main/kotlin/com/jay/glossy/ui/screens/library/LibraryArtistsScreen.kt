@@ -8,7 +8,6 @@ package com.jay.glossy.ui.screens.library
 import com.jay.glossy.R
 
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -26,10 +25,7 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -44,8 +40,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.painterResource
@@ -55,6 +49,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.navigation.NavController
 import androidx.navigation.compose.currentBackStackEntryAsState
+import com.jay.glossy.LocalGlassBackdrop
 import com.jay.glossy.LocalPlayerAwareWindowInsets
 import com.jay.glossy.constants.ArtistFilter
 import com.jay.glossy.constants.ArtistFilterKey
@@ -70,8 +65,11 @@ import com.jay.glossy.constants.GridThumbnailHeight
 import com.jay.glossy.constants.LibraryViewType
 import com.jay.glossy.constants.YtmSyncKey
 import com.jay.glossy.ui.component.ChipsRow
+import com.jay.glossy.ui.component.GlassTiledListRows
+import com.jay.glossy.ui.component.LibraryActiveFilterChip
 import com.jay.glossy.ui.component.LibraryArtistGridItem
 import com.jay.glossy.ui.component.LibraryArtistListItem
+import com.jay.glossy.ui.component.LibraryHeaderActionPill
 import com.jay.glossy.ui.component.LibrarySearchEmptyPlaceholder
 import com.jay.glossy.ui.component.LibrarySearchHeader
 import com.jay.glossy.ui.component.LocalMenuState
@@ -93,6 +91,7 @@ fun LibraryArtistsScreen(
     val haptic = LocalHapticFeedback.current
     val keyboardController = LocalSoftwareKeyboardController.current
     val coroutineScope = rememberCoroutineScope()
+    val glassBackdrop = LocalGlassBackdrop.current
     var viewType by rememberEnumPreference(ArtistViewTypeKey, LibraryViewType.GRID)
 
     var filter by rememberEnumPreference(ArtistFilterKey, ArtistFilter.LIKED)
@@ -110,16 +109,10 @@ fun LibraryArtistsScreen(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Spacer(Modifier.width(12.dp))
-            FilterChip(
+            LibraryActiveFilterChip(
                 modifier = Modifier.padding(end = 8.dp).height(36.dp),
-                label = { Text(stringResource(R.string.artists)) },
-                selected = true,
-                colors = FilterChipDefaults.filterChipColors(containerColor = MaterialTheme.colorScheme.surface),
+                label = stringResource(R.string.artists),
                 onClick = onDeselect,
-                shape = RoundedCornerShape(16.dp),
-                leadingIcon = {
-                    Icon(painter = painterResource(R.drawable.close), contentDescription = "")
-                },
             )
             ChipsRow(
                 chips =
@@ -132,6 +125,7 @@ fun LibraryArtistsScreen(
                     filter = it
                 },
                 modifier = Modifier.weight(1f),
+                glassBackdrop = glassBackdrop,
             )
         }
     }
@@ -164,13 +158,6 @@ fun LibraryArtistsScreen(
         }
     }
 
-    val inactivePillGradient = Brush.horizontalGradient(
-        colors = listOf(
-            MaterialTheme.colorScheme.primary.copy(alpha = 0.15f),
-            MaterialTheme.colorScheme.tertiary.copy(alpha = 0.15f)
-        )
-    )
-
     val headerContent = @Composable {
         LibrarySearchHeader(
             isSearchActive = isSearchActive,
@@ -196,6 +183,7 @@ fun LibraryArtistsScreen(
                         ArtistSortType.PLAY_TIME -> R.string.sort_by_play_time
                     }
                 },
+                glassBackdrop = glassBackdrop,
             )
 
             Spacer(Modifier.weight(1f))
@@ -212,13 +200,7 @@ fun LibraryArtistsScreen(
             )
 
             // Pill shape for Search and Grid icons
-            Row(
-                modifier = Modifier
-                    .padding(end = 16.dp)
-                    .clip(RoundedCornerShape(50.dp))
-                    .background(inactivePillGradient),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
+            LibraryHeaderActionPill(modifier = Modifier.padding(end = 16.dp)) {
                 IconButton(
                     onClick = { isSearchActive = true },
                     modifier = Modifier.size(40.dp),
@@ -260,113 +242,117 @@ fun LibraryArtistsScreen(
     ) {
         when (viewType) {
             LibraryViewType.LIST ->
-                LazyColumn(
-                    state = lazyListState,
-                    contentPadding = LocalPlayerAwareWindowInsets.current.asPaddingValues(),
-                ) {
-                    item(
-                        key = "filter",
-                        contentType = CONTENT_TYPE_HEADER,
+                GlassTiledListRows {
+                    LazyColumn(
+                        state = lazyListState,
+                        contentPadding = LocalPlayerAwareWindowInsets.current.asPaddingValues(),
                     ) {
-                        filterContent()
-                    }
-
-                    item(
-                        key = "header",
-                        contentType = CONTENT_TYPE_HEADER,
-                    ) {
-                        headerContent()
-                    }
-
-                    filteredArtists.let { artists ->
-                        if (artists.isEmpty()) {
-                            item(key = "empty_placeholder") {
-                                if (searchQuery.isNotBlank()) {
-                                    LibrarySearchEmptyPlaceholder(
-                                        icon = R.drawable.search,
-                                        text = stringResource(R.string.no_results_found),
-                                        modifier = Modifier.animateItem(),
-                                    )
-                                } else {
-                                    LibrarySearchEmptyPlaceholder(
-                                        icon = R.drawable.artist,
-                                        text = stringResource(R.string.library_artist_empty),
-                                        modifier = Modifier.animateItem(),
-                                    )
-                                }
-                            }
+                        item(
+                            key = "filter",
+                            contentType = CONTENT_TYPE_HEADER,
+                        ) {
+                            filterContent()
                         }
 
-                        items(
-                            items = artists,
-                            key = { it.id },
-                            contentType = { CONTENT_TYPE_ARTIST },
-                        ) { artist ->
-                            LibraryArtistListItem(
-                                menuState = menuState,
-                                coroutineScope = coroutineScope,
-                                modifier = Modifier.animateItem(),
-                                artist = artist
-                            )
+                        item(
+                            key = "header",
+                            contentType = CONTENT_TYPE_HEADER,
+                        ) {
+                            headerContent()
+                        }
+
+                        filteredArtists.let { artists ->
+                            if (artists.isEmpty()) {
+                                item(key = "empty_placeholder") {
+                                    if (searchQuery.isNotBlank()) {
+                                        LibrarySearchEmptyPlaceholder(
+                                            icon = R.drawable.search,
+                                            text = stringResource(R.string.no_results_found),
+                                            modifier = Modifier.animateItem(),
+                                        )
+                                    } else {
+                                        LibrarySearchEmptyPlaceholder(
+                                            icon = R.drawable.artist,
+                                            text = stringResource(R.string.library_artist_empty),
+                                            modifier = Modifier.animateItem(),
+                                        )
+                                    }
+                                }
+                            }
+
+                            items(
+                                items = artists,
+                                key = { it.id },
+                                contentType = { CONTENT_TYPE_ARTIST },
+                            ) { artist ->
+                                LibraryArtistListItem(
+                                    menuState = menuState,
+                                    coroutineScope = coroutineScope,
+                                    modifier = Modifier.animateItem(),
+                                    artist = artist
+                                )
+                            }
                         }
                     }
                 }
 
             LibraryViewType.GRID ->
-                LazyVerticalGrid(
-                    state = lazyGridState,
-                    columns =
-                    GridCells.Adaptive(
-                        minSize = GridThumbnailHeight + if (gridItemSize == GridItemSize.BIG) 24.dp else (-24).dp,
-                    ),
-                    contentPadding = LocalPlayerAwareWindowInsets.current.asPaddingValues(),
-                ) {
-                    item(
-                        key = "filter",
-                        span = { GridItemSpan(maxLineSpan) },
-                        contentType = CONTENT_TYPE_HEADER,
+                GlassTiledListRows {
+                    LazyVerticalGrid(
+                        state = lazyGridState,
+                        columns =
+                        GridCells.Adaptive(
+                            minSize = GridThumbnailHeight + if (gridItemSize == GridItemSize.BIG) 24.dp else (-24).dp,
+                        ),
+                        contentPadding = LocalPlayerAwareWindowInsets.current.asPaddingValues(),
                     ) {
-                        filterContent()
-                    }
-
-                    item(
-                        key = "header",
-                        span = { GridItemSpan(maxLineSpan) },
-                        contentType = CONTENT_TYPE_HEADER,
-                    ) {
-                        headerContent()
-                    }
-
-                    filteredArtists.let { artists ->
-                        if (artists.isEmpty()) {
-                            item(span = { GridItemSpan(maxLineSpan) }) {
-                                if (searchQuery.isNotBlank()) {
-                                    LibrarySearchEmptyPlaceholder(
-                                        icon = R.drawable.search,
-                                        text = stringResource(R.string.no_results_found),
-                                        modifier = Modifier.animateItem(),
-                                    )
-                                } else {
-                                    LibrarySearchEmptyPlaceholder(
-                                        icon = R.drawable.artist,
-                                        text = stringResource(R.string.library_artist_empty),
-                                        modifier = Modifier.animateItem(),
-                                    )
-                                }
-                            }
+                        item(
+                            key = "filter",
+                            span = { GridItemSpan(maxLineSpan) },
+                            contentType = CONTENT_TYPE_HEADER,
+                        ) {
+                            filterContent()
                         }
 
-                        items(
-                            items = artists,
-                            key = { it.id },
-                            contentType = { CONTENT_TYPE_ARTIST },
-                        ) { artist ->
-                            LibraryArtistGridItem(
-                                menuState = menuState,
-                                coroutineScope = coroutineScope,
-                                modifier = Modifier.animateItem(),
-                                artist = artist
-                            )
+                        item(
+                            key = "header",
+                            span = { GridItemSpan(maxLineSpan) },
+                            contentType = CONTENT_TYPE_HEADER,
+                        ) {
+                            headerContent()
+                        }
+
+                        filteredArtists.let { artists ->
+                            if (artists.isEmpty()) {
+                                item(span = { GridItemSpan(maxLineSpan) }) {
+                                    if (searchQuery.isNotBlank()) {
+                                        LibrarySearchEmptyPlaceholder(
+                                            icon = R.drawable.search,
+                                            text = stringResource(R.string.no_results_found),
+                                            modifier = Modifier.animateItem(),
+                                        )
+                                    } else {
+                                        LibrarySearchEmptyPlaceholder(
+                                            icon = R.drawable.artist,
+                                            text = stringResource(R.string.library_artist_empty),
+                                            modifier = Modifier.animateItem(),
+                                        )
+                                    }
+                                }
+                            }
+
+                            items(
+                                items = artists,
+                                key = { it.id },
+                                contentType = { CONTENT_TYPE_ARTIST },
+                            ) { artist ->
+                                LibraryArtistGridItem(
+                                    menuState = menuState,
+                                    coroutineScope = coroutineScope,
+                                    modifier = Modifier.animateItem(),
+                                    artist = artist
+                                )
+                            }
                         }
                     }
                 }
