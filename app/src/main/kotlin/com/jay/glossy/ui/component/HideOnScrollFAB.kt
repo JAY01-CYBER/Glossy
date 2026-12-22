@@ -254,7 +254,6 @@ private fun HideOnScrollFabButton(
                 pressedElevation = 0.dp,
                 focusedElevation = 0.dp,
                 hoveredElevation = 0.dp,
-                disabledElevation = 0.dp,
             ),
         ) {
             Icon(
@@ -307,7 +306,6 @@ fun BoxScope.GlossyCreatePlaylistFab(
                 pressedElevation = 0.dp,
                 focusedElevation = 0.dp,
                 hoveredElevation = 0.dp,
-                disabledElevation = 0.dp,
             ),
         ) {
             Icon(
