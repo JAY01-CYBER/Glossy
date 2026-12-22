@@ -507,9 +507,10 @@ val ShowAudioFormatKey = booleanPreferencesKey("showAudioFormat")
  * The lossless lane's saved override: the endpoint of a source that answers
  * with a FLAC/ALAC stream for a track (see `LosslessSource` for the contract).
  *
- * Blank is the normal state: the build's built-in endpoint is used when it has
- * one, and YouTube's best audio otherwise. The source is an upgrade, never a
- * requirement, so choosing Lossless never breaks playback.
+ * Blank is the normal state: the build's endpoint is used when it has one, and
+ * the built-in Arcod + Kuwo lookups otherwise. YouTube's best audio remains the
+ * fallback either way. The source is an upgrade, never a requirement, so
+ * choosing Lossless never breaks playback.
  */
 val LosslessSourceKey = stringPreferencesKey("losslessSource")
 

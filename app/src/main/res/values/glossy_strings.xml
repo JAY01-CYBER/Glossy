@@ -24,12 +24,13 @@
     <string name="audio_quality_very_high">Very high (best bitrate)</string>
     <!-- Audio quality — the very high tier: where its ceiling actually comes from -->
     <string name="audio_quality_very_high_desc">Takes the highest-bitrate stream YouTube will serve this account. Free accounts top out around 160 kbps Opus; 256 kbps Opus (itag 774) appears only when the app is signed in to YouTube Music Premium.</string>
-    <!-- Audio quality — the lossless tier: a source module's FLAC/ALAC master, YouTube's best stream as fallback -->
+    <!-- Audio quality — the lossless tier: built-in Arcod/Kuwo lookups or a custom source, YouTube's best stream as fallback -->
     <string name="audio_quality_lossless">Lossless</string>
-    <string name="audio_quality_lossless_desc">FLAC or ALAC from your lossless source; YouTube\'s best stream when it has nothing for the track</string>
-    <!-- Lossless — status shown when the tier is on but no source can answer -->
-    <string name="lossless_fallback_title">Lossless is falling back</string>
-    <string name="lossless_fallback_desc">No source is set, so tracks play YouTube\'s best stream — usually Opus around 130–160 kbps. Add a source to hear FLAC or ALAC.</string>
+    <string name="audio_quality_lossless_desc">FLAC from the built-in Arcod and Kuwo lookups or your own source; YouTube\'s best stream when no master matches</string>
+    <!-- Lossless — automatic built-in lookups when no source URL is configured -->
+    <string name="lossless_builtin_intro">A FLAC master, fetched automatically through Arcod and Kuwo. When neither has a track, the player falls back to the best audio YouTube serves — so choosing Lossless never leaves a song silent, and there is nothing to set up.</string>
+    <string name="lossless_builtin_desc">Built in · %1$s · nothing to configure; a URL here overrides it.</string>
+    <string name="lossless_clear_builtin_auto">Use the built-in automatic lookup.</string>
     <string name="lossless_last_check_title">Last check</string>
     <!-- Lossless — the source field also accepts a BitChord addon: manifest, catalogue search, then a stream -->
     <string name="lossless_source_addon_hint">A BitChord addon URL also works: Glossy reads its manifest, searches its catalogue with the track\'s title and artist, and asks it for the lossless stream.</string>
