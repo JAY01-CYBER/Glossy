@@ -205,6 +205,57 @@ class LosslessBuiltInTest {
     }
 
     @Test
+    fun `arcod search skips multichannel masters the player cannot render`() {
+        val body =
+            """
+            {
+              "success": true,
+              "data": {
+                "tracks": {
+                  "items": [
+                    {
+                      "item": {
+                        "id": 1,
+                        "title": "Surround Mix",
+                        "duration": 200,
+                        "streamable": true,
+                        "maximum_channel_count": 6,
+                        "maximum_bit_depth": 24,
+                        "maximum_sampling_rate": 96,
+                        "performer": { "name": "Artist" }
+                      }
+                    },
+                    {
+                      "item": {
+                        "id": 2,
+                        "title": "Stereo Mix",
+                        "duration": 200,
+                        "streamable": true,
+                        "maximum_channel_count": 2,
+                        "maximum_bit_depth": 24,
+                        "maximum_sampling_rate": 96,
+                        "performer": { "name": "Artist" }
+                      }
+                    },
+                    {
+                      "id": 3,
+                      "title": "String channel count",
+                      "duration": 180,
+                      "streamable": true,
+                      "maximum_channel_count": "6",
+                      "performer": { "name": "Artist" }
+                    }
+                  ]
+                }
+              }
+            }
+            """.trimIndent()
+
+        val parsed = LosslessMatch.parseArcodSearch(body)!!
+        assertEquals(listOf("2"), parsed.map { it.id })
+    }
+
+    @Test
     fun `arcod search rejects failed or malformed payloads`() {
         assertNull(LosslessMatch.parseArcodSearch("not json"))
         assertNull(LosslessMatch.parseArcodSearch("""{"success":false}"""))

@@ -534,6 +534,7 @@ class MusicService :
 
     private var consecutivePlaybackErr = 0
     private var retryJob: Job? = null
+    private var retryCountResetJob: Job? = null
     private var retryCount = 0
     // True only when stopOnError() paused playback purely because of a network outage
     // (waitOnNetworkError exhausting its attempts). Lets triggerRetry() know it's safe —
@@ -637,9 +638,37 @@ class MusicService :
         }
     }
 
+    /**
+     * Songs whose current stream came from a lossless master rather than
+     * YouTube. Audio output or decoder failures on those tracks drop the
+     * master instead of retrying a file this device cannot play.
+     */
+    private val activeLosslessIds: MutableSet<String> =
+        Collections.synchronizedSet(LinkedHashSet<String>())
+
+    private fun markLosslessActive(mediaId: String, active: Boolean) {
+        synchronized(activeLosslessIds) {
+            if (active) {
+                if (activeLosslessIds.size >= MAX_TRACKED_ACTIVE_LOSSLESS &&
+                    mediaId !in activeLosslessIds
+                ) {
+                    activeLosslessIds.firstOrNull()?.let(activeLosslessIds::remove)
+                }
+                activeLosslessIds.add(mediaId)
+            } else {
+                activeLosslessIds.remove(mediaId)
+            }
+        }
+    }
+
+    private fun isLosslessMasterActive(mediaId: String): Boolean =
+        synchronized(activeLosslessIds) { mediaId in activeLosslessIds }
+
     private var currentMediaIdRetryCount = mutableMapOf<String, Int>()
     private val MAX_RETRY_PER_SONG = 3
+    private val MAX_TRACKED_ACTIVE_LOSSLESS = 512
     private val RETRY_DELAY_MS = 1000L
+    private val RETRY_RESET_STABLE_MS = 10_000L
 
     // Track failed songs to prevent infinite retry loops
     private val recentlyFailedSongs = mutableSetOf<String>()
@@ -2918,8 +2947,7 @@ class MusicService :
             retryJob?.cancel()
 
             player.currentMediaItem?.mediaId?.let { mediaId ->
-                resetRetryCount(mediaId)
-                Timber.tag(TAG).d("Playback successful for $mediaId, reset retry count")
+                scheduleRetryCountReset(mediaId)
             }
             scheduleCrossfade()
         }
@@ -3193,14 +3221,42 @@ class MusicService :
     }
 
     /**
-     * Checks if the error is caused by AudioTrack write or initialization failures.
+     * Checks whether the given error code appears anywhere in [PlaybackException]'s
+     * cause chain.
+     */
+    private fun PlaybackException.hasErrorCode(vararg codes: Int): Boolean {
+        var current: Throwable? = this
+        while (current != null) {
+            if (current is PlaybackException && current.errorCode in codes) return true
+            current = current.cause
+        }
+        return false
+    }
+
+    /**
+     * Checks if the error is caused by AudioTrack init or write failures.
      * These errors indicate the audio renderer is in a corrupted/invalid state.
      */
     private fun isAudioRendererError(error: PlaybackException): Boolean =
-        error.errorCode == PlaybackException.ERROR_CODE_AUDIO_TRACK_WRITE_FAILED ||
-            error.errorCode == PlaybackException.ERROR_CODE_AUDIO_TRACK_INIT_FAILED ||
-            (error.cause as? PlaybackException)?.errorCode == PlaybackException.ERROR_CODE_AUDIO_TRACK_WRITE_FAILED ||
-            (error.cause as? PlaybackException)?.errorCode == PlaybackException.ERROR_CODE_AUDIO_TRACK_INIT_FAILED
+        error.hasErrorCode(
+            PlaybackException.ERROR_CODE_AUDIO_TRACK_INIT_FAILED,
+            PlaybackException.ERROR_CODE_AUDIO_TRACK_WRITE_FAILED,
+            PlaybackException.ERROR_CODE_AUDIO_TRACK_OFFLOAD_INIT_FAILED,
+            PlaybackException.ERROR_CODE_AUDIO_TRACK_OFFLOAD_WRITE_FAILED,
+        )
+
+    /**
+     * Checks if the error is caused by a decoder refusing or failing the stream.
+     */
+    private fun isDecoderError(error: PlaybackException): Boolean =
+        error.hasErrorCode(
+            PlaybackException.ERROR_CODE_DECODER_INIT_FAILED,
+            PlaybackException.ERROR_CODE_DECODER_QUERY_FAILED,
+            PlaybackException.ERROR_CODE_DECODING_FAILED,
+            PlaybackException.ERROR_CODE_DECODING_FORMAT_EXCEEDS_CAPABILITIES,
+            PlaybackException.ERROR_CODE_DECODING_FORMAT_UNSUPPORTED,
+            PlaybackException.ERROR_CODE_DECODING_RESOURCES_RECLAIMED,
+        )
 
     /**
      * Checks if the error is an IO_FILE_NOT_FOUND (ENOENT).
@@ -3232,6 +3288,7 @@ class MusicService :
             .tag(TAG)
             .w(error, "Player error occurred for $mediaId: errorCode=${error.errorCode}, message=${error.message}")
         reportException(error)
+        retryCountResetJob?.cancel()
 
         if (mediaId != null && hasExceededRetryLimit(mediaId)) {
             Timber.tag(TAG).w("Song $mediaId has exceeded retry limit, skipping")
@@ -3241,22 +3298,27 @@ class MusicService :
         }
 
         if (mediaId != null) {
-            if (audioQuality == AudioQuality.LOSSLESS &&
-                isNetworkConnected.value &&
-                (currentMediaIdRetryCount[mediaId] ?: 0) >= 1
-            ) {
-                // A master that already failed once is unlikely to start
-                // working on the next try: pause the lossless lane for this
-                // track so the retry falls back to YouTube's stream instead of
-                // replaying a dead FLAC URL.
-                LosslessSource.suspendFor(mediaId)
+            if (audioQuality == AudioQuality.LOSSLESS && isNetworkConnected.value) {
+                val losslessMasterFailed =
+                    isLosslessMasterActive(mediaId) &&
+                        (isAudioRendererError(error) || isDecoderError(error))
+                if (losslessMasterFailed || (currentMediaIdRetryCount[mediaId] ?: 0) >= 1) {
+                    // A master this device cannot decode or route fails the same
+                    // way on every retry, and a master that already failed once
+                    // is unlikely to start working. Pause the lossless lane for
+                    // this track so the retry resolves YouTube's stream instead
+                    // of replaying the dead FLAC.
+                    LosslessSource.suspendFor(mediaId)
+                }
             }
             performAggressiveCacheClear(mediaId)
         }
 
         when {
-            isAudioRendererError(error) -> {
-                Timber.tag(TAG).d("AudioTrack error detected (${error.errorCode}), performing safe recovery")
+            isAudioRendererError(error) || isDecoderError(error) -> {
+                Timber
+                    .tag(TAG)
+                    .d("Audio output error detected (${error.errorCode}), performing safe recovery")
                 handleAudioRendererError(mediaId)
                 return
             }
@@ -3371,6 +3433,24 @@ class MusicService :
     }
 
     /**
+     * Resets the retry count only after the song has stayed ready without
+     * another error for a while. Resetting on STATE_READY itself would clear
+     * the count between recovery attempts that fail shortly after becoming
+     * ready, allowing an endless retry loop.
+     */
+    private fun scheduleRetryCountReset(mediaId: String) {
+        retryCountResetJob?.cancel()
+        retryCountResetJob =
+            scope.launch {
+                delay(RETRY_RESET_STABLE_MS)
+                if (player.currentMediaItem?.mediaId == mediaId) {
+                    resetRetryCount(mediaId)
+                    Timber.tag(TAG).d("Playback stable for $mediaId, reset retry count")
+                }
+            }
+    }
+
+    /**
      * Marks a song as failed to prevent further retry attempts.
      */
     private fun markSongAsFailed(mediaId: String) {
@@ -3387,8 +3467,10 @@ class MusicService :
     }
 
     /**
-     * Handles AudioTrack errors (write failed, init failed) with safe recovery.
-     * These errors indicate the audio renderer is corrupted and needs careful reset.
+     * Handles AudioTrack and decoder errors with safe recovery. The listener's
+     * intent to play is captured before pausing, and playback is resumed in the
+     * same main-thread turn right after prepare so a quick STATE_READY cannot
+     * cancel the resume step.
      */
     private fun handleAudioRendererError(mediaId: String?) {
         if (mediaId == null) {
@@ -3398,45 +3480,55 @@ class MusicService :
 
         incrementRetryCount(mediaId)
 
+        val shouldResumePlayback =
+            (player.playWhenReady || wasPlayingBeforeAudioFocusLoss) &&
+                castConnectionHandler?.isCasting?.value != true
+
         retryJob?.cancel()
+        player.pause()
+        Timber.tag(TAG).d("Paused playback due to audio output error")
         retryJob =
             scope.launch {
                 try {
-                    player.pause()
-                    Timber.tag(TAG).d("Paused playback due to AudioTrack error")
-
-                    // Wait longer for audio renderer to settle before retry
+                    // Wait longer for the audio renderer to settle before retry
                     // This prevents the renderer from continuing to fail in a loop
                     delay(RETRY_DELAY_MS * 3) // 3 seconds instead of 1 second
 
                     if (!playerInitialized.value) {
-                        Timber.tag(TAG).w("Player no longer initialized, aborting AudioTrack recovery")
+                        Timber.tag(TAG).w("Player no longer initialized, aborting audio output recovery")
+                        return@launch
+                    }
+
+                    if (player.currentMediaItem?.mediaId != mediaId) {
+                        Timber.tag(TAG).d("Media item changed during audio output recovery, skipping retry for $mediaId")
                         return@launch
                     }
 
                     val currentIndex = player.currentMediaItemIndex
-                    if (currentIndex != C.INDEX_UNSET) {
-                        // Seek to current position to force a clean audio renderer reinit
-                        val currentPosition = player.currentPosition
-                        player.seekTo(currentIndex, currentPosition)
-                        player.prepare()
-
-                        Timber.tag(TAG).d("Retrying playback for $mediaId after AudioTrack error")
-
-                        if (wasPlayingBeforeAudioFocusLoss) {
-                            delay(500) // Brief delay to allow renderer to be ready
-                            if (hasAudioFocus && playerInitialized.value) {
-                                if (castConnectionHandler?.isCasting?.value != true) {
-                                    player.play()
-                                }
-                            }
-                        }
-                    } else {
-                        Timber.tag(TAG).w("Invalid media item index during AudioTrack recovery")
+                    if (currentIndex == C.INDEX_UNSET) {
+                        Timber.tag(TAG).w("Invalid media item index during audio output recovery")
                         handleFinalFailure()
+                        return@launch
                     }
+
+                    // Seek to current position to force a clean audio renderer reinit
+                    val currentPosition = player.currentPosition
+                    player.seekTo(currentIndex, currentPosition)
+                    player.prepare()
+
+                    Timber.tag(TAG).d("Retrying playback for $mediaId after audio output error")
+
+                    if (shouldResumePlayback &&
+                        hasAudioFocus &&
+                        playerInitialized.value &&
+                        castConnectionHandler?.isCasting?.value != true
+                    ) {
+                        player.play()
+                    }
+                } catch (e: CancellationException) {
+                    throw e
                 } catch (e: Exception) {
-                    Timber.tag(TAG).e(e, "Error during AudioTrack error recovery")
+                    Timber.tag(TAG).e(e, "Error during audio output recovery")
                     handleFinalFailure()
                 }
             }
@@ -4031,6 +4123,9 @@ class MusicService :
                         requiredLength != null &&
                         playerCache.isCached(mediaId, dataSpec.position, requiredLength)
                     ) {
+                        // A master cached by an earlier session skips the
+                        // resolver below, so restore its active flag here too.
+                        markLosslessActive(mediaId, cachedSong?.format?.isLosslessMaster() == true)
                         recoverSongDeduped(mediaId)
                         return@Factory dataSpec
                     }
@@ -4099,6 +4194,7 @@ class MusicService :
             run {
                 val format = nonNullPlayback.format
                 val lossless = nonNullPlayback.lossless
+                markLosslessActive(mediaId, lossless != null)
                 // A master's own byte length is what the player caches under
                 // this id; YouTube's length describes a different stream and
                 // would make partial cache spans look complete. Unknown master
@@ -4225,6 +4321,13 @@ class MusicService :
         stereoWidener: StereoWidenerAudioProcessor,
         useAudioTrackPlaybackParams: Boolean,
     ) = object : DefaultRenderersFactory(this) {
+        init {
+            // Let Media3 fall back to another decoder (usually software FLAC)
+            // when a device's hardware decoder rejects a hi-res master, rather
+            // than failing the whole track.
+            setEnableDecoderFallback(true)
+        }
+
         override fun buildAudioRenderers(
             context: Context,
             extensionRendererMode: Int,

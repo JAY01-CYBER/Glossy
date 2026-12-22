@@ -26,6 +26,9 @@ import okhttp3.Request
 import okhttp3.Response
 import timber.log.Timber
 
+/** Glossy's audio processor chain supports mono and stereo; wider masters fall back to YouTube. */
+private const val MAX_SUPPORTED_CHANNELS = 2
+
 /**
  * The STREAMINFO block of a FLAC stream, read from the first 42 bytes.
  *
@@ -219,6 +222,8 @@ internal object LosslessMatch {
             val row = element as? JsonObject ?: return@mapNotNull null
             val track = row["item"] as? JsonObject ?: row
             if (track.bool("streamable") == false) return@mapNotNull null
+            val channelCount = track.int("maximum_channel_count")
+            if (channelCount != null && channelCount > MAX_SUPPORTED_CHANNELS) return@mapNotNull null
             val id = track.text("id")?.takeIf { isNumericId(it) } ?: return@mapNotNull null
             val title = track.text("title") ?: return@mapNotNull null
             val duration = track.int("duration")?.takeIf { it in 1..86_400 } ?: return@mapNotNull null
@@ -893,6 +898,9 @@ internal object BuiltInLossless {
                 val body = response.body ?: return FlacProbe(null, 0L, "empty stream")
                 val bytes = readPrefix(body.byteStream(), PROBE_BYTES)
                 val info = FlacStreamInfo.parse(bytes) ?: return FlacProbe(null, 0L, "stream was not FLAC")
+                if (info.channels > MAX_SUPPORTED_CHANNELS) {
+                    return FlacProbe(null, 0L, "multichannel master is not supported")
+                }
                 if (!info.durationMatches(expectedDurationSeconds)) {
                     return FlacProbe(null, 0L, "stream duration did not match")
                 }
