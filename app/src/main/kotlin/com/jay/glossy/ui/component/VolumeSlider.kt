@@ -22,7 +22,9 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.SliderState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
@@ -84,12 +86,17 @@ fun VolumeSlider(
     
     val stopIndicatorColor = MaterialTheme.colorScheme.onSurfaceVariant
 
+    val sliderState = remember { SliderState(value = value, trackRange = 0f..1f) }
+    LaunchedEffect(value) { sliderState.value = value }
+
     Slider(
-        value = value,
-        onValueChange = onValueChange,
+        state = sliderState,
+        onValueChange = {
+            sliderState.value = it
+            onValueChange(it)
+        },
         modifier = modifier,
         enabled = enabled,
-        valueRange = 0f..1f,
         onValueChangeFinished = onValueChangeFinished,
         colors = colors,
         interactionSource = interactionSource,

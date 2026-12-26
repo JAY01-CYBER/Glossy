@@ -34,7 +34,7 @@ kotlin {
 }
 
 dependencies {
-    implementation("androidx.core:core-ktx:1.18.0")
+    implementation("androidx.core:core-ktx:1.20.0")
 
     // graphics-shapes is part of the module's public surface: its adaptive
     // corner and shape-morphing types appear in SeaGlass signatures.

@@ -45,6 +45,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderState
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
@@ -1357,9 +1358,9 @@ fun AppearanceSettings(
                                 }.padding(12.dp),
                     ) {
                         val sliderValue = 0.65f
+                        val sliderState = remember { SliderState(value = sliderValue, trackRange = 0f..1f) }
                         Slider(
-                            value = sliderValue,
-                            valueRange = 0f..1f,
+                            state = sliderState,
                             onValueChange = { /* preview only */ },
                             thumb = { Spacer(modifier = Modifier.size(0.dp)) },
                             track = { sliderState ->
