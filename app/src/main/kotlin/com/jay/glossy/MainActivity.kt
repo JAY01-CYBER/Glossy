@@ -238,7 +238,7 @@ import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.valentinilk.shimmer.LocalShimmerTheme
 import dagger.hilt.android.AndroidEntryPoint
 import dev.chrisbanes.haze.HazeState
-import dev.chrisbanes.haze.haze
+import dev.chrisbanes.haze.hazeSource
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -742,7 +742,7 @@ class MainActivity : ComponentActivity() {
                     modifier =
                         Modifier
                             .matchParentSize()
-                            .haze(navBarHazeState)
+                            .hazeSource(navBarHazeState)
                             .then(
                                 if (liquidGlassOn) {
                                     Modifier.layerBackdrop(contentGlassBackdrop)

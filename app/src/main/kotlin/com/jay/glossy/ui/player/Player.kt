@@ -89,6 +89,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedIconButton
 import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -885,10 +886,18 @@ fun BottomSheetPlayer(
                             val isTrackActive = isTrackDragged || isTrackPressed
                             val trackHeight by animateDpAsState(targetValue = if (isTrackActive) 12.dp else 6.dp, animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessLow), label = "trackScale")
 
+                            val seekTrackRange = 0f..(if (duration == C.TIME_UNSET) 0f else duration.toFloat())
+                            val seekValue = (sliderPosition ?: effectivePosition).toFloat()
+                            val seekSliderState = remember(seekTrackRange) { SliderState(value = seekValue, trackRange = seekTrackRange) }
+                            LaunchedEffect(seekValue) { seekSliderState.value = seekValue }
                             Slider(
-                                value = (sliderPosition ?: effectivePosition).toFloat(),
-                                valueRange = 0f..(if (duration == C.TIME_UNSET) 0f else duration.toFloat()),
-                                onValueChange = { value -> if (!isListenTogetherGuest) { sliderPosition = value.toLong() } },
+                                state = seekSliderState,
+                                onValueChange = { value ->
+                                    if (!isListenTogetherGuest) {
+                                        seekSliderState.value = value
+                                        sliderPosition = value.toLong()
+                                    }
+                                },
                                 onValueChangeFinished = {
                                     if (!isListenTogetherGuest) {
                                         sliderPosition?.let { pos ->
@@ -1000,9 +1009,11 @@ fun BottomSheetPlayer(
 
                                 Icon(painter = painterResource(R.drawable.volume_mute), contentDescription = null, tint = TextBackgroundColor, modifier = Modifier.size(20.dp).graphicsLayer(scaleX = volumeIconScale, scaleY = volumeIconScale))
                                 Spacer(Modifier.width(16.dp))
+                                val volumeSliderState = remember { SliderState(value = volume, trackRange = 0f..1f) }
+                                LaunchedEffect(volume) { volumeSliderState.value = volume }
                                 Slider(
-                                    value = volume,
-                                    onValueChange = { newVolume -> dragVolume = newVolume; scope.launch(Dispatchers.Default) { val newStep = (newVolume * maxSystemVolume).roundToInt(); audioManager.setStreamVolume(AudioManager.STREAM_MUSIC, newStep, 0) } },
+                                    state = volumeSliderState,
+                                    onValueChange = { newVolume -> volumeSliderState.value = newVolume; dragVolume = newVolume; scope.launch(Dispatchers.Default) { val newStep = (newVolume * maxSystemVolume).roundToInt(); audioManager.setStreamVolume(AudioManager.STREAM_MUSIC, newStep, 0) } },
                                     modifier = Modifier.weight(1f).height(24.dp),
                                     interactionSource = volumeInteractionSource,
                                     thumb = { Spacer(modifier = Modifier.size(0.dp)) },
@@ -1377,10 +1388,18 @@ fun BottomSheetPlayer(
                         }
 
                         SliderStyle.SLIM -> {
+                            val slimTrackRange = 0f..(if (duration == C.TIME_UNSET) 0f else duration.toFloat())
+                            val slimValue = (sliderPosition ?: effectivePosition).toFloat()
+                            val slimSliderState = remember(slimTrackRange) { SliderState(value = slimValue, trackRange = slimTrackRange) }
+                            LaunchedEffect(slimValue) { slimSliderState.value = slimValue }
                             Slider(
-                                value = (sliderPosition ?: effectivePosition).toFloat(),
-                                valueRange = 0f..(if (duration == C.TIME_UNSET) 0f else duration.toFloat()),
-                                onValueChange = { if (!isListenTogetherGuest) { sliderPosition = it.toLong() } },
+                                state = slimSliderState,
+                                onValueChange = {
+                                    if (!isListenTogetherGuest) {
+                                        slimSliderState.value = it
+                                        sliderPosition = it.toLong()
+                                    }
+                                },
                                 onValueChangeFinished = {
                                     if (!isListenTogetherGuest) {
                                         sliderPosition?.let {

@@ -204,9 +204,14 @@ internal fun AppleMusicThinSlider(
         label = "appleMusicSliderInflate",
     )
     CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides Dp.Unspecified) {
+        val sliderState = remember { SliderState(value = value, trackRange = 0f..1f) }
+        LaunchedEffect(value) { sliderState.value = value }
         Slider(
-            value = value,
-            onValueChange = onValueChange,
+            state = sliderState,
+            onValueChange = {
+                sliderState.value = it
+                onValueChange(it)
+            },
             onValueChangeFinished = onValueChangeFinished,
             modifier = modifier,
             interactionSource = interactionSource,

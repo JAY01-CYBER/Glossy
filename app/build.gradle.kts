@@ -143,7 +143,11 @@ abstract class GenerateProtoTask : DefaultTask() {
 
 android {
     namespace = "com.jay.glossy"
-    compileSdk = 37
+    compileSdk {
+        version = release(37) {
+            minorApiLevel = 2
+        }
+    }
 
     defaultConfig {
         applicationId = applicationIdOverride ?: baseApplicationId
@@ -487,6 +491,8 @@ tasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinCompile>().configureEach 
 
 configurations.configureEach {
     exclude(group = "org.json", module = "json")
+    // Hilt 2.61 pulls kotlin-metadata-jvm 2.3.21 (max metadata 2.4.0); align it with Kotlin 2.5.0.
+    resolutionStrategy.force("org.jetbrains.kotlin:kotlin-metadata-jvm:${libs.versions.kotlin.get()}")
 }
 
 baselineProfile {
@@ -555,7 +561,7 @@ dependencies {
     implementation(libs.room.ktx)
 
     implementation(libs.apache.lang3)
-    implementation("androidx.graphics:graphics-shapes:1.0.1")
+    implementation("androidx.graphics:graphics-shapes:1.1.0")
 
     implementation(libs.hilt)
     implementation(libs.jsoup)
@@ -598,13 +604,12 @@ dependencies {
 
     implementation("androidx.compose.material:material-icons-extended:1.7.8")
 
-    implementation("io.github.kyant0:backdrop:2.0.1")
+    implementation("io.github.kyant0:backdrop:2.0.2")
 
     // SeaGlass publishes no artifacts, so it is built from the vendored
     // submodule as a subproject (see settings.gradle.kts).
     implementation(project(":seaglass-compose"))
-    implementation("dev.chrisbanes.haze:haze:1.1.1")
-    implementation("dev.chrisbanes.haze:haze-materials:1.1.1")
+    implementation("dev.chrisbanes.haze:haze:2.3.0")
 }
 
 // Cache bust for spotifycore module update

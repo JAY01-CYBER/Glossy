@@ -43,7 +43,7 @@ class PlaybackSoundFxController
          * previously attached session is released first. Safe to call
          * repeatedly with the same session id.
          */
-        fun attach(sessionId: Int) =
+        fun attach(sessionId: Int) {
             synchronized(lock) {
                 if (sessionId <= 0) return
                 if (attachedSessionId == sessionId && equalizer != null) return
@@ -68,6 +68,7 @@ class PlaybackSoundFxController
                     releaseInternal()
                 }
             }
+        }
 
         /** Release all effect instances and clear capabilities. */
         fun release() =
