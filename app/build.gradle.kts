@@ -491,6 +491,8 @@ tasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinCompile>().configureEach 
 
 configurations.configureEach {
     exclude(group = "org.json", module = "json")
+    // Hilt 2.61 pulls kotlin-metadata-jvm 2.3.21 (max metadata 2.4.0); align it with Kotlin 2.5.0.
+    resolutionStrategy.force("org.jetbrains.kotlin:kotlin-metadata-jvm:${libs.versions.kotlin.get()}")
 }
 
 baselineProfile {
