@@ -22,7 +22,7 @@ object LimusicLyricsProvider : LyricsProvider {
     ): Result<String> =
         try {
             val durationMs = duration.takeIf { it > 0 }?.toLong()?.times(1000L)
-            val lyrics = SharedLyricsEngine.limusic.getLyrics(title, artist, durationMs, album)
+            val lyrics = SharedLyricsEngine.limusic.getLyrics(title, artist)
                 ?: throw IllegalStateException("Lyrics unavailable")
             Result.success(lyrics)
         } catch (e: CancellationException) {

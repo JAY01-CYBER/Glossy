@@ -5,6 +5,8 @@
 
 package com.jay.glossy.shared.lyrics
 
+import com.jay.glossy.shared.model.AgentType
+
 import com.jay.glossy.shared.youtube.SharedInnerTubeEngine
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.ClientRequestException
@@ -104,13 +106,6 @@ class PaxsenixLyricsProvider(
         val response =
             httpClient.prepareGet("$APPLE_MUSIC_API_BASE/${locale.gl.lowercase()}/search") {
                 expectMissingLyrics()
-                if (allowUnauthorized) {
-                    val expectedStatusCodes = attributes.getOrNull(ExpectedHttpFailureStatusCodes).orEmpty()
-                    attributes.put(
-                        ExpectedHttpFailureStatusCodes,
-                        expectedStatusCodes + HttpStatusCode.Unauthorized.value,
-                    )
-                }
                 expectSuccess = true
                 parameter("term", query)
                 parameter("types", "songs")
@@ -314,7 +309,7 @@ class PaxsenixLyricsProvider(
     }
 
     private fun getQuality(lyrics: String): Int {
-        val parsed = LyricsUtils.parseLyrics(lyrics)
+        val parsed = runCatching { MlxParser.parse(lyrics).lines }.getOrDefault(emptyList())
         return when {
             parsed.any { !it.words.isNullOrEmpty() } -> 3
             parsed.any { it.time > 0L } -> 2
