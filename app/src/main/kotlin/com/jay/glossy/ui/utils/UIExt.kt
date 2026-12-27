@@ -6,7 +6,7 @@
 package com.jay.glossy.ui.utils
 
 import androidx.compose.ui.graphics.Color
-import com.kmpalette.palette.graphics.Palette
+import androidx.palette.graphics.Palette
 
 /**
  * Apple-Music-style immersive page background derived from the artwork.

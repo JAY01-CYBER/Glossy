@@ -40,10 +40,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import com.jay.glossy.LocalGlassBackdrop
 import com.jay.glossy.LocalPlayerAwareWindowInsets
 import com.jay.glossy.ui.utils.isScrollingUp
-import com.kyant.backdrop.Backdrop
 
 @Composable
 fun BoxScope.HideOnScrollFAB(
@@ -53,7 +51,6 @@ fun BoxScope.HideOnScrollFAB(
     onClick: () -> Unit,
     onRecognitionClick: (() -> Unit)? = null,
     hideWhenIdle: Boolean = false,
-    glassBackdrop: Backdrop? = null,
 ) {
     val isScrollingUp = lazyListState.isScrollingUp()
     val isFabVisible by remember(visible, isScrollingUp, hideWhenIdle) {
@@ -101,7 +98,6 @@ fun BoxScope.HideOnScrollFAB(
             HideOnScrollFabButton(
                 icon = icon,
                 onClick = onClick,
-                glassBackdrop = glassBackdrop,
             )
         }
     }
@@ -115,7 +111,6 @@ fun BoxScope.HideOnScrollFAB(
     onClick: () -> Unit,
     onRecognitionClick: (() -> Unit)? = null,
     hideWhenIdle: Boolean = false,
-    glassBackdrop: Backdrop? = null,
 ) {
     val isScrollingUp = lazyListState.isScrollingUp()
     val isFabVisible by remember(visible, isScrollingUp, hideWhenIdle) {
@@ -163,7 +158,6 @@ fun BoxScope.HideOnScrollFAB(
             HideOnScrollFabButton(
                 icon = icon,
                 onClick = onClick,
-                glassBackdrop = glassBackdrop,
             )
         }
     }
@@ -177,7 +171,6 @@ fun BoxScope.HideOnScrollFAB(
     onClick: () -> Unit,
     onRecognitionClick: (() -> Unit)? = null,
     hideWhenIdle: Boolean = false,
-    glassBackdrop: Backdrop? = null,
 ) {
     val isScrollingUp = scrollState.isScrollingUp()
     val isFabVisible by remember(visible, isScrollingUp, hideWhenIdle) {
@@ -222,7 +215,6 @@ fun BoxScope.HideOnScrollFAB(
             HideOnScrollFabButton(
                 icon = icon,
                 onClick = onClick,
-                glassBackdrop = glassBackdrop,
             )
         }
     }
@@ -232,37 +224,8 @@ fun BoxScope.HideOnScrollFAB(
 private fun HideOnScrollFabButton(
     @DrawableRes icon: Int,
     onClick: () -> Unit,
-    glassBackdrop: Backdrop?,
 ) {
-    if (glassBackdrop != null) {
-        val fabShape = RoundedCornerShape(16.dp)
-        val glassTint = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.72f)
-        FloatingActionButton(
-            onClick = onClick,
-            modifier = Modifier
-                .clip(fabShape)
-                .liquidGlassSurface(
-                    backdrop = glassBackdrop,
-                    shape = fabShape,
-                    tint = glassTint,
-                ),
-            shape = fabShape,
-            containerColor = Color.Transparent,
-            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-            elevation = FloatingActionButtonDefaults.elevation(
-                defaultElevation = 0.dp,
-                pressedElevation = 0.dp,
-                focusedElevation = 0.dp,
-                hoveredElevation = 0.dp,
-            ),
-        ) {
-            Icon(
-                painter = painterResource(icon),
-                contentDescription = null,
-            )
-        }
-    } else {
-        FloatingActionButton(
+    FloatingActionButton(
             onClick = onClick,
         ) {
             Icon(
@@ -270,7 +233,6 @@ private fun HideOnScrollFabButton(
                 contentDescription = null,
             )
         }
-    }
 }
 
 @Composable
@@ -278,7 +240,6 @@ fun BoxScope.GlossyCreatePlaylistFab(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val glassBackdrop = LocalGlassBackdrop.current
     val fabModifier = modifier
         .align(Alignment.BottomEnd)
         .windowInsetsPadding(
@@ -286,35 +247,7 @@ fun BoxScope.GlossyCreatePlaylistFab(
                 .only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal),
         )
         .padding(16.dp)
-    if (glassBackdrop != null) {
-        val fabShape = RoundedCornerShape(16.dp)
-        val glassTint = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.72f)
-        FloatingActionButton(
-            onClick = onClick,
-            modifier = fabModifier
-                .clip(fabShape)
-                .liquidGlassSurface(
-                    backdrop = glassBackdrop,
-                    shape = fabShape,
-                    tint = glassTint,
-                ),
-            shape = fabShape,
-            containerColor = Color.Transparent,
-            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-            elevation = FloatingActionButtonDefaults.elevation(
-                defaultElevation = 0.dp,
-                pressedElevation = 0.dp,
-                focusedElevation = 0.dp,
-                hoveredElevation = 0.dp,
-            ),
-        ) {
-            Icon(
-                painter = painterResource(R.drawable.add),
-                contentDescription = stringResource(R.string.create_playlist),
-            )
-        }
-    } else {
-        FloatingActionButton(
+    FloatingActionButton(
             onClick = onClick,
             modifier = fabModifier,
         ) {
@@ -323,5 +256,4 @@ fun BoxScope.GlossyCreatePlaylistFab(
                 contentDescription = stringResource(R.string.create_playlist),
             )
         }
-    }
 }

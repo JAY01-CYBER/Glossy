@@ -96,7 +96,6 @@ val UseFloatingNavBarKey = booleanPreferencesKey("useFloatingNavBar")
  * lens shader is the most expensive paint in the app and the wash is the look
  * the rest of the chrome is tuned for.
  */
-val LiquidGlassEnabledKey = booleanPreferencesKey("liquidGlassEnabled")
 
 // App-wide background blur (frosted gradient backdrop behind Home/Library/etc.)
 val BackgroundBlurEnabledKey = booleanPreferencesKey("backgroundBlurEnabled")

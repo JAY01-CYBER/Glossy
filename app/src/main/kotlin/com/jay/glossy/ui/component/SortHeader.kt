@@ -35,7 +35,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.jay.glossy.constants.PlaylistSongSortType
-import com.kyant.backdrop.Backdrop
 
 @Composable
 inline fun <reified T : Enum<T>> SortHeader(
@@ -46,7 +45,6 @@ inline fun <reified T : Enum<T>> SortHeader(
     crossinline sortTypeText: (T) -> Int,
     modifier: Modifier = Modifier,
     showDescending: Boolean? = true,
-    glassBackdrop: Backdrop? = null,
 ) {
     var menuExpanded by remember { mutableStateOf(false) }
     val boxShape = RoundedCornerShape(8.dp)
@@ -64,15 +62,7 @@ inline fun <reified T : Enum<T>> SortHeader(
             modifier = Modifier
                 .clip(boxShape)
                 .then(
-                    if (glassBackdrop != null) {
-                        Modifier.liquidGlassSurface(
-                            backdrop = glassBackdrop,
-                            shape = boxShape,
-                            tint = glassTint,
-                        )
-                    } else {
-                        Modifier.background(MaterialTheme.colorScheme.secondaryContainer)
-                    },
+                    Modifier.background(MaterialTheme.colorScheme.secondaryContainer),
                 )
                 .clickable {
                     menuExpanded = !menuExpanded
@@ -127,15 +117,7 @@ inline fun <reified T : Enum<T>> SortHeader(
                 modifier = Modifier
                     .clip(boxShape)
                     .then(
-                        if (glassBackdrop != null) {
-                            Modifier.liquidGlassSurface(
-                                backdrop = glassBackdrop,
-                                shape = boxShape,
-                                tint = glassTint,
-                            )
-                        } else {
-                            Modifier.background(MaterialTheme.colorScheme.secondaryContainer)
-                        },
+                        Modifier.background(MaterialTheme.colorScheme.secondaryContainer),
                     )
                     .clickable { onSortDescendingChange(!sortDescending) },
                 contentAlignment = Alignment.Center

@@ -98,8 +98,6 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.jay.glossy.R
-import com.jay.glossy.ui.component.seaGlassSurfacesAvailable
-import dev.seaglass.compose.SeaGlassStageHost
 import kotlin.math.roundToInt
 
 // ============================================================================
@@ -338,15 +336,9 @@ fun GlossyLoginScreen(
     // there only fails. Both get the plain tree instead. The pills inside it are
     // still glass: they fall back to a painted pane rather than to a flat fill,
     // which is why the card reads the same on Android 10 as it does on 13.
-    if (LocalInspectionMode.current || !seaGlassSurfacesAvailable) {
-        Box(modifier = modifier.fillMaxSize()) {
-            backdrop()
-            content()
-        }
-    } else {
-        SeaGlassStageHost(modifier = modifier, background = backdrop) {
-            content()
-        }
+    Box(modifier = modifier.fillMaxSize()) {
+        backdrop()
+        content()
     }
 }
 

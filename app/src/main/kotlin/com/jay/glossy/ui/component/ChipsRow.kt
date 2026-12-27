@@ -61,9 +61,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import com.jay.glossy.LocalGlassBackdrop
 import com.jay.glossy.ui.screens.OptionStats
-import com.kyant.backdrop.Backdrop
 
 @Composable
 fun LibraryActiveFilterChip(
@@ -73,31 +71,16 @@ fun LibraryActiveFilterChip(
     contentDescription: String = "",
 ) {
     val chipShape = RoundedCornerShape(16.dp)
-    val glassBackdrop = LocalGlassBackdrop.current
     val glassTint = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.58f)
     FilterChip(
         modifier = modifier.then(
-            if (glassBackdrop != null) {
-                Modifier
-                    .clip(chipShape)
-                    .liquidGlassSurface(
-                        backdrop = glassBackdrop,
-                        shape = chipShape,
-                        tint = glassTint,
-                    )
-            } else {
-                Modifier
-            },
+            Modifier,
         ),
         label = { Text(label) },
         selected = true,
         colors = FilterChipDefaults.filterChipColors(
             selectedContainerColor =
-                if (glassBackdrop != null) {
-                    Color.Transparent
-                } else {
-                    MaterialTheme.colorScheme.secondaryContainer
-                },
+                MaterialTheme.colorScheme.secondaryContainer,
         ),
         onClick = onClick,
         shape = chipShape,
@@ -118,7 +101,6 @@ fun <E> ChipsRow(
     onValueUpdate: (E) -> Unit,
     modifier: Modifier = Modifier,
     containerColor: Color = MaterialTheme.colorScheme.surfaceContainer,
-    glassBackdrop: Backdrop? = null,
 ) {
     Row(
         modifier =
@@ -166,8 +148,8 @@ fun <E> ChipsRow(
                 label = { Text(displayText) },
                 selected = isSelected,
                 colors = FilterChipDefaults.filterChipColors(
-                    containerColor = if (glassBackdrop != null) Color.Transparent else containerColor,
-                    selectedContainerColor = if (glassBackdrop != null) Color.Transparent else MaterialTheme.colorScheme.primaryContainer,
+                    containerColor = containerColor,
+                    selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
                     selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
                     selectedLeadingIconColor = MaterialTheme.colorScheme.onPrimaryContainer
                 ),
@@ -178,17 +160,7 @@ fun <E> ChipsRow(
                 modifier = Modifier
                     .height(35.dp)
                     .then(
-                        if (glassBackdrop != null) {
-                            Modifier
-                                .clip(chipShape)
-                                .liquidGlassSurface(
-                                    backdrop = glassBackdrop,
-                                    shape = chipShape,
-                                    tint = glassTint,
-                                )
-                        } else {
-                            Modifier
-                        },
+                        Modifier,
                     )
                     .animateContentSize( // Smooth bouncy text shift
                         animationSpec = spring(

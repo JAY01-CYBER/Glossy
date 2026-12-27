@@ -129,7 +129,6 @@ import com.metrolist.innertube.models.SongItem
 import com.metrolist.innertube.models.YTItem
 import com.jay.glossy.LocalDatabase
 import com.jay.glossy.LocalDownloadUtil
-import com.jay.glossy.LocalGlassBackdrop
 import com.jay.glossy.LocalNavController
 import com.jay.glossy.LocalPlayerConnection
 import com.jay.glossy.constants.CropAlbumArtKey
@@ -349,11 +348,7 @@ fun TiledListRows(content: @Composable () -> Unit) {
  */
 @Composable
 fun GlassTiledListRows(content: @Composable () -> Unit) {
-    if (LocalGlassBackdrop.current != null) {
-        TiledListRows(content)
-    } else {
-        content()
-    }
+    content()
 }
 
 /**
@@ -394,12 +389,10 @@ inline fun ListItem(
     // mode. Everything fades in rather than snapping, so the highlight feels
     // like it is settling onto the row.
     val tiled = LocalListRowsTiled.current
-    val glassBackdrop = LocalGlassBackdrop.current
     val tileColor by animateColorAsState(
         when {
             isSelected == true -> MaterialTheme.colorScheme.primary.copy(alpha = 0.18f)
             isActive -> MaterialTheme.colorScheme.primary.copy(alpha = 0.10f)
-            tiled && glassBackdrop != null -> MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.58f)
             tiled -> MaterialTheme.colorScheme.surfaceContainer
             else -> Color.Transparent
         },
@@ -413,15 +406,7 @@ inline fun ListItem(
                 .padding(horizontal = 6.dp, vertical = 3.dp)
                 .clip(ListTileShape)
                 .then(
-                    if (glassBackdrop != null && tiled) {
-                        Modifier.liquidGlassSurface(
-                            backdrop = glassBackdrop,
-                            shape = ListTileShape,
-                            tint = tileColor,
-                        )
-                    } else {
-                        Modifier.background(tileColor)
-                    },
+                    Modifier.background(tileColor),
                 )
         ) {
             Row(
@@ -632,8 +617,6 @@ fun GridItem(
     )
     // The artwork is the card: a floating, softly shadowed tile instead of a
     // grey box drawn behind it.
-    val glassBackdrop = LocalGlassBackdrop.current
-    val glassCard = LocalListRowsTiled.current && glassBackdrop != null
     val glassTint = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.58f)
     Column(
         modifier = (
@@ -655,18 +638,7 @@ fun GridItem(
                     .width(gridHeight * thumbnailRatio)
             }
         ).then(
-            if (glassBackdrop != null && glassCard) {
-                Modifier
-                    .clip(CardThumbnailShape)
-                    .liquidGlassSurface(
-                        backdrop = glassBackdrop,
-                        shape = CardThumbnailShape,
-                        tint = glassTint,
-                    )
-                    .padding(8.dp)
-            } else {
-                Modifier
-            },
+            Modifier,
         )
     ) {
         BoxWithConstraints(
@@ -1523,12 +1495,10 @@ fun YouTubeListItem(
     // retired. It now draws nothing until it is playing, selected, or the list
     // it belongs to asked for tiles.
     val tiled = LocalListRowsTiled.current
-    val glassBackdrop = LocalGlassBackdrop.current
     val tileColor by animateColorAsState(
         when {
             isSelected -> MaterialTheme.colorScheme.primary.copy(alpha = 0.18f)
             isActive -> MaterialTheme.colorScheme.primary.copy(alpha = 0.10f)
-            tiled && glassBackdrop != null -> MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.58f)
             tiled -> MaterialTheme.colorScheme.surfaceContainer
             else -> Color.Transparent
         },
@@ -1543,15 +1513,7 @@ fun YouTubeListItem(
                     .padding(horizontal = 6.dp, vertical = 3.dp)
                     .clip(ListTileShape)
                     .then(
-                        if (glassBackdrop != null && tiled) {
-                            Modifier.liquidGlassSurface(
-                                backdrop = glassBackdrop,
-                                shape = ListTileShape,
-                                tint = tileColor,
-                            )
-                        } else {
-                            Modifier.background(tileColor)
-                        },
+                        Modifier.background(tileColor),
                     )
             ) {
                 Row(

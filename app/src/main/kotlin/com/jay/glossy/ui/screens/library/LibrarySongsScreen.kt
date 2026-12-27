@@ -57,7 +57,6 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.navigation.NavController
 import androidx.navigation.compose.currentBackStackEntryAsState
 import com.metrolist.innertube.YouTube
-import com.jay.glossy.LocalGlassBackdrop
 import com.jay.glossy.LocalPlayerAwareWindowInsets
 import com.jay.glossy.LocalPlayerConnection
 import com.jay.glossy.constants.CONTENT_TYPE_HEADER
@@ -103,7 +102,6 @@ fun LibrarySongsScreen(
     val context = LocalContext.current
     val keyboardController = LocalSoftwareKeyboardController.current
     val menuState = LocalMenuState.current
-    val glassBackdrop = LocalGlassBackdrop.current
     val uploadUnsupportedFormatStr = stringResource(R.string.upload_unsupported_format)
     val uploadFileTooLargeStr = stringResource(R.string.upload_file_too_large)
     val uploadFailedStr = stringResource(R.string.upload_failed)
@@ -386,7 +384,6 @@ fun LibrarySongsScreen(
                                 filter = it
                             },
                             modifier = Modifier.weight(1f),
-                            glassBackdrop = glassBackdrop,
                         )
                     }
                 }
@@ -419,7 +416,6 @@ fun LibrarySongsScreen(
                                     SongSortType.PLAY_TIME -> R.string.sort_by_play_time
                                 }
                             },
-                            glassBackdrop = glassBackdrop,
                         )
 
                         Spacer(Modifier.weight(1f))
@@ -515,7 +511,6 @@ fun LibrarySongsScreen(
             visible = if (filter == SongFilter.UPLOADED) true else filteredSongs.isNotEmpty(),
             lazyListState = lazyListState,
             icon = if (filter == SongFilter.UPLOADED) R.drawable.upload else R.drawable.shuffle,
-            glassBackdrop = glassBackdrop,
             onClick = {
                 if (filter == SongFilter.UPLOADED) {
                     filePickerLauncher.launch(

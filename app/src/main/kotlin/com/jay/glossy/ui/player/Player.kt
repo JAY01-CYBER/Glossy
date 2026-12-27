@@ -165,7 +165,6 @@ import coil3.request.allowHardware
 import coil3.toBitmap
 import com.jay.glossy.LocalDatabase
 import com.jay.glossy.LocalDownloadUtil
-import com.jay.glossy.LocalGlassBackdrop
 import com.jay.glossy.LocalListenTogetherManager
 import com.jay.glossy.LocalPlayerConnection
 import com.jay.glossy.constants.CropAlbumArtKey
@@ -349,7 +348,6 @@ fun BottomSheetPlayer(
     val queueTitle by playerConnection.queueTitle.collectAsStateWithLifecycle()
     val queueSourceRoute by playerConnection.queueSourceRoute.collectAsStateWithLifecycle()
     val titleTargets = rememberTitleActionTargets(mediaMetadata, queueTitle, queueSourceRoute)
-    val titleMenuGlassBackdrop = LocalGlassBackdrop.current
     val titleMenuDensity = LocalDensity.current
     var titleMenuAnchorPx by remember { mutableIntStateOf(0) }
     var titleMenuRootBottomPx by remember { mutableIntStateOf(0) }
@@ -1870,7 +1868,6 @@ fun BottomSheetPlayer(
                 },
                 onDismiss = { showTitleMenu = false },
                 bottomInset = titleMenuBottomInset,
-                glassBackdrop = titleMenuGlassBackdrop,
                 gutter = PlayerHorizontalPadding,
             )
         } // End of APPLE_MUSIC else block

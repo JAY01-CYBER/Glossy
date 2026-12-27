@@ -36,7 +36,6 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
-import com.jay.glossy.LocalGlassBackdrop
 
 @Composable
 fun LibraryHeaderActionPill(
@@ -44,7 +43,6 @@ fun LibraryHeaderActionPill(
     content: @Composable RowScope.() -> Unit,
 ) {
     val pillShape = RoundedCornerShape(50.dp)
-    val glassBackdrop = LocalGlassBackdrop.current
     val pillGradient = Brush.horizontalGradient(
         colors = listOf(
             MaterialTheme.colorScheme.primary.copy(alpha = 0.15f),
@@ -56,15 +54,7 @@ fun LibraryHeaderActionPill(
         modifier = modifier
             .clip(pillShape)
             .then(
-                if (glassBackdrop != null) {
-                    Modifier.liquidGlassSurface(
-                        backdrop = glassBackdrop,
-                        shape = pillShape,
-                        tint = glassTint,
-                    )
-                } else {
-                    Modifier.background(pillGradient)
-                },
+                Modifier.background(pillGradient),
             ),
         verticalAlignment = Alignment.CenterVertically,
         content = content,
@@ -92,7 +82,6 @@ fun LibrarySearchHeader(
 
     // Dynamic gradient color logic for premium glossy look
     val activePillShape = RoundedCornerShape(50.dp)
-    val glassBackdrop = LocalGlassBackdrop.current
     val activePillGradient = Brush.horizontalGradient(
         colors = listOf(
             MaterialTheme.colorScheme.primary.copy(alpha = 0.15f),
@@ -114,15 +103,7 @@ fun LibrarySearchHeader(
                     .padding(end = 16.dp)
                     .clip(activePillShape)
                     .then(
-                        if (glassBackdrop != null) {
-                            Modifier.liquidGlassSurface(
-                                backdrop = glassBackdrop,
-                                shape = activePillShape,
-                                tint = activeGlassTint,
-                            )
-                        } else {
-                            Modifier.background(activePillGradient)
-                        },
+                        Modifier.background(activePillGradient),
                     )
             ) {
                 TextField(

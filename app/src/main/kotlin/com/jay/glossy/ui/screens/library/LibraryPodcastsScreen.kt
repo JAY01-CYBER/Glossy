@@ -62,7 +62,6 @@ import androidx.navigation.NavController
 import androidx.navigation.compose.currentBackStackEntryAsState
 import coil3.compose.AsyncImage
 import com.jay.glossy.LocalDatabase
-import com.jay.glossy.LocalGlassBackdrop
 import com.jay.glossy.LocalPlayerAwareWindowInsets
 import com.jay.glossy.LocalPlayerConnection
 import com.jay.glossy.LocalSyncUtils
@@ -90,7 +89,6 @@ import com.jay.glossy.ui.component.PlayStoreRefreshIndicator
 import com.jay.glossy.ui.component.SongListItem
 import com.jay.glossy.ui.component.SortHeader
 import com.jay.glossy.ui.component.ListTileShape
-import com.jay.glossy.ui.component.liquidGlassSurface
 import com.jay.glossy.ui.menu.SongMenu
 import com.jay.glossy.utils.joinByBullet
 import com.jay.glossy.utils.makeTimeString
@@ -113,7 +111,6 @@ fun LibraryPodcastsScreen(
     val playerConnection = LocalPlayerConnection.current ?: return
     val isPlaying by playerConnection.isEffectivelyPlaying.collectAsStateWithLifecycle()
     val mediaMetadata by playerConnection.mediaMetadata.collectAsStateWithLifecycle()
-    val glassBackdrop = LocalGlassBackdrop.current
 
     var podcastFilter by rememberEnumPreference(PodcastFilterKey, PodcastFilter.EPISODES)
 
@@ -200,7 +197,6 @@ fun LibraryPodcastsScreen(
                     currentValue = podcastFilter,
                     onValueUpdate = { podcastFilter = it },
                     modifier = Modifier.weight(1f),
-                    glassBackdrop = glassBackdrop,
                 )
             }
         }
@@ -367,13 +363,9 @@ fun LibraryPodcastsScreen(
                                 // Pill shape for SortHeader
                                 Box(
                                     modifier =
-                                        if (glassBackdrop != null) {
-                                            Modifier
-                                        } else {
-                                            Modifier
+                                        Modifier
                                                 .clip(RoundedCornerShape(50.dp))
                                                 .background(inactivePillGradient)
-                                        }
                                 ) {
                                     SortHeader(
                                         sortType = sortType,
@@ -388,7 +380,6 @@ fun LibraryPodcastsScreen(
                                                 SongSortType.PLAY_TIME -> R.string.sort_by_play_time
                                             }
                                         },
-                                        glassBackdrop = glassBackdrop,
                                     )
                                 }
                                 Spacer(Modifier.weight(1f))
@@ -489,7 +480,6 @@ fun LibraryPodcastsScreen(
                     visible = downloadedEpisodes.isNotEmpty(),
                     lazyListState = lazyListState,
                     icon = R.drawable.shuffle,
-                    glassBackdrop = glassBackdrop,
                     onClick = {
                         playerConnection.playQueue(
                             ListQueue(
@@ -522,7 +512,6 @@ private fun AutoPlaylistCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val glassBackdrop = LocalGlassBackdrop.current
     val glassTint = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.58f)
     Row(
         verticalAlignment = Alignment.CenterVertically,
@@ -530,26 +519,11 @@ private fun AutoPlaylistCard(
             modifier
                 .fillMaxWidth()
                 .then(
-                    if (glassBackdrop != null) {
-                        Modifier
-                            .padding(horizontal = 6.dp, vertical = 3.dp)
-                            .clip(ListTileShape)
-                            .liquidGlassSurface(
-                                backdrop = glassBackdrop,
-                                shape = ListTileShape,
-                                tint = glassTint,
-                            )
-                    } else {
-                        Modifier
-                    },
+                    Modifier,
                 )
                 .clickable(onClick = onClick)
                 .then(
-                    if (glassBackdrop != null) {
-                        Modifier.padding(horizontal = 12.dp, vertical = 10.dp)
-                    } else {
-                        Modifier.padding(horizontal = 16.dp, vertical = 10.dp)
-                    },
+                    Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
                 ),
     ) {
         Box(
@@ -615,33 +589,17 @@ private fun PodcastEpisodePlaylistItem(
     onMenuClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val glassBackdrop = LocalGlassBackdrop.current
     val glassTint = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.58f)
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier =
             modifier
                 .then(
-                    if (glassBackdrop != null) {
-                        Modifier
-                            .padding(horizontal = 6.dp, vertical = 3.dp)
-                            .clip(ListTileShape)
-                            .liquidGlassSurface(
-                                backdrop = glassBackdrop,
-                                shape = ListTileShape,
-                                tint = glassTint,
-                            )
-                    } else {
-                        Modifier
-                    },
+                    Modifier,
                 )
                 .clickable(onClick = onClick)
                 .then(
-                    if (glassBackdrop != null) {
-                        Modifier.padding(horizontal = 12.dp, vertical = 9.dp)
-                    } else {
-                        Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
-                    },
+                    Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
                 ),
     ) {
         Box(
@@ -813,32 +771,16 @@ private fun PodcastArtistChannelItem(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val glassBackdrop = LocalGlassBackdrop.current
     val glassTint = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.58f)
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = modifier
             .then(
-                if (glassBackdrop != null) {
-                    Modifier
-                        .padding(horizontal = 6.dp, vertical = 3.dp)
-                        .clip(ListTileShape)
-                        .liquidGlassSurface(
-                            backdrop = glassBackdrop,
-                            shape = ListTileShape,
-                            tint = glassTint,
-                        )
-                } else {
-                    Modifier
-                },
+                Modifier,
             )
             .clickable(onClick = onClick)
             .then(
-                if (glassBackdrop != null) {
-                    Modifier.padding(horizontal = 12.dp, vertical = 9.dp)
-                } else {
-                    Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
-                },
+                Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
             ),
     ) {
         AsyncImage(

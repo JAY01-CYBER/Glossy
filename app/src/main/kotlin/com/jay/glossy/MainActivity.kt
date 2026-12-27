@@ -162,7 +162,6 @@ import com.jay.glossy.constants.EnableHighRefreshRateKey
 import com.jay.glossy.constants.EnableLandscapeScalingKey
 import com.jay.glossy.constants.ExperimentalLyricsKey
 import com.jay.glossy.constants.LastSeenVersionKey
-import com.jay.glossy.constants.LiquidGlassEnabledKey
 import com.jay.glossy.constants.ListenTogetherInTopBarKey
 import com.jay.glossy.constants.ListenTogetherUsernameKey
 import com.jay.glossy.constants.LyricsProviderOrderKey
@@ -201,7 +200,6 @@ import com.jay.glossy.ui.component.BottomSheetMenu
 import com.jay.glossy.ui.component.BottomSheetPage
 import com.jay.glossy.ui.component.LocalBottomSheetPageState
 import com.jay.glossy.ui.component.LocalMenuState
-import com.jay.glossy.ui.component.liquidGlassSurface
 import com.jay.glossy.ui.component.rememberBottomSheetState
 import com.jay.glossy.ui.component.shimmer.ShimmerTheme
 import com.jay.glossy.ui.component.rememberAmbientMotionEnabled
@@ -232,13 +230,8 @@ import com.jay.glossy.utils.reportException
 import com.jay.glossy.utils.setAppLocale
 import com.jay.glossy.viewmodels.HomeViewModel
 import com.jay.glossy.widget.PlaylistWidgetReceiver
-import com.kyant.backdrop.Backdrop
-import com.kyant.backdrop.backdrops.layerBackdrop
-import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import com.valentinilk.shimmer.LocalShimmerTheme
 import dagger.hilt.android.AndroidEntryPoint
-import dev.chrisbanes.haze.HazeState
-import dev.chrisbanes.haze.hazeSource
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -691,7 +684,6 @@ class MainActivity : ComponentActivity() {
             // its haze source ("Layout nodes using Modifier.haze and
             // Modifier.hazeChild can not be descendants of each other"), and the
             // bar lives in the Scaffold.
-            val navBarHazeState = remember { HazeState() }
             val baseBg = if (pureBlack) Color.Black else MaterialTheme.colorScheme.surfaceContainer
             val navBarBaseColor = if (pureBlack) Color.Black else MaterialTheme.colorScheme.surface
             // What the optional liquid-glass navigation bar refracts. It captures
@@ -700,17 +692,6 @@ class MainActivity : ComponentActivity() {
             // looks like a flat tint, because there is nothing moving behind it
             // for the blur and lens to distort. The base fill keeps transparent
             // page gaps opaque so the pill never samples an empty layer.
-            val navBarGlassBackdrop =
-                rememberLayerBackdrop(
-                    onDraw =
-                        remember(baseBg) {
-                            val backgroundColor = baseBg
-                            {
-                                drawRect(backgroundColor)
-                                drawContent()
-                            }
-                        },
-                )
             // The backdrop for glass that lives *inside* the page (the Home chips
             // and play pills). It must not be the page layer: that layer is
             // recorded after the page draws, so in-content glass would sample its
@@ -718,17 +699,6 @@ class MainActivity : ComponentActivity() {
             // the first pass and stale when the screen is reopened. Recording the
             // wallpaper layer instead keeps the source stable and independent of
             // the controls drawn over it.
-            val contentGlassBackdrop =
-                rememberLayerBackdrop(
-                    onDraw =
-                        remember(baseBg) {
-                            val backgroundColor = baseBg
-                            {
-                                drawRect(backgroundColor)
-                                drawContent()
-                            }
-                        },
-                )
             BoxWithConstraints(
                 modifier =
                     Modifier
@@ -736,19 +706,13 @@ class MainActivity : ComponentActivity() {
                         .background(navBarBaseColor),
             ) {
                 val (backgroundBlurOn) = rememberPreference(BackgroundBlurEnabledKey, defaultValue = true)
-                val (liquidGlassOn) = rememberPreference(LiquidGlassEnabledKey, defaultValue = false)
 
                 Box(
                     modifier =
                         Modifier
                             .matchParentSize()
-                            .hazeSource(navBarHazeState)
                             .then(
-                                if (liquidGlassOn) {
-                                    Modifier.layerBackdrop(contentGlassBackdrop)
-                                } else {
-                                    Modifier
-                                },
+                                Modifier,
                             ),
                 ) {
                     // Always painted, so the source is never an empty layer the
@@ -1123,7 +1087,6 @@ class MainActivity : ComponentActivity() {
                     LocalContentColor provides if (pureBlack) Color.White else contentColorFor(MaterialTheme.colorScheme.surface),
                     LocalPlayerConnection provides playerConnection,
                     LocalPlayerAwareWindowInsets provides playerAwareWindowInsets,
-                    LocalGlassBackdrop provides if (liquidGlassOn) contentGlassBackdrop else null,
                     LocalDownloadUtil provides downloadUtil,
                     LocalShimmerTheme provides ShimmerTheme,
                     LocalSyncUtils provides syncUtils,
@@ -1220,17 +1183,7 @@ class MainActivity : ComponentActivity() {
                                                     .padding(end = 8.dp)
                                                     .clip(CircleShape)
                                                     .then(
-                                                        if (liquidGlassOn) {
-                                                            Modifier.liquidGlassSurface(
-                                                                backdrop = navBarGlassBackdrop,
-                                                                shape = CircleShape,
-                                                                tint = MaterialTheme.colorScheme.surface.copy(
-                                                                    alpha = if (pureBlack) 0.72f else 0.52f,
-                                                                ),
-                                                            )
-                                                        } else {
-                                                            Modifier.background(MaterialTheme.colorScheme.surfaceVariant)
-                                                        },
+                                                        Modifier.background(MaterialTheme.colorScheme.surfaceVariant),
                                                     ),
                                             ) {
                                                 Box(
@@ -1468,8 +1421,6 @@ class MainActivity : ComponentActivity() {
                                         pureBlack = pureBlack,
                                         slimNav = slimNav,
                                         onSearchLongClick = onSearchLongClick,
-                                        hazeNav = navBarHazeState,
-                                        liquidGlassBackdrop = if (liquidGlassOn) navBarGlassBackdrop else null,
                                         modifier =
                                             Modifier
                                                 .align(Alignment.BottomCenter)
@@ -1537,22 +1488,7 @@ class MainActivity : ComponentActivity() {
                             Modifier
                                 .fillMaxSize()
                                 .then(
-                                    if (liquidGlassOn) {
-                                        // Record the page content for the glass
-                                        // pill. The outer layer isolates this
-                                        // subtree from sibling redraws (the bar,
-                                        // the mini player) so the backdrop is not
-                                        // re-captured for their animations; the
-                                        // inner one caches the whole page as a
-                                        // single RenderNode instead of replaying
-                                        // every draw op on each sample.
-                                        Modifier
-                                            .graphicsLayer()
-                                            .layerBackdrop(navBarGlassBackdrop)
-                                            .graphicsLayer()
-                                    } else {
-                                        Modifier
-                                    },
+                                    Modifier,
                                 ),
                         ) {
                             val onRailItemClick: (Screens, Boolean) -> Unit =
@@ -2039,7 +1975,6 @@ val LocalDatabase = staticCompositionLocalOf<MusicDatabase> { error("No database
 val LocalNavController = staticCompositionLocalOf<NavController> { error("No NavController provided") }
 val LocalPlayerConnection = staticCompositionLocalOf<PlayerConnection?> { error("No PlayerConnection provided") }
 val LocalPlayerAwareWindowInsets = compositionLocalOf<WindowInsets> { error("No WindowInsets provided") }
-val LocalGlassBackdrop = compositionLocalOf<Backdrop?> { null }
 val LocalDownloadUtil = staticCompositionLocalOf<DownloadUtil> { error("No DownloadUtil provided") }
 val LocalSyncUtils = staticCompositionLocalOf<SyncUtils> { error("No SyncUtils provided") }
 val LocalListenTogetherManager = staticCompositionLocalOf<com.chikku.glossy.listentogether.ListenTogetherManager?> { null }

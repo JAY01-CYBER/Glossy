@@ -104,8 +104,8 @@ import coil3.request.ImageRequest
 import coil3.toBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 
-import com.kmpalette.palette.graphics.Palette
-import com.kmpalette.rememberPaletteState
+import androidx.palette.graphics.Palette
+import androidx.compose.ui.graphics.asAndroidBitmap
 
 import com.metrolist.innertube.models.PlaylistItem
 import com.metrolist.innertube.models.SongItem
@@ -571,21 +571,16 @@ private fun OnlinePlaylistHeader(
     val listenTogetherManager = LocalListenTogetherManager.current
     val isListenTogetherGuest = listenTogetherManager?.let { it.isInRoom && !it.isHost } ?: false
 
-    val paletteState = rememberPaletteState()
     var imageBitmap by remember { mutableStateOf<androidx.compose.ui.graphics.ImageBitmap?>(null) }
     var paletteGeneratedFor by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(imageBitmap) {
         val bm = imageBitmap
         if (bm != null && playlist.thumbnail != null && paletteGeneratedFor != playlist.thumbnail) {
-            paletteState.generate(bm)
+            val palette = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+                Palette.from(bm.asAndroidBitmap()).generate()
+            }
             paletteGeneratedFor = playlist.thumbnail
-        }
-    }
-
-    LaunchedEffect(paletteState.palette) {
-        val palette = paletteState.palette
-        if (palette != null) {
             onDominantColorExtracted(palette.toImmersiveBackground())
         }
     }

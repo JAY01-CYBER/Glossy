@@ -119,7 +119,6 @@ import com.jay.glossy.LocalListenTogetherManager
 import com.jay.glossy.LocalNavController
 import com.jay.glossy.LocalPlayerConnection
 import com.jay.glossy.R
-import com.jay.glossy.constants.LiquidGlassEnabledKey
 import com.jay.glossy.constants.MiniLyricsStyle
 import com.jay.glossy.constants.MiniLyricsStyleKey
 import com.jay.glossy.constants.PlayerHorizontalPadding
@@ -143,8 +142,6 @@ import com.jay.glossy.utils.joinToArtistString
 import com.jay.glossy.utils.rememberEnumPreference
 import com.jay.glossy.utils.rememberPreference
 import com.jay.glossy.utils.makeTimeString
-import com.kyant.backdrop.backdrops.layerBackdrop
-import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import kotlinx.coroutines.delay
 import kotlin.math.PI
 import kotlin.math.atan2
@@ -393,7 +390,6 @@ fun VinylNowPlaying(
 
     var showLyrics by rememberSaveable { mutableStateOf(false) }
     var showTitleMenu by rememberSaveable { mutableStateOf(false) }
-    val glassOn by rememberPreference(LiquidGlassEnabledKey, defaultValue = false)
     val navController = LocalNavController.current
     val queueTitle by playerConnection.queueTitle.collectAsStateWithLifecycle()
     val queueSourceRoute by playerConnection.queueSourceRoute.collectAsStateWithLifecycle()
@@ -401,15 +397,6 @@ fun VinylNowPlaying(
     val density = LocalDensity.current
     var titleTopPx by remember { mutableIntStateOf(0) }
     var rootBottomPx by remember { mutableIntStateOf(0) }
-    val playerGlassBackdrop = rememberLayerBackdrop(
-        onDraw =
-            remember {
-                {
-                    drawRect(Color.Black)
-                    drawContent()
-                }
-            },
-    )
     val menuBottomInset =
         if (titleTopPx > 0 && rootBottomPx > titleTopPx) {
             with(density) { (rootBottomPx - titleTopPx).toDp() } + 8.dp
@@ -442,7 +429,7 @@ fun VinylNowPlaying(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .then(if (glassOn) Modifier.layerBackdrop(playerGlassBackdrop) else Modifier),
+                .then(Modifier),
         ) {
         // A separate wrapper from the overlay below: glass samples this
         // subtree, so the menu must not be inside what it reads.
@@ -667,7 +654,6 @@ fun VinylNowPlaying(
             },
             onDismiss = { showTitleMenu = false },
             bottomInset = menuBottomInset,
-            glassBackdrop = if (glassOn) playerGlassBackdrop else null,
             gutter = PlayerHorizontalPadding,
         )
     }
@@ -2175,21 +2161,11 @@ fun CapsuleNowPlaying(
     var showTitleMenu by rememberSaveable { mutableStateOf(false) }
     val showLyricsOnPlayer by rememberPreference(ShowLyricsOnPlayerKey, defaultValue = false)
     val (miniLyricsStyle) = rememberEnumPreference(MiniLyricsStyleKey, defaultValue = MiniLyricsStyle.CLASSIC)
-    val glassOn by rememberPreference(LiquidGlassEnabledKey, defaultValue = false)
     val navController = LocalNavController.current
     val titleTargets = rememberTitleActionTargets(mediaMetadata, queueTitle, queueSourceRoute)
     val density = LocalDensity.current
     var titleTopPx by remember { mutableIntStateOf(0) }
     var rootBottomPx by remember { mutableIntStateOf(0) }
-    val playerGlassBackdrop = rememberLayerBackdrop(
-        onDraw =
-            remember {
-                {
-                    drawRect(Color.Black)
-                    drawContent()
-                }
-            },
-    )
     val menuBottomInset =
         if (titleTopPx > 0 && rootBottomPx > titleTopPx) {
             with(density) { (rootBottomPx - titleTopPx).toDp() } + 8.dp
@@ -2225,7 +2201,7 @@ fun CapsuleNowPlaying(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .then(if (glassOn) Modifier.layerBackdrop(playerGlassBackdrop) else Modifier),
+                .then(Modifier),
         ) {
         // A separate wrapper from the overlay below: glass samples this
         // subtree, so the menu must not be inside what it reads.
@@ -2536,7 +2512,6 @@ fun CapsuleNowPlaying(
             },
             onDismiss = { showTitleMenu = false },
             bottomInset = menuBottomInset,
-            glassBackdrop = if (glassOn) playerGlassBackdrop else null,
             gutter = 21.dp,
         )
     }
@@ -2623,21 +2598,11 @@ fun CinematicNowPlaying(
     var showTitleMenu by rememberSaveable { mutableStateOf(false) }
     val showLyricsOnPlayer by rememberPreference(ShowLyricsOnPlayerKey, defaultValue = false)
     val (miniLyricsStyle) = rememberEnumPreference(MiniLyricsStyleKey, defaultValue = MiniLyricsStyle.CLASSIC)
-    val glassOn by rememberPreference(LiquidGlassEnabledKey, defaultValue = false)
     val navController = LocalNavController.current
     val titleTargets = rememberTitleActionTargets(mediaMetadata, queueTitle, queueSourceRoute)
     val density = LocalDensity.current
     var titleTopPx by remember { mutableIntStateOf(0) }
     var rootBottomPx by remember { mutableIntStateOf(0) }
-    val playerGlassBackdrop = rememberLayerBackdrop(
-        onDraw =
-            remember {
-                {
-                    drawRect(Color.Black)
-                    drawContent()
-                }
-            },
-    )
     val menuBottomInset =
         if (titleTopPx > 0 && rootBottomPx > titleTopPx) {
             with(density) { (rootBottomPx - titleTopPx).toDp() } + 8.dp
@@ -2662,7 +2627,7 @@ fun CinematicNowPlaying(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .then(if (glassOn) Modifier.layerBackdrop(playerGlassBackdrop) else Modifier),
+                .then(Modifier),
         ) {
         // A separate wrapper from the overlay below: glass samples this
         // subtree, so the menu must not be inside what it reads.
@@ -2986,7 +2951,6 @@ fun CinematicNowPlaying(
             },
             onDismiss = { showTitleMenu = false },
             bottomInset = menuBottomInset,
-            glassBackdrop = if (glassOn) playerGlassBackdrop else null,
             gutter = 25.dp,
         )
     }

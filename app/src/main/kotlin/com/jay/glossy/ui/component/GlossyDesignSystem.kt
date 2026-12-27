@@ -67,13 +67,11 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
-import com.jay.glossy.LocalGlassBackdrop
 import com.jay.glossy.R
 import com.jay.glossy.ui.theme.GlossyDimens
 import com.jay.glossy.ui.theme.GlossyPalette
 import com.jay.glossy.ui.theme.glossyOnSwatchFor
 import com.jay.glossy.ui.theme.glossySwatchFor
-import com.kyant.backdrop.Backdrop
 
 // ============================================================================
 // Text
@@ -135,7 +133,6 @@ fun GlossyChip(
     active: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    glassBackdrop: Backdrop? = null,
 ) {
     val container by animateColorAsState(
         targetValue = if (active) GlossyPalette.Accent else GlossyPalette.Chip,
@@ -144,27 +141,11 @@ fun GlossyChip(
     // Captured before the draw phase: the palette reads are composition-only.
     val outline = GlossyPalette.ChipOutline
     val shape = RoundedCornerShape(GlossyDimens.CornerPill)
-    val backdrop = glassBackdrop
     Box(
         modifier = modifier
             .clip(shape)
             .then(
-                if (backdrop != null) {
-                    Modifier.liquidGlassSurface(
-                        backdrop = backdrop,
-                        shape = shape,
-                        // The selected chip keeps a stronger accent wash so it
-                        // still reads as the current filter, while the glass
-                        // refraction spills through at its edges.
-                        tint = if (active) {
-                            GlossyPalette.Accent.copy(alpha = 0.82f)
-                        } else {
-                            GlossyPalette.Chip.copy(alpha = 0.58f)
-                        },
-                    )
-                } else {
-                    Modifier.background(container)
-                },
+                Modifier.background(container),
             )
             .then(
                 if (active) Modifier else Modifier.border(1.dp, outline, shape),
@@ -192,7 +173,6 @@ fun <T> GlossyChipRow(
     onValueUpdate: (T) -> Unit,
     modifier: Modifier = Modifier,
     contentPadding: Dp = GlossyDimens.ScreenPadding,
-    glassBackdrop: Backdrop? = null,
 ) {
     Row(
         modifier = modifier
@@ -207,7 +187,6 @@ fun <T> GlossyChipRow(
                 text = label,
                 active = value == currentValue,
                 onClick = { onValueUpdate(value) },
-                glassBackdrop = glassBackdrop,
             )
         }
     }
@@ -346,27 +325,16 @@ fun GlossySearchDock(
     modifier: Modifier = Modifier,
 ) {
     val pillShape = RoundedCornerShape(GlossyDimens.CornerPill)
-    val glassBackdrop = LocalGlassBackdrop.current
     val glassTint = GlossyPalette.Row.copy(alpha = 0.58f)
     Row(
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = GlossyDimens.ScreenPadding)
             .then(
-                if (glassBackdrop != null) {
-                    Modifier
-                        .clip(pillShape)
-                        .liquidGlassSurface(
-                            backdrop = glassBackdrop,
-                            shape = pillShape,
-                            tint = glassTint,
-                        )
-                } else {
-                    Modifier
+                Modifier
                         .shadow(elevation = 6.dp, shape = pillShape, clip = false)
                         .clip(pillShape)
-                        .background(GlossyPalette.Row)
-                },
+                        .background(GlossyPalette.Row),
             )
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
@@ -409,7 +377,6 @@ fun GlossyQuickTile(
     val shape = RoundedCornerShape(18.dp)
     val tileColor = GlossyPalette.Row
     val tint = GlossyPalette.Accent
-    val glassBackdrop = LocalGlassBackdrop.current
     Column(
         modifier = modifier.clickable(
             interactionSource = remember { MutableInteractionSource() },
@@ -423,20 +390,10 @@ fun GlossyQuickTile(
                 .fillMaxWidth()
                 .height(54.dp)
                 .then(
-                    if (glassBackdrop != null) {
-                        Modifier
-                            .clip(shape)
-                            .liquidGlassSurface(
-                                backdrop = glassBackdrop,
-                                shape = shape,
-                                tint = tileColor.copy(alpha = 0.58f),
-                            )
-                    } else {
-                        Modifier
+                    Modifier
                             .shadow(elevation = 6.dp, shape = shape, clip = false)
                             .clip(shape)
-                            .background(tileColor)
-                    },
+                            .background(tileColor),
                 ),
             contentAlignment = Alignment.Center,
         ) {
@@ -555,7 +512,6 @@ fun GlossyListRow(
     showDivider: Boolean = false,
     onClick: (() -> Unit)? = null,
 ) {
-    val glassBackdrop = LocalGlassBackdrop.current
     val rowShape = ListTileShape
     val glassTint = GlossyPalette.Row.copy(alpha = 0.58f)
     val clickableModifier =
@@ -573,31 +529,16 @@ fun GlossyListRow(
             modifier = Modifier
                 .fillMaxWidth()
                 .then(
-                    if (glassBackdrop != null) {
-                        Modifier
-                            .padding(horizontal = 6.dp, vertical = 3.dp)
-                            .clip(rowShape)
-                            .liquidGlassSurface(
-                                backdrop = glassBackdrop,
-                                shape = rowShape,
-                                tint = glassTint,
-                            )
-                    } else {
-                        Modifier
-                    },
+                    Modifier,
                 )
                 .then(clickableModifier)
                 .then(
-                    if (glassBackdrop != null) {
-                        Modifier.padding(horizontal = 12.dp, vertical = 9.dp)
-                    } else {
-                        Modifier.padding(
+                    Modifier.padding(
                             start = GlossyDimens.ScreenPadding,
                             end = GlossyDimens.ScreenPadding,
                             top = 10.dp,
                             bottom = 10.dp,
-                        )
-                    },
+                        ),
                 ),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -630,7 +571,7 @@ fun GlossyListRow(
                 trailing()
             }
         }
-        if (showDivider && glassBackdrop == null) {
+        if (showDivider) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()

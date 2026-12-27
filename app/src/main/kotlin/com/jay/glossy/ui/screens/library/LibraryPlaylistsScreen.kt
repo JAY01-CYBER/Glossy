@@ -64,7 +64,6 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.navigation.NavController
 import androidx.navigation.compose.currentBackStackEntryAsState
 import com.metrolist.innertube.utils.parseCookieString
-import com.jay.glossy.LocalGlassBackdrop
 import com.jay.glossy.LocalPlayerAwareWindowInsets
 import com.jay.glossy.constants.CONTENT_TYPE_HEADER
 import com.jay.glossy.constants.CONTENT_TYPE_PLAYLIST
@@ -171,7 +170,6 @@ fun LibraryPlaylistsScreen(
     val menuState = LocalMenuState.current
     val haptic = LocalHapticFeedback.current
     val keyboardController = LocalSoftwareKeyboardController.current
-    val glassBackdrop = LocalGlassBackdrop.current
 
     val coroutineScope = rememberCoroutineScope()
 
@@ -455,7 +453,6 @@ fun LibraryPlaylistsScreen(
                         PlaylistSortType.LAST_UPDATED -> R.string.sort_by_last_updated
                     }
                 },
-                glassBackdrop = glassBackdrop,
             )
 
             Spacer(Modifier.weight(1f))

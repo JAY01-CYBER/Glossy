@@ -48,8 +48,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.jay.glossy.LocalPlayerConnection
 import com.jay.glossy.R
-import com.jay.glossy.ui.component.liquidGlassSurface
-import com.kyant.backdrop.Backdrop
 import com.metrolist.models.MediaMetadata
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -198,7 +196,6 @@ fun TitleActionsOverlay(
     onNavigate: (String) -> Unit,
     onDismiss: () -> Unit,
     bottomInset: Dp,
-    glassBackdrop: Backdrop?,
     modifier: Modifier = Modifier,
     gutter: Dp = 20.dp,
 ) {
@@ -235,17 +232,9 @@ fun TitleActionsOverlay(
                     .widthIn(min = 240.dp, max = 300.dp)
                     .clip(shape)
                     .then(
-                        if (glassBackdrop != null) {
-                            Modifier.liquidGlassSurface(
-                                backdrop = glassBackdrop,
-                                shape = shape,
-                                tint = Color.Black.copy(alpha = 0.34f),
-                            )
-                        } else {
-                            Modifier
+                        Modifier
                                 .background(Color(0xF21C1C1E))
-                                .border(1.dp, Color.White.copy(alpha = 0.12f), shape)
-                        },
+                                .border(1.dp, Color.White.copy(alpha = 0.12f), shape),
                     )
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },

@@ -50,7 +50,6 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.navigation.NavController
 import androidx.navigation.compose.currentBackStackEntryAsState
-import com.jay.glossy.LocalGlassBackdrop
 import com.jay.glossy.LocalPlayerAwareWindowInsets
 import com.jay.glossy.LocalPlayerConnection
 import com.jay.glossy.constants.AlbumFilter
@@ -97,7 +96,6 @@ fun LibraryAlbumsScreen(
     val haptic = LocalHapticFeedback.current
     val keyboardController = LocalSoftwareKeyboardController.current
     val coroutineScope = rememberCoroutineScope()
-    val glassBackdrop = LocalGlassBackdrop.current
     val playerConnection = LocalPlayerConnection.current ?: return
     val isPlaying by playerConnection.isEffectivelyPlaying.collectAsStateWithLifecycle()
     val mediaMetadata by playerConnection.mediaMetadata.collectAsStateWithLifecycle()
@@ -138,7 +136,6 @@ fun LibraryAlbumsScreen(
                     filter = it
                 },
                 modifier = Modifier.weight(1f),
-                glassBackdrop = glassBackdrop,
             )
         }
     }
@@ -208,7 +205,6 @@ fun LibraryAlbumsScreen(
                         AlbumSortType.PLAY_TIME -> R.string.sort_by_play_time
                     }
                 },
-                glassBackdrop = glassBackdrop,
             )
 
             Spacer(Modifier.weight(1f))

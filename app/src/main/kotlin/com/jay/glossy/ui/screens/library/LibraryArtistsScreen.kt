@@ -49,7 +49,6 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.navigation.NavController
 import androidx.navigation.compose.currentBackStackEntryAsState
-import com.jay.glossy.LocalGlassBackdrop
 import com.jay.glossy.LocalPlayerAwareWindowInsets
 import com.jay.glossy.constants.ArtistFilter
 import com.jay.glossy.constants.ArtistFilterKey
@@ -91,7 +90,6 @@ fun LibraryArtistsScreen(
     val haptic = LocalHapticFeedback.current
     val keyboardController = LocalSoftwareKeyboardController.current
     val coroutineScope = rememberCoroutineScope()
-    val glassBackdrop = LocalGlassBackdrop.current
     var viewType by rememberEnumPreference(ArtistViewTypeKey, LibraryViewType.GRID)
 
     var filter by rememberEnumPreference(ArtistFilterKey, ArtistFilter.LIKED)
@@ -125,7 +123,6 @@ fun LibraryArtistsScreen(
                     filter = it
                 },
                 modifier = Modifier.weight(1f),
-                glassBackdrop = glassBackdrop,
             )
         }
     }
@@ -183,7 +180,6 @@ fun LibraryArtistsScreen(
                         ArtistSortType.PLAY_TIME -> R.string.sort_by_play_time
                     }
                 },
-                glassBackdrop = glassBackdrop,
             )
 
             Spacer(Modifier.weight(1f))

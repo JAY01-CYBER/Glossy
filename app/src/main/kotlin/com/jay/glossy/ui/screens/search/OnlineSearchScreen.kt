@@ -65,7 +65,6 @@ import com.metrolist.innertube.models.PlaylistItem
 import com.metrolist.innertube.models.PodcastItem
 import com.metrolist.innertube.models.SongItem
 import com.jay.glossy.LocalDatabase
-import com.jay.glossy.LocalGlassBackdrop
 import com.jay.glossy.LocalPlayerConnection
 import com.jay.glossy.constants.AutoRadioQueueKey
 import com.jay.glossy.constants.SuggestionItemHeight
@@ -75,7 +74,6 @@ import com.jay.glossy.playback.queues.ListQueue
 import com.jay.glossy.playback.queues.YouTubeQueue
 import com.jay.glossy.ui.component.LocalMenuState
 import com.jay.glossy.ui.component.YouTubeListItem
-import com.jay.glossy.ui.component.liquidGlassSurface
 import com.jay.glossy.ui.menu.YouTubeAlbumMenu
 import com.jay.glossy.ui.menu.YouTubeArtistMenu
 import com.jay.glossy.ui.menu.YouTubePlaylistMenu
@@ -655,21 +653,11 @@ fun SuggestionItem(
     onFillTextField: () -> Unit,
     pureBlack: Boolean,
 ) {
-    val glassBackdrop = LocalGlassBackdrop.current
-    val glass = glassBackdrop != null
-    val shape = RoundedCornerShape(14.dp)
     Box(
         modifier =
             modifier
                 .fillMaxWidth()
-                .height(SuggestionItemHeight)
-                .then(
-                    if (glass) {
-                        Modifier.padding(horizontal = 6.dp, vertical = 3.dp)
-                    } else {
-                        Modifier
-                    },
-                ),
+                .height(SuggestionItemHeight),
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
@@ -677,19 +665,7 @@ fun SuggestionItem(
                 Modifier
                     .fillMaxSize()
                     .then(
-                        if (glassBackdrop != null) {
-                            Modifier
-                                .clip(shape)
-                                .liquidGlassSurface(
-                                    backdrop = glassBackdrop,
-                                    shape = shape,
-                                    tint =
-                                        (if (pureBlack) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.surfaceContainer)
-                                            .copy(alpha = 0.58f),
-                                )
-                        } else {
-                            Modifier.background(if (pureBlack) Color.Black else MaterialTheme.colorScheme.surface)
-                        },
+                        Modifier.background(if (pureBlack) Color.Black else MaterialTheme.colorScheme.surface),
                     )
                     .clickable(onClick = onClick)
                     .windowInsetsPadding(WindowInsets.systemBars.only(WindowInsetsSides.Horizontal)),

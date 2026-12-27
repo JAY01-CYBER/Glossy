@@ -65,7 +65,6 @@ import com.jay.glossy.LocalNavController
 import com.jay.glossy.LocalPlayerConnection
 import com.jay.glossy.canvas.CanvasArtwork
 import com.jay.glossy.constants.CanvasThumbnailAnimationKey
-import com.jay.glossy.constants.LiquidGlassEnabledKey
 import com.jay.glossy.constants.MiniLyricsStyle
 import com.jay.glossy.constants.MiniLyricsStyleKey
 import com.jay.glossy.constants.ShowLyricsOnPlayerKey
@@ -74,7 +73,6 @@ import com.jay.glossy.ui.component.BlurredArtworkBackdrop
 import com.jay.glossy.ui.component.BottomSheetState
 import com.jay.glossy.ui.component.LocalBottomSheetPageState
 import com.jay.glossy.ui.component.LocalMenuState
-import com.jay.glossy.ui.component.liquidGlassSurface
 import com.jay.glossy.ui.menu.PlayerMenu
 import com.jay.glossy.ui.player.CanvasArtworkPlaybackCache
 import com.jay.glossy.ui.player.CanvasArtworkPlayer
@@ -86,9 +84,6 @@ import com.jay.glossy.ui.player.rememberTitleActionTargets
 import com.jay.glossy.ui.utils.ShowMediaInfo
 import com.jay.glossy.utils.rememberEnumPreference
 import com.jay.glossy.utils.rememberPreference
-import com.kyant.backdrop.Backdrop
-import com.kyant.backdrop.backdrops.layerBackdrop
-import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -439,7 +434,6 @@ private fun AppleMusicMainView(
     val playerConnection = LocalPlayerConnection.current ?: return
     val mediaMetadata by playerConnection.mediaMetadata.collectAsStateWithLifecycle()
     val navController = LocalNavController.current
-    val glassOn by rememberPreference(LiquidGlassEnabledKey, defaultValue = false)
     val queueTitle by playerConnection.queueTitle.collectAsStateWithLifecycle()
     val queueSourceRoute by playerConnection.queueSourceRoute.collectAsStateWithLifecycle()
     val showLyricsOnPlayer by rememberPreference(ShowLyricsOnPlayerKey, defaultValue = false)
@@ -469,15 +463,6 @@ private fun AppleMusicMainView(
     // the content wrapper below and read by the overlay, never by its own
     // subtree, which keeps the sample one frame old at worst instead of
     // feeding the menu back into itself.
-    val playerGlassBackdrop = rememberLayerBackdrop(
-        onDraw =
-            remember {
-                {
-                    drawRect(Color.Black)
-                    drawContent()
-                }
-            },
-    )
 
     val titleTargets = rememberTitleActionTargets(
         mediaMetadata = mediaMetadata,
@@ -519,7 +504,7 @@ private fun AppleMusicMainView(
             modifier = Modifier
                 .fillMaxSize()
                 .then(
-                    if (glassOn) Modifier.layerBackdrop(playerGlassBackdrop) else Modifier,
+                    Modifier,
                 ),
         ) {
             HorizontalPager(
@@ -616,7 +601,6 @@ private fun AppleMusicMainView(
             },
             onDismiss = { showTitleMenu = false },
             bottomInset = menuBottomInset,
-            glassBackdrop = if (glassOn) playerGlassBackdrop else null,
             gutter = AppleMusicGutter,
         )
     }

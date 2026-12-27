@@ -140,11 +140,9 @@ import com.jay.glossy.constants.ActiveDesignStyle
 import com.jay.glossy.constants.DesignStyle
 import com.jay.glossy.constants.QuickPicksStyle
 import com.jay.glossy.constants.QuickPicksStyleKey
-import com.jay.glossy.LocalGlassBackdrop
 import com.jay.glossy.ui.component.GlossyAlbumCard
 import com.jay.glossy.ui.component.GlossyChipRow
 import com.jay.glossy.ui.component.GlossyCompactSongRow
-import com.jay.glossy.ui.component.liquidGlassSurface
 import com.jay.glossy.ui.theme.GlossyDimens
 import com.jay.glossy.constants.ShowFeaturedCarouselKey
 import com.jay.glossy.constants.SmallGridThumbnailHeight
@@ -1002,7 +1000,6 @@ fun HomeScreen(
     // The shared liquid-glass backdrop is null when the preference is off (or
     // the design does not opt in), so every glass surface below keeps its
     // regular fill in that case.
-    val glassBackdrop = LocalGlassBackdrop.current
 
     PullToRefreshBox(
         state = pullRefreshState,
@@ -1065,7 +1062,7 @@ fun HomeScreen(
                         // The card is the greeting and the name only: the top
                         // bar above it already carries the account and Listen
                         // Together actions.
-                        GreetingSection(userName = finalName, glassBackdrop = glassBackdrop)
+                        GreetingSection(userName = finalName)
                     }
                 }
 
@@ -1078,7 +1075,6 @@ fun HomeScreen(
                                 items = chipItems,
                                 currentValue = selectedChip,
                                 onValueUpdate = { viewModel.toggleChip(it) },
-                                glassBackdrop = glassBackdrop,
                             )
                         }
                     }
@@ -1345,15 +1341,7 @@ fun HomeScreen(
                                             )
                                             .clip(cardShape)
                                             .then(
-                                                if (glassBackdrop != null) {
-                                                    Modifier.liquidGlassSurface(
-                                                        backdrop = glassBackdrop,
-                                                        shape = cardShape,
-                                                        tint = cardGlassTint,
-                                                    )
-                                                } else {
-                                                    Modifier.background(cardBrush)
-                                                },
+                                                Modifier.background(cardBrush),
                                             )
                                             .border(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.26f), cardShape)
                                             .combinedClickable(
@@ -1490,15 +1478,7 @@ fun HomeScreen(
                                                     modifier = Modifier
                                                         .clip(RoundedCornerShape(percent = 50))
                                                         .then(
-                                                            if (glassBackdrop != null) {
-                                                                Modifier.liquidGlassSurface(
-                                                                    backdrop = glassBackdrop,
-                                                                    shape = RoundedCornerShape(percent = 50),
-                                                                    tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.82f),
-                                                                )
-                                                            } else {
-                                                                Modifier.background(MaterialTheme.colorScheme.primary)
-                                                            },
+                                                            Modifier.background(MaterialTheme.colorScheme.primary),
                                                         )
                                                         .clickable {
                                                             playerConnection.playQueue(
@@ -1744,7 +1724,6 @@ fun HomeScreen(
                                                         )
                                                     )
                                                 },
-                                                playAllBackdrop = glassBackdrop,
                                             )
                                         }
                                     } else {
