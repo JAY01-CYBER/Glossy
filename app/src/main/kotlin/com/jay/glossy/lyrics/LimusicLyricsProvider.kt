@@ -12,6 +12,28 @@ object LimusicLyricsProvider : LyricsProvider {
 
     override fun isEnabled(context: Context): Boolean = context.dataStore[EnableLimusicKey] ?: true
 
+    override fun getSupportedLanguageCodes(): List<String> =
+        listOf("zh", "en", "ja", "ko", "th", "vi", "id", "tl", "ms", "ru", "fr", "de", "es", "it", "pt")
+
+    override fun getLanguageNames(): Map<String, String> =
+        mapOf(
+            "zh" to "Chinese (Simplified)",
+            "en" to "English",
+            "ja" to "Japanese",
+            "ko" to "Korean",
+            "th" to "Thai",
+            "vi" to "Vietnamese",
+            "id" to "Indonesian",
+            "tl" to "Tagalog",
+            "ms" to "Malay",
+            "ru" to "Russian",
+            "fr" to "French",
+            "de" to "German",
+            "es" to "Spanish",
+            "it" to "Italian",
+            "pt" to "Portuguese",
+        )
+
     override suspend fun getLyrics(
         context: Context,
         id: String,
@@ -22,7 +44,7 @@ object LimusicLyricsProvider : LyricsProvider {
     ): Result<String> =
         try {
             val durationMs = duration.takeIf { it > 0 }?.toLong()?.times(1000L)
-            val lyrics = SharedLyricsEngine.limusic.getLyrics(title, artist)
+            val lyrics = SharedLyricsEngine.limusic.getLyrics(videoId = id, title = title, artist = artist, isVideoContext = false)
                 ?: throw IllegalStateException("Lyrics unavailable")
             Result.success(lyrics)
         } catch (e: CancellationException) {
