@@ -15,6 +15,11 @@ import com.metrolist.innertube.YouTube
 import com.metrolist.innertube.models.YouTubeClient
 import com.metrolist.innertube.models.YouTubeClient.Companion.WEB_REMIX
 import com.metrolist.innertube.models.response.PlayerResponse
+import com.jay.glossy.shared.youtube.SharedAudioQuality
+import com.jay.glossy.shared.youtube.SharedExtractedPlayback
+import com.jay.glossy.shared.youtube.SharedInnerTubeEngine
+import com.metrolist.innertube.models.Thumbnail
+import com.metrolist.innertube.models.Thumbnails
 import com.metrolist.innertube.strategy.ContentAwareFallbackStrategy
 import com.metrolist.innertube.strategy.ContentHints
 import com.jay.glossy.constants.AudioQuality
@@ -56,8 +61,31 @@ object YTPlayerUtils {
         java.util.concurrent.ConcurrentHashMap<String, Boolean>(),
     )
 
+    private val lastSharedClientByVideo = java.util.concurrent.ConcurrentHashMap<String, String>()
+    private val excludedSharedClientsByVideo = java.util.concurrent.ConcurrentHashMap<String, MutableSet<String>>()
+
+    private fun syncSharedInnerTubeSession() {
+        SharedInnerTubeEngine.syncSession(
+            cookie = YouTube.cookie,
+            visitorData = YouTube.visitorData,
+            dataSyncId = YouTube.dataSyncId,
+            gl = YouTube.locale.gl,
+            hl = YouTube.locale.hl,
+        )
+    }
+
     fun markWebRemixFailed(videoId: String) {
         webRemixFailedIds.add(videoId)
+        lastSharedClientByVideo[videoId]?.let { failedClient ->
+            excludedSharedClientsByVideo
+                .computeIfAbsent(videoId) { java.util.Collections.newSetFromMap(java.util.concurrent.ConcurrentHashMap()) }
+                .add(failedClient)
+        }
+        cipherRefreshScope.launch {
+            if (SharedInnerTubeEngine.refreshCipherAfterRejection()) {
+                excludedSharedClientsByVideo.clear()
+            }
+        }
     }
 
     /**
@@ -67,6 +95,7 @@ object YTPlayerUtils {
      */
     fun clearWebRemixFailures() {
         webRemixFailedIds.clear()
+        excludedSharedClientsByVideo.clear()
     }
 
     // Fire-and-forget scope for the cipher config self-heal triggered when a cipher client fails
@@ -96,6 +125,12 @@ object YTPlayerUtils {
      * since it needs no session. Failure is swallowed; playback falls back to lazy init unchanged.
      */
     suspend fun prewarmPoToken() {
+        runCatching {
+            withContext(Dispatchers.IO) {
+                syncSharedInnerTubeSession()
+                SharedInnerTubeEngine.prewarm(mintPoToken = false)
+            }
+        }.onFailure { Timber.tag(TAG).w(it, "SharedInnerTubeEngine prewarm skipped: ${it.message}") }
         val sessionId = YouTube.visitorData ?: return
         if (!MAIN_CLIENT.useWebPoTokens) return
         runCatching {
@@ -154,6 +189,169 @@ object YTPlayerUtils {
 
         val isLoggedIn = YouTube.cookie != null
         Timber.tag(TAG).d("Authentication status: ${if (isLoggedIn) "LOGGED_IN" else "ANONYMOUS"}")
+
+        // Primary KMP playback resolution via Metrolist innertubex (:shared)
+        val earlyLosslessDeferred =
+            if (audioQuality == AudioQuality.LOSSLESS && !title.isNullOrBlank()) {
+                async(Dispatchers.IO) {
+                    runCatching {
+                        LosslessSource.resolve(
+                            videoId = videoId,
+                            title = title,
+                            artist = artist,
+                            durationSeconds = durationSeconds,
+                        )
+                    }.getOrNull()
+                }
+            } else {
+                null
+            }
+
+        val sharedExtracted: SharedExtractedPlayback? =
+            runCatching {
+                syncSharedInnerTubeSession()
+                val sharedQuality =
+                    when (audioQuality) {
+                        AudioQuality.LOW -> SharedAudioQuality.LOW
+                        AudioQuality.HIGH, AudioQuality.VERY_HIGH, AudioQuality.LOSSLESS -> SharedAudioQuality.HIGH
+                        AudioQuality.AUTO ->
+                            if (connectivityManager.isActiveNetworkMetered) {
+                                SharedAudioQuality.LOW
+                            } else {
+                                SharedAudioQuality.AUTO
+                            }
+                    }
+                val excluded = excludedSharedClientsByVideo[videoId]?.toSet().orEmpty()
+                SharedInnerTubeEngine.extractStream(
+                    videoId = videoId,
+                    audioQuality = sharedQuality,
+                    isExplicit = contentHints.isExplicit,
+                    isKidsContent = contentHints.isKidsContent,
+                    isLive = contentHints.isLive,
+                    isUploaded = isUploadedTrack.takeIf { it },
+                    excludedClients = excluded,
+                )
+            }.onFailure { e ->
+                if (e is kotlinx.coroutines.CancellationException) throw e
+                Timber.tag(TAG).w(e, "SharedInnerTubeEngine extraction failed for $videoId; falling back to legacy pipeline")
+            }.getOrNull()
+
+        if (sharedExtracted != null) {
+            lastSharedClientByVideo[videoId] = sharedExtracted.clientName
+            val sharedAudioConfig =
+                if (sharedExtracted.loudnessDb != null || sharedExtracted.perceptualLoudnessDb != null) {
+                    PlayerResponse.PlayerConfig.AudioConfig(
+                        loudnessDb = sharedExtracted.loudnessDb,
+                        perceptualLoudnessDb = sharedExtracted.perceptualLoudnessDb,
+                    )
+                } else {
+                    null
+                }
+            val sharedVideoDetails =
+                sharedExtracted.title?.let { resolvedTitle ->
+                    PlayerResponse.VideoDetails(
+                        videoId = sharedExtracted.videoId,
+                        title = resolvedTitle,
+                        author = sharedExtracted.author,
+                        channelId = sharedExtracted.channelId.orEmpty(),
+                        lengthSeconds = (sharedExtracted.durationSeconds ?: durationSeconds.toLong()).toString(),
+                        musicVideoType = sharedExtracted.musicVideoType,
+                        viewCount = sharedExtracted.viewCount,
+                        thumbnail =
+                            Thumbnails(
+                                sharedExtracted.thumbnails.map { t ->
+                                    Thumbnail(url = t.url, width = t.width, height = t.height)
+                                },
+                            ),
+                    )
+                }
+            val sharedTracking =
+                if (sharedExtracted.playbackUrl != null || sharedExtracted.watchtimeUrl != null) {
+                    PlayerResponse.PlaybackTracking(
+                        videostatsPlaybackUrl =
+                            sharedExtracted.playbackUrl?.let {
+                                PlayerResponse.PlaybackTracking.VideostatsPlaybackUrl(baseUrl = it)
+                            },
+                        videostatsWatchtimeUrl =
+                            sharedExtracted.watchtimeUrl?.let {
+                                PlayerResponse.PlaybackTracking.VideostatsWatchtimeUrl(baseUrl = it)
+                            },
+                        atrUrl = null,
+                    )
+                } else {
+                    null
+                }
+            val sharedFormat =
+                PlayerResponse.StreamingData.Format(
+                    itag = sharedExtracted.itag,
+                    url = sharedExtracted.audioUrl,
+                    mimeType = sharedExtracted.mimeType,
+                    bitrate = sharedExtracted.bitrate,
+                    width = null,
+                    height = null,
+                    contentLength = sharedExtracted.contentLengthBytes,
+                    quality = "tiny",
+                    fps = null,
+                    qualityLabel = null,
+                    averageBitrate = sharedExtracted.bitrate,
+                    audioQuality =
+                        when {
+                            sharedExtracted.bitrate >= 120_000 -> "AUDIO_QUALITY_MEDIUM"
+                            else -> "AUDIO_QUALITY_LOW"
+                        },
+                    approxDurationMs = sharedExtracted.durationSeconds?.times(1000L)?.toString(),
+                    audioSampleRate = sharedExtracted.sampleRate,
+                    audioChannels = 2,
+                    loudnessDb = sharedExtracted.loudnessDb,
+                    lastModified = null,
+                    signatureCipher = null,
+                    cipher = null,
+                    audioTrack = null,
+                )
+
+            val sharedLossless =
+                if (audioQuality == AudioQuality.LOSSLESS) {
+                    earlyLosslessDeferred?.let { runCatching { it.await() }.getOrNull() }
+                        ?: runCatching {
+                            withContext(Dispatchers.IO) {
+                                LosslessSource.resolve(
+                                    videoId = videoId,
+                                    title = title ?: sharedExtracted.title,
+                                    artist = artist ?: sharedExtracted.author,
+                                    durationSeconds =
+                                        durationSeconds.takeIf { it > 0 }
+                                            ?: sharedExtracted.durationSeconds?.toInt()
+                                            ?: 0,
+                                )
+                            }
+                        }.getOrNull()
+                } else {
+                    null
+                }
+
+            val finalLifetime =
+                if (sharedLossless == null) {
+                    sharedExtracted.expiresInSeconds
+                } else {
+                    minOf(sharedExtracted.expiresInSeconds, sharedLossless.expiresInSeconds)
+                }
+
+            Timber.tag(TAG).i(
+                "Playback (innertubex): client=${sharedExtracted.clientName} (${sharedExtracted.profileId}), videoId=$videoId, mime=${sharedExtracted.mimeType}, bitrate=${sharedExtracted.bitrate}",
+            )
+            return@runCatching PlaybackData(
+                audioConfig = sharedAudioConfig,
+                videoDetails = sharedVideoDetails,
+                playbackTracking = sharedTracking,
+                format = if (sharedLossless != null) losslessFormat(sharedLossless) else sharedFormat,
+                streamUrl = sharedLossless?.url ?: sharedExtracted.audioUrl,
+                streamExpiresInSeconds = finalLifetime,
+                streamClient = if (sharedLossless != null) LOSSLESS_CLIENT else "innertubex:${sharedExtracted.clientName}",
+                lossless = sharedLossless,
+            )
+        } else {
+            earlyLosslessDeferred?.cancel()
+        }
 
         // Get signature timestamp (same as before for normal content)
         val signatureTimestamp = getSignatureTimestampOrNull(videoId)

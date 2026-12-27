@@ -18,6 +18,9 @@ kotlin {
     jvm("desktop")
 
     sourceSets {
+        all {
+            languageSettings.optIn("kotlin.time.ExperimentalTime")
+        }
         commonMain.dependencies {
             api("com.github.MetrolistGroup.innertubex:innertubex:$innerTubeXVersion")
             implementation(libs.ktor.client.core)

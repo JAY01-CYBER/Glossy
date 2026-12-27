@@ -48,6 +48,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import okhttp3.Credentials
 import timber.log.Timber
+import com.jay.glossy.shared.youtube.initSharedAndroid
 import java.io.File
 import java.io.IOException
 import java.net.Authenticator
@@ -69,6 +70,7 @@ class App :
 
         // Install crash handler first
         CrashHandler.install(this)
+        initSharedAndroid(this)
 
         // preferencesDataStore uses filesDir/datastore; proactive mkdir reduces failures on odd ROM states
         try {
