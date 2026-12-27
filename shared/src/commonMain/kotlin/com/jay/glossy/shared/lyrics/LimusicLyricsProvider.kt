@@ -8,7 +8,7 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
-internal class LimusicLyricsProvider(
+class LimusicLyricsProvider(
     private val httpClient: HttpClient,
 ) {
     suspend fun getLyrics(
