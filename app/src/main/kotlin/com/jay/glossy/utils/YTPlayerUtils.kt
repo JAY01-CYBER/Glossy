@@ -701,27 +701,40 @@ object YTPlayerUtils {
                 )
             }
 
-            AudioQuality.VERY_HIGH, AudioQuality.LOSSLESS -> {
-                // The best master the track offers, decided by bitrate rather
-                // than by YouTube's own quality label, which is not reliable
-                // enough to be the final word on which stream sounds best.
-                // Original (non auto-dubbed) audio is preferred when it is
-                // available, so a translated track is never chosen for its
-                // slightly higher number.
-                //
-                // LOSSLESS lands here too: this is its fallback when the source
-                // module has nothing, and the best YouTube stream is a better
-                // answer than silence.
-                // Bitrate first, then the codec: at the same number Opus keeps
-                // more detail than AAC, and YouTube masters music in Opus. The
-                // plain maxByOrNull left that tie to whatever order the
-                // response happened to list formats in, which is not a choice.
+            AudioQuality.VERY_HIGH -> {
+                // Best YouTube stream by raw bitrate. Original (non auto-dubbed)
+                // audio preferred; Opus chosen over AAC at the same bitrate.
                 audioCapableFormats
                     .filter { it.isOriginal }
                     .ifEmpty { audioCapableFormats }
                     .maxWithOrNull(
                         compareBy<PlayerResponse.StreamingData.Format> { it.bitrate }
                             .thenBy { scoreCodec(it.mimeType) },
+                    )
+            }
+
+            AudioQuality.LOSSLESS -> {
+                // The external lossless source is tried upstream; this is the
+                // YouTube-stream fallback.
+                // Rank by audioQuality label first (HIGH = 3, MEDIUM = 2, LOW = 1),
+                // scaled ×10 so a codec bonus can't promote a lower tier — same
+                // approach as Velocity's formatScore. Within a tier, pick higher
+                // bitrate; break bitrate ties by codec (Opus > AAC).
+                // This ensures Premium's AUDIO_QUALITY_HIGH streams (256 kbps
+                // Opus, itag 774) are always preferred when available.
+                fun qualityScore(q: String?): Int = when (q) {
+                    "AUDIO_QUALITY_HIGH"   -> 3
+                    "AUDIO_QUALITY_MEDIUM" -> 2
+                    "AUDIO_QUALITY_LOW"    -> 1
+                    else                   -> 0
+                }
+                audioCapableFormats
+                    .filter { it.isOriginal }
+                    .ifEmpty { audioCapableFormats }
+                    .maxWithOrNull(
+                        compareBy<PlayerResponse.StreamingData.Format> {
+                            qualityScore(it.audioQuality) * 10 + scoreCodec(it.mimeType)
+                        }.thenBy { it.bitrate },
                     )
             }
 

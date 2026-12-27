@@ -928,6 +928,16 @@ class MusicService :
                     // Switching to LOSSLESS: drop stale lossy cache entries from
                     // every queued song so none of them replay an old URL.
                     if (newQuality == AudioQuality.LOSSLESS) {
+                        // Warn the user if no lossless source is configured.
+                        val hasSource = com.jay.glossy.lossless.LosslessSource.builtInHost() != null ||
+                            dataStore.data.first()[LosslessSourceKey]?.isNotBlank() == true
+                        if (!hasSource) {
+                            Toast.makeText(
+                                this@MusicService,
+                                getString(R.string.lossless_no_source_toast),
+                                Toast.LENGTH_LONG,
+                            ).show()
+                        }
                         synchronized(losslessFetchedIds) { losslessFetchedIds.clear() }
                         player.mediaItems.forEach { item ->
                             val id = item.mediaId
@@ -947,6 +957,12 @@ class MusicService :
                             player.play()
                         }
                         return@collect
+                    }
+
+                    // Switching away from LOSSLESS: clear the fetched set too so
+                    // a later switch back to LOSSLESS retries every song.
+                    if (oldQuality == AudioQuality.LOSSLESS) {
+                        synchronized(losslessFetchedIds) { losslessFetchedIds.clear() }
                     }
 
                     Timber.tag(TAG).i("RELOADING STREAM: $mediaId at position ${currentPosition}ms")
