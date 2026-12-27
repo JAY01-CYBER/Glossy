@@ -432,13 +432,13 @@ fun OnlineSearchResult(
             colors =
                 OutlinedTextFieldDefaults.colors(
                     focusedContainerColor =
-                         else if (pureBlack) {
+                        if (pureBlack) {
                             MaterialTheme.colorScheme.surface
                         } else {
                             MaterialTheme.colorScheme.surfaceContainerHigh
                         },
                     unfocusedContainerColor =
-                         else if (pureBlack) {
+                        if (pureBlack) {
                             MaterialTheme.colorScheme.surface
                         } else {
                             MaterialTheme.colorScheme.surfaceContainerHigh
