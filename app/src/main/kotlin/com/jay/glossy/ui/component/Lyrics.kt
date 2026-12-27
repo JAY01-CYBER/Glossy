@@ -5,8 +5,6 @@
 
 package com.jay.glossy.ui.component
 
-import com.jay.glossy.R
-
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
@@ -14,6 +12,7 @@ import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.jay.glossy.constants.ExperimentalLyricsKey
+import com.jay.glossy.ui.component.metrolistlyrics.MetrolistLyricsHost
 import com.jay.glossy.utils.rememberPreference
 import com.jay.glossy.viewmodels.LyricsViewModel
 
@@ -23,11 +22,8 @@ fun Lyrics(
     modifier: Modifier = Modifier,
     showLyrics: Boolean,
     lyricsViewModel: LyricsViewModel = hiltViewModel(),
-    onUserInteract: () -> Unit = {} 
+    onUserInteract: () -> Unit = {}
 ) {
-    // The original full-screen view is what the app shows by default. The
-    // experimental view is opt-in: it is still there, one switch away in
-    // Appearance, but a default install reads its lyrics the long-standing way.
     val (experimentalLyrics, _) = rememberPreference(key = ExperimentalLyricsKey, defaultValue = false)
 
     val interactiveModifier = modifier.pointerInput(Unit) {
@@ -38,7 +34,6 @@ fun Lyrics(
                     var isDrag = false
                     while (true) {
                         val event = awaitPointerEvent(PointerEventPass.Initial)
-                        // FIX: Changed to direct position subtraction to avoid missing extension imports
                         if (event.changes.any { (it.position - it.previousPosition).getDistance() > 3f }) {
                             isDrag = true
                             onUserInteract()
@@ -63,10 +58,11 @@ fun Lyrics(
             lyricsViewModel = lyricsViewModel
         )
     } else {
-        OriginalLyrics(
+        MetrolistLyricsHost(
             sliderPositionProvider = sliderPositionProvider,
             modifier = interactiveModifier,
-            showLyrics = showLyrics
+            showLyrics = showLyrics,
+            onUserInteract = onUserInteract,
         )
     }
 }
