@@ -11,12 +11,10 @@ import kotlinx.coroutines.delay
 
 internal val WHITESPACE_REGEX = Regex("""\s+""")
 
-internal fun String.containsJapaneseKanji(): Boolean =
-    any { ch ->
+internal fun containsJapaneseKanji(text: String): Boolean =
+    text.any { ch ->
         ch in '\u4E00'..'\u9FFF' || ch in '\u3400'..'\u4DBF' || ch == '\u3005'
     }
-
-internal fun containsJapaneseKanji(text: String): Boolean = text.containsJapaneseKanji()
 
 internal fun HttpRequestBuilder.expectMissingLyrics() {
     attributes.put(
