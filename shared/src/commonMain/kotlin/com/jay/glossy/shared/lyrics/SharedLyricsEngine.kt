@@ -1,0 +1,43 @@
+package com.jay.glossy.shared.lyrics
+
+import io.ktor.client.HttpClient
+import io.ktor.client.HttpClientConfig
+import io.ktor.client.plugins.HttpTimeout
+import io.ktor.client.plugins.compression.ContentEncoding
+import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
+import io.ktor.serialization.kotlinx.json.json
+import kotlinx.serialization.json.Json
+
+internal fun HttpClientConfig<*>.configureLyricsClient() {
+    install(ContentNegotiation) {
+        json(
+            Json {
+                isLenient = true
+                ignoreUnknownKeys = true
+            },
+        )
+    }
+    install(ContentEncoding) {
+        gzip()
+        deflate()
+    }
+    install(HttpTimeout) {
+        requestTimeoutMillis = 15_000
+        connectTimeoutMillis = 10_000
+        socketTimeoutMillis = 15_000
+    }
+    expectSuccess = false
+}
+
+expect fun createLyricsHttpClient(): HttpClient
+
+object SharedLyricsEngine {
+    val httpClient: HttpClient by lazy { createLyricsHttpClient() }
+
+    val kuGou: KuGouLyricsProvider by lazy { KuGouLyricsProvider(httpClient) }
+    val simpMusic: SimpMusicLyricsProvider by lazy { SimpMusicLyricsProvider(httpClient) }
+    val betterLyrics: BetterLyricsProvider by lazy { BetterLyricsProvider(httpClient) }
+    val unison: UnisonProvider by lazy { UnisonProvider(httpClient) }
+    val limusic: LimusicLyricsProvider by lazy { LimusicLyricsProvider(httpClient) }
+    val lrcred: LrcredLyricsProvider by lazy { LrcredLyricsProvider(httpClient) }
+}

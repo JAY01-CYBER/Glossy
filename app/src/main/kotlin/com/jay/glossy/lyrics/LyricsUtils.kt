@@ -485,7 +485,33 @@ object LyricsUtils {
         return collapsed
     }
 
+    private fun parseMlxLyrics(lyrics: String): List<LyricsEntry> {
+        val doc = com.jay.glossy.shared.lyrics.MlxParser.parse(lyrics)
+        return doc.lines.map { entry ->
+            LyricsEntry(
+                time = entry.time,
+                text = entry.text,
+                words = entry.words?.map { w ->
+                    WordTimestamp(
+                        text = w.text,
+                        startTime = w.startTime,
+                        endTime = w.endTime,
+                        hasTrailingSpace = w.hasTrailingSpace,
+                    )
+                },
+                romanizedTextFlow = kotlinx.coroutines.flow.MutableStateFlow(entry.romanizedText),
+                translatedTextFlow = kotlinx.coroutines.flow.MutableStateFlow(entry.translatedText),
+                agent = entry.agent,
+                isBackground = entry.isBackground,
+            )
+        }
+    }
+
     fun parseLyrics(lyrics: String): List<LyricsEntry> {
+        if (com.jay.glossy.shared.lyrics.MlxParser.isMlxFormat(lyrics)) {
+            val mlxEntries = runCatching { parseMlxLyrics(lyrics) }.getOrNull().orEmpty()
+            if (mlxEntries.isNotEmpty()) return mlxEntries
+        }
         return try {
             val json = nativeParseLyrics(lyrics)
             // Parse JSON back to LyricsEntry list

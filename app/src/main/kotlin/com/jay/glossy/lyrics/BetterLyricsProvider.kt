@@ -5,18 +5,17 @@
 
 package com.jay.glossy.lyrics
 
-import com.jay.glossy.R
-
 import android.content.Context
-import com.metrolist.music.betterlyrics.BetterLyrics
 import com.jay.glossy.constants.EnableBetterLyricsKey
+import com.jay.glossy.shared.lyrics.SharedLyricsEngine
 import com.jay.glossy.utils.dataStore
 import com.jay.glossy.utils.get
 
 object BetterLyricsProvider : LyricsProvider {
     override val name = "BetterLyrics"
 
-    override fun isEnabled(context: Context): Boolean = context.dataStore[EnableBetterLyricsKey] ?: true
+    override fun isEnabled(context: Context): Boolean =
+        context.dataStore[EnableBetterLyricsKey] ?: true
 
     override suspend fun getLyrics(
         context: Context,
@@ -25,14 +24,21 @@ object BetterLyricsProvider : LyricsProvider {
         artist: String,
         duration: Int,
         album: String?,
-    ): Result<String> = BetterLyrics.getLyrics(title, artist, duration, album)
+    ): Result<String> =
+        runCatching {
+            SharedLyricsEngine.betterLyrics.getLyrics(
+                title = title,
+                artist = artist,
+                duration = duration.takeIf { it > 0 }?.let { it * 1_000L },
+                album = album,
+            ) ?: throw IllegalStateException("Lyrics unavailable")
+        }
 
-    override fun getSupportedLanguageCodes(): List<String> {
-        return listOf("zh", "en", "ja", "ko", "th", "vi", "id", "tl", "ms", "ru", "fr", "de", "es", "it", "pt")
-    }
+    override fun getSupportedLanguageCodes(): List<String> =
+        listOf("zh", "en", "ja", "ko", "th", "vi", "id", "tl", "ms", "ru", "fr", "de", "es", "it", "pt")
 
-    override fun getLanguageNames(): Map<String, String> {
-        return mapOf(
+    override fun getLanguageNames(): Map<String, String> =
+        mapOf(
             "zh" to "Chinese (Simplified)",
             "en" to "English",
             "ja" to "Japanese",
@@ -49,5 +55,4 @@ object BetterLyricsProvider : LyricsProvider {
             "it" to "Italian",
             "pt" to "Portuguese",
         )
-    }
 }

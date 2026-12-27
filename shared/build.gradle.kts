@@ -4,6 +4,8 @@ plugins {
     alias(libs.plugins.kotlin.serialization)
 }
 
+val innerTubeXVersion = providers.gradleProperty("innerTubeXVersion").get()
+
 kotlin {
     jvmToolchain(21)
 
@@ -17,6 +19,7 @@ kotlin {
 
     sourceSets {
         commonMain.dependencies {
+            api("com.github.MetrolistGroup.innertubex:innertubex:$innerTubeXVersion")
             implementation(libs.ktor.client.core)
             implementation(libs.ktor.client.content.negotiation)
             implementation(libs.ktor.serialization.json)

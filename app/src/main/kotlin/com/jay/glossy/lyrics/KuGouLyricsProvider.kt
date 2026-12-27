@@ -5,16 +5,15 @@
 
 package com.jay.glossy.lyrics
 
-import com.jay.glossy.R
-
 import android.content.Context
-import com.metrolist.kugou.KuGou
 import com.jay.glossy.constants.EnableKugouKey
+import com.jay.glossy.shared.lyrics.SharedLyricsEngine
 import com.jay.glossy.utils.dataStore
 import com.jay.glossy.utils.get
 
 object KuGouLyricsProvider : LyricsProvider {
     override val name = "Kugou"
+
     override fun isEnabled(context: Context): Boolean =
         context.dataStore[EnableKugouKey] ?: true
 
@@ -26,26 +25,20 @@ object KuGouLyricsProvider : LyricsProvider {
         duration: Int,
         album: String?,
     ): Result<String> =
-        KuGou.getLyrics(title, artist, duration, album)
+        runCatching {
+            SharedLyricsEngine.kuGou.getLyrics(
+                title = title,
+                artist = artist,
+                duration = duration,
+                album = album,
+            ) ?: throw IllegalStateException("Lyrics unavailable")
+        }
 
-    override suspend fun getAllLyrics(
-        context: Context,
-        id: String,
-        title: String,
-        artist: String,
-        duration: Int,
-        album: String?,
-        callback: (String) -> Unit,
-    ) {
-        KuGou.getAllPossibleLyricsOptions(title, artist, duration, album, callback)
-    }
+    override fun getSupportedLanguageCodes(): List<String> =
+        listOf("zh", "en", "ja", "ko", "th", "vi", "id", "tl", "ms", "ru", "fr", "de", "es", "it", "pt")
 
-    override fun getSupportedLanguageCodes(): List<String> {
-        return listOf("zh", "en", "ja", "ko", "th", "vi", "id", "tl", "ms", "ru", "fr", "de", "es", "it", "pt")
-    }
-
-    override fun getLanguageNames(): Map<String, String> {
-        return mapOf(
+    override fun getLanguageNames(): Map<String, String> =
+        mapOf(
             "zh" to "Chinese (Simplified)",
             "en" to "English",
             "ja" to "Japanese",
@@ -62,5 +55,4 @@ object KuGouLyricsProvider : LyricsProvider {
             "it" to "Italian",
             "pt" to "Portuguese",
         )
-    }
 }

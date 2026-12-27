@@ -1,8 +1,8 @@
 package com.jay.glossy.lyrics
 
 import android.content.Context
-import com.jay.glossy.unison.Unison
 import com.jay.glossy.constants.EnableUnisonKey
+import com.jay.glossy.shared.lyrics.SharedLyricsEngine
 import com.jay.glossy.utils.dataStore
 import com.jay.glossy.utils.get
 
@@ -19,39 +19,22 @@ object UnisonLyricsProvider : LyricsProvider {
         artist: String,
         duration: Int,
         album: String?,
-    ): Result<String> = Unison.getLyrics(
-        title = title,
-        artist = artist,
-        duration = duration,
-        album = album,
-        videoId = id.takeIf { it.isNotBlank() },
-    )
+    ): Result<String> =
+        runCatching {
+            SharedLyricsEngine.unison.getLyrics(
+                title = title,
+                artist = artist,
+                duration = duration.takeIf { it > 0 }?.let { it * 1_000L },
+                album = album,
+                videoId = id.takeIf { it.isNotBlank() },
+            ) ?: throw IllegalStateException("Lyrics unavailable")
+        }
 
-    override suspend fun getAllLyrics(
-        context: Context,
-        id: String,
-        title: String,
-        artist: String,
-        duration: Int,
-        album: String?,
-        callback: (String) -> Unit,
-    ) {
-        Unison.getAllLyrics(
-            title = title,
-            artist = artist,
-            duration = duration,
-            album = album,
-            videoId = id.takeIf { it.isNotBlank() },
-            callback = callback,
-        )
-    }
+    override fun getSupportedLanguageCodes(): List<String> =
+        listOf("en", "es", "fr", "de", "it", "pt", "ru", "ja", "ko", "zh", "ar", "hi", "bn", "ta", "te", "kn", "ml", "gu", "pa", "ur", "fa", "tr", "vi", "th", "id", "tl", "ms", "pl", "nl", "sv", "uk", "am", "sw")
 
-    override fun getSupportedLanguageCodes(): List<String> {
-        return listOf("en", "es", "fr", "de", "it", "pt", "ru", "ja", "ko", "zh", "ar", "hi", "bn", "ta", "te", "kn", "ml", "gu", "pa", "ur", "fa", "tr", "vi", "th", "id", "tl", "ms", "pl", "nl", "sv", "uk", "am", "sw")
-    }
-
-    override fun getLanguageNames(): Map<String, String> {
-        return mapOf(
+    override fun getLanguageNames(): Map<String, String> =
+        mapOf(
             "en" to "English",
             "es" to "Spanish",
             "fr" to "French",
@@ -86,5 +69,4 @@ object UnisonLyricsProvider : LyricsProvider {
             "am" to "Amharic",
             "sw" to "Swahili",
         )
-    }
 }
