@@ -1956,6 +1956,9 @@ interface DatabaseDao {
     @Delete
     fun delete(lyrics: LyricsEntity)
 
+    @Query("DELETE FROM lyrics")
+    fun deleteAllLyrics()
+
     @Delete
     fun delete(searchHistory: SearchHistory)
 

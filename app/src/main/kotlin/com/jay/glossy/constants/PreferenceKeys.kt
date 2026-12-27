@@ -994,6 +994,9 @@ enum class LyricsAnimationStyle {
     SLIDE,
     KARAOKE,
     APPLE,
+    BRACCATO,
+    EXPRESSIVE,
+    SIMPLE,
 }
 
 val LyricsTextSizeKey = floatPreferencesKey("lyricsTextSize")
@@ -1010,6 +1013,20 @@ val LyricsLineSpacingKey = floatPreferencesKey("lyricsLineSpacing")
 val RespectAgentPositioningKey = booleanPreferencesKey("respectAgentPositioning")
 val ShowIntervalIndicatorKey = booleanPreferencesKey("showIntervalIndicator")
 val ExperimentalLyricsKey = booleanPreferencesKey("experimentalLyrics")
+val ActiveLyricsTextPositionKey = stringPreferencesKey("activeLyricsTextPosition")
+val PreferWordSyncedLyricsKey = booleanPreferencesKey("preferWordSyncedLyrics")
+val GlobalLyricsOffsetMsKey = intPreferencesKey("globalLyricsOffsetMs")
+val ActiveLyricsAboveArtworkKey = booleanPreferencesKey("activeLyricsAboveArtwork")
+val LyricsNeutralColorKey = booleanPreferencesKey("lyricsNeutralColor")
+val LyricsAlwaysShowBackgroundLinesKey = booleanPreferencesKey("lyricsAlwaysShowBackgroundLines")
+val SubtitleTextSizeKey = floatPreferencesKey("subtitleTextSize")
+val LyricsActiveByRealTimingKey = booleanPreferencesKey("lyricsActiveByRealTiming")
+val LyricsProgressiveBlurKey = booleanPreferencesKey("lyricsProgressiveBlur")
+val LyricsPlusLighterKey = booleanPreferencesKey("lyricsPlusLighter")
+val LyricsYoutubeCaptionsEnabledKey = booleanPreferencesKey("lyricsYoutubeCaptionsEnabled")
+val LyricsYoutubeMusicEnabledKey = booleanPreferencesKey("lyricsYoutubeMusicEnabled")
+val LyricsShowOriginalLyricsKey = booleanPreferencesKey("lyricsShowOriginalLyrics")
+val LyricsSyllableRomanizationEnabledKey = booleanPreferencesKey("lyricsSyllableRomanizationEnabled")
 
 val PlayerVolumeKey = floatPreferencesKey("playerVolume")
 val SleepTimerDefaultKey = floatPreferencesKey("sleepTimerDefault")

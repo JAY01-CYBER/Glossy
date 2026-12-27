@@ -806,6 +806,9 @@ fun AppearanceSettings(
                     MiniLyricsAnimationStyle.SLIDE -> stringResource(R.string.lyrics_animation_slide)
                     MiniLyricsAnimationStyle.KARAOKE -> stringResource(R.string.lyrics_animation_karaoke)
                     MiniLyricsAnimationStyle.APPLE -> stringResource(R.string.lyrics_animation_apple)
+                    LyricsAnimationStyle.BRACCATO -> "Braccato"
+                    LyricsAnimationStyle.EXPRESSIVE -> "Expressive"
+                    LyricsAnimationStyle.SIMPLE -> "Simple"
                 }
             },
             valueDescription = {
@@ -891,6 +894,9 @@ fun AppearanceSettings(
                     LyricsAnimationStyle.SLIDE -> stringResource(R.string.lyrics_animation_slide)
                     LyricsAnimationStyle.KARAOKE -> stringResource(R.string.lyrics_animation_karaoke)
                     LyricsAnimationStyle.APPLE -> stringResource(R.string.lyrics_animation_apple)
+                    LyricsAnimationStyle.BRACCATO -> "Braccato"
+                    LyricsAnimationStyle.EXPRESSIVE -> "Expressive"
+                    LyricsAnimationStyle.SIMPLE -> "Simple"
                 }
             },
         )
@@ -1830,6 +1836,9 @@ fun AppearanceSettings(
                                     MiniLyricsAnimationStyle.SLIDE -> stringResource(R.string.lyrics_animation_slide)
                                     MiniLyricsAnimationStyle.KARAOKE -> stringResource(R.string.lyrics_animation_karaoke)
                                     MiniLyricsAnimationStyle.APPLE -> stringResource(R.string.lyrics_animation_apple)
+                    LyricsAnimationStyle.BRACCATO -> "Braccato"
+                    LyricsAnimationStyle.EXPRESSIVE -> "Expressive"
+                    LyricsAnimationStyle.SIMPLE -> "Simple"
                                 },
                             )
                         },
@@ -2356,6 +2365,9 @@ fun AppearanceSettings(
                                             LyricsAnimationStyle.SLIDE -> stringResource(R.string.lyrics_animation_slide)
                                             LyricsAnimationStyle.KARAOKE -> stringResource(R.string.lyrics_animation_karaoke)
                                             LyricsAnimationStyle.APPLE -> stringResource(R.string.lyrics_animation_apple)
+                    LyricsAnimationStyle.BRACCATO -> "Braccato"
+                    LyricsAnimationStyle.EXPRESSIVE -> "Expressive"
+                    LyricsAnimationStyle.SIMPLE -> "Simple"
                                         },
                                     )
                                 },

@@ -1,6 +1,9 @@
 package com.jay.glossy.lyrics
 
 import android.content.Context
+import com.jay.glossy.constants.LyricsYoutubeCaptionsEnabledKey
+import com.jay.glossy.utils.dataStore
+import com.jay.glossy.utils.get
 import com.jay.glossy.shared.lyrics.SharedLyricsEngine
 import com.jay.glossy.shared.youtube.SharedInnerTubeEngine
 import com.metrolist.innertube.YouTube
@@ -11,7 +14,7 @@ import kotlinx.coroutines.withContext
 object YouTubeSubtitleLyricsProvider : LyricsProvider {
     override val name = "YouTube Subtitle"
 
-    override fun isEnabled(context: Context) = true
+    override fun isEnabled(context: Context): Boolean = context.dataStore[LyricsYoutubeCaptionsEnabledKey] ?: true
 
     override fun getSupportedLanguageCodes(): List<String> =
         listOf("zh", "en", "ja", "ko", "th", "vi", "id", "tl", "ms", "ru", "fr", "de", "es", "it", "pt")

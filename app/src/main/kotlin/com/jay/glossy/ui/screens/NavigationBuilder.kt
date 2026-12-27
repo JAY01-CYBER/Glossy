@@ -54,6 +54,8 @@ import com.jay.glossy.ui.screens.settings.AndroidAutoSettings
 import com.jay.glossy.ui.screens.settings.AppearanceSettings
 import com.jay.glossy.ui.screens.settings.BackupAndRestore
 import com.jay.glossy.ui.screens.settings.ContentSettings
+import com.jay.glossy.ui.screens.settings.LyricsSettingsScreen
+import com.jay.glossy.ui.screens.settings.LyricsSourcesSettingsScreen
 import com.jay.glossy.ui.screens.settings.DarkMode
 import com.jay.glossy.ui.screens.settings.PlayerSettings
 import com.jay.glossy.ui.screens.settings.PrivacySettings
@@ -442,6 +444,14 @@ fun NavGraphBuilder.navigationBuilder(
 
     composable("settings/content") {
         ContentSettings(navController)
+    }
+
+    composable("settings/lyrics") {
+        LyricsSettingsScreen(navController)
+    }
+
+    composable("settings/lyrics/sources") {
+        LyricsSourcesSettingsScreen(navController)
     }
 
     composable("settings/content/romanization") {

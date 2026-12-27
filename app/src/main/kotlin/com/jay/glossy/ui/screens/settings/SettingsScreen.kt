@@ -351,6 +351,14 @@ fun SettingsScreen(
                                 onClick = { navController.navigate("settings/content") },
                             )
                         )
+                        add(
+                            navRow(
+                                icon = R.drawable.lyrics,
+                                title = "Lyrics",
+                                subtitle = "Alignment, animation, sources & translation",
+                                onClick = { navController.navigate("settings/lyrics") },
+                            )
+                        )
                         if (hasAndroidAuto) {
                             add(
                                 navRow(
