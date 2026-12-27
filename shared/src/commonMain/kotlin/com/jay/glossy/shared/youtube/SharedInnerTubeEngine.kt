@@ -229,19 +229,19 @@ object SharedInnerTubeEngine {
         val baseMime = rawMime.substringBefore(';').trim()
         val codec =
             extracted.codecs?.takeIf { it.isNotBlank() }
-                ?: Regex("codecs="?([^";]+)"?", RegexOption.IGNORE_CASE)
-                    .find(rawMime)
-                    ?.groupValues
-                    ?.getOrNull(1)
-                    ?.trim()
+                ?: rawMime
+                    .substringAfter("codecs=", "")
+                    .substringBefore(';')
+                    .trim()
+                    .trim('"')
+                    .takeIf { it.isNotBlank() }
                 ?: if (baseMime.contains("mp4", ignoreCase = true)) "mp4a.40.2" else "opus"
         val combinedMime =
             if (rawMime.contains("codecs=", ignoreCase = true)) {
                 rawMime
             } else {
-                "$baseMime; codecs="$codec""
+                "$baseMime; codecs=\"$codec\""
             }
-
         val expiresInSeconds =
             extracted.expiresAt
                 ?.let { (it - Clock.System.now()).inWholeSeconds.toInt().coerceAtLeast(300) }
