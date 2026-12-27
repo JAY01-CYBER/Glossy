@@ -114,6 +114,7 @@ import com.jay.glossy.constants.AudioOffload
 import com.jay.glossy.constants.AudioQuality
 import com.jay.glossy.constants.AudioQualityKey
 import com.jay.glossy.constants.DefaultAudioQuality
+import com.jay.glossy.constants.LosslessInternetArchiveKey
 import com.jay.glossy.constants.LosslessSourceKey
 import com.jay.glossy.lossless.LosslessSource
 import com.jay.glossy.constants.CanvasOnMobileDataKey
@@ -730,7 +731,11 @@ class MusicService :
         // first stream is resolved: the resolver asks it for a master on every
         // track while the tier is Lossless, and an endpoint read a moment later
         // would leave the first songs streaming for no visible reason.
-        startupPrefs?.let { LosslessSource.configure(it[LosslessSourceKey]) }
+        startupPrefs?.let { prefs ->
+            LosslessSource.configure(prefs[LosslessSourceKey])
+            LosslessSource.useInternetArchive =
+                prefs[LosslessInternetArchiveKey] ?: false
+        }
 
         // 3. Connect the processor to the service
         // handled in createExoPlayer
@@ -930,7 +935,8 @@ class MusicService :
                     if (newQuality == AudioQuality.LOSSLESS) {
                         // Warn the user if no lossless source is configured.
                         val hasSource = com.jay.glossy.lossless.LosslessSource.builtInHost() != null ||
-                            dataStore.data.first()[LosslessSourceKey]?.isNotBlank() == true
+                            dataStore.data.first()[LosslessSourceKey]?.isNotBlank() == true ||
+                            dataStore.data.first()[LosslessInternetArchiveKey] == true
                         if (!hasSource) {
                             Toast.makeText(
                                 this@MusicService,

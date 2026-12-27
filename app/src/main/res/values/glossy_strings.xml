@@ -31,6 +31,9 @@
     <string name="lossless_fallback_title">Lossless is falling back</string>
     <string name="lossless_fallback_desc">No source is set, so tracks play YouTube\'s best stream — usually Opus around 130–160 kbps. Add a source to hear FLAC or ALAC.</string>
     <string name="lossless_last_check_title">Last check</string>
+    <!-- Lossless — Internet Archive source toggle -->
+    <string name="lossless_internet_archive_title">Internet Archive</string>
+    <string name="lossless_internet_archive_desc">Search the Internet Archive for a free FLAC or WAV master when the primary source has nothing. Off by default: a search is sent for every track that lacks a master.</string>
     <!-- Lossless — toast shown when switching to Lossless with no source configured -->
     <string name="lossless_no_source_toast">No lossless source set — playing YouTube\'s best stream. Add a source in Settings → Lossless.</string>
     <!-- Lossless — the source field also accepts a BitChord addon: manifest, catalogue search, then a stream -->
