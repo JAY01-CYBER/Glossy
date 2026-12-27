@@ -1,4 +1,5 @@
 [versions]
+kaml = "0.104.0"
 androidGradlePlugin = "9.7.0-alpha01"
 baselineProfilePlugin = "1.6.0-alpha04"
 browser = "1.10.0"
@@ -43,6 +44,7 @@ tinypinyin = "2.0.3"
 protobuf = "5.38.0-RC1"
 
 [libraries]
+kaml = { module = "com.charleskorn.kaml:kaml", version.ref = "kaml" }
 guava = { module = "com.google.guava:guava", version.ref = "guava" }
 coroutines-guava = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-guava", version.ref = "coroutinesGuava" }
 concurrent-futures = { module = "androidx.concurrent:concurrent-futures-ktx", version.ref = "concurrentFutures" }

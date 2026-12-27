@@ -72,6 +72,8 @@ import com.jay.glossy.constants.EnableYouLyPlusKey
 import com.jay.glossy.constants.EnableUnisonKey
 import com.jay.glossy.constants.EnableBiniLyricsKey
 import com.jay.glossy.constants.EnableSimpMusicKey
+import com.jay.glossy.constants.EnableLimusicKey
+import com.jay.glossy.constants.EnableLrcredKey
 import com.jay.glossy.constants.EnableNetEaseKey
 import com.jay.glossy.constants.EnableMegalobizKey
 import com.jay.glossy.constants.EnableSpotifyLyricsKey
@@ -142,6 +144,8 @@ fun ContentSettings(
     val (enableUnison, onEnableUnisonChange) = rememberPreference(key = EnableUnisonKey, defaultValue = true)
     val (enableBiniLyrics, onEnableBiniLyricsChange) = rememberPreference(key = EnableBiniLyricsKey, defaultValue = true)
     val (enableSimpMusic, onEnableSimpMusicChange) = rememberPreference(key = EnableSimpMusicKey, defaultValue = true)
+    val (enableLimusic, onEnableLimusicChange) = rememberPreference(key = EnableLimusicKey, defaultValue = true)
+    val (enableLrcred, onEnableLrcredChange) = rememberPreference(key = EnableLrcredKey, defaultValue = true)
     val (enableNetEase, onEnableNetEaseChange) = rememberPreference(key = EnableNetEaseKey, defaultValue = true)
     val (enableMegalobiz, onEnableMegalobizChange) = rememberPreference(key = EnableMegalobizKey, defaultValue = true)
     val (spotifyCookie) = rememberPreference(key = SpotifySession.CookieKey, defaultValue = "")
@@ -854,6 +858,8 @@ fun ContentSettings(
             "Unison" to (enableUnison to onEnableUnisonChange),
             "BiniLyrics" to (enableBiniLyrics to onEnableBiniLyricsChange),
             "SimpMusic" to (enableSimpMusic to onEnableSimpMusicChange),
+            "Limusic" to (enableLimusic to onEnableLimusicChange),
+            "Lrcred" to (enableLrcred to onEnableLrcredChange),
             "BetterLyrics" to (enableBetterLyrics to onEnableBetterLyricsChange),
             "LrcLib" to (enableLrclib to onEnableLrclibChange),
             "KuGou" to (enableKugou to onEnableKugouChange),

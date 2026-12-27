@@ -23,6 +23,7 @@ kotlin {
         }
         commonMain.dependencies {
             api("com.github.MetrolistGroup.innertubex:innertubex:$innerTubeXVersion")
+                implementation(libs.kaml)
             implementation(libs.ktor.client.core)
             implementation(libs.ktor.client.content.negotiation)
             implementation(libs.ktor.serialization.json)

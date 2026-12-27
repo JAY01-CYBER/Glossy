@@ -154,6 +154,7 @@ object YTPlayerUtils {
          * [streamUrl] points at.
          */
         val lossless: LosslessStream? = null,
+        val streamHeaders: Map<String, String> = emptyMap(),
     )
     /**
      * Custom player response intended to use for playback.
@@ -348,6 +349,7 @@ object YTPlayerUtils {
                 streamExpiresInSeconds = finalLifetime,
                 streamClient = if (sharedLossless != null) LOSSLESS_CLIENT else "innertubex:${sharedExtracted.clientName}",
                 lossless = sharedLossless,
+                streamHeaders = if (sharedLossless != null) emptyMap() else sharedExtracted.headers,
             )
         } else {
             earlyLosslessDeferred?.cancel()

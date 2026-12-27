@@ -928,6 +928,8 @@ enum class PreferredLyricsProvider {
     UNISON,
     BINILYRICS,
     SIMPMUSIC,
+    LIMUSIC,
+    LRCRED,
     NETEASE,
     MEGALOBIZ
 }

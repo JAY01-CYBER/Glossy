@@ -1,5 +1,6 @@
 package com.jay.glossy.shared.lyrics
 
+import com.jay.glossy.shared.youtube.SharedInnerTubeEngine
 import io.ktor.client.HttpClient
 import io.ktor.client.HttpClientConfig
 import io.ktor.client.plugins.HttpTimeout
@@ -34,10 +35,18 @@ expect fun createLyricsHttpClient(): HttpClient
 object SharedLyricsEngine {
     val httpClient: HttpClient by lazy { createLyricsHttpClient() }
 
+    val youtubeLyricsApi: YouTubeLyricsApi by lazy {
+        InnerTubeLyricsApi(SharedInnerTubeEngine.innerTube)
+    }
+
     val kuGou: KuGouLyricsProvider by lazy { KuGouLyricsProvider(httpClient) }
     val simpMusic: SimpMusicLyricsProvider by lazy { SimpMusicLyricsProvider(httpClient) }
     val betterLyrics: BetterLyricsProvider by lazy { BetterLyricsProvider(httpClient) }
     val unison: UnisonProvider by lazy { UnisonProvider(httpClient) }
     val limusic: LimusicLyricsProvider by lazy { LimusicLyricsProvider(httpClient) }
     val lrcred: LrcredLyricsProvider by lazy { LrcredLyricsProvider(httpClient) }
+    val lrcLib: LrcLibLyricsProvider by lazy { LrcLibLyricsProvider(httpClient) }
+    val paxsenix: PaxsenixLyricsProvider by lazy { PaxsenixLyricsProvider(httpClient) }
+    val youtube: YouTubeLyricsProvider by lazy { YouTubeLyricsProvider(youtubeLyricsApi) }
+    val youtubeSubtitle: YouTubeSubtitleLyricsProvider by lazy { YouTubeSubtitleLyricsProvider(youtubeLyricsApi) }
 }

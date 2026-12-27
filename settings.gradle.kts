@@ -31,11 +31,9 @@ include(":baselineprofile")
 include(":canvas")
 include(":applecanvas")
 include(":innertube")
-include(":lrclib")
 
 include(":lastfm")
 include(":shazamkit")
-include(":paxsenix")
 include(":youlyplus")
 include(":netease")
 // Use a local copy of NewPipe Extractor by uncommenting the lines below.

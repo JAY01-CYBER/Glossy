@@ -567,10 +567,8 @@ dependencies {
 
     implementation(project(":shared"))
     implementation(project(":innertube"))
-    implementation(project(":lrclib"))
     implementation(project(":lastfm"))
     implementation(project(":shazamkit"))
-    implementation(project(":paxsenix"))
     implementation(project(":youlyplus"))
     implementation(project(":netease"))
     implementation(project(":canvas"))

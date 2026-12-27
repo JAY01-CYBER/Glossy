@@ -72,7 +72,7 @@ constructor(
     private val TAG = "DownloadUtil"
     private val connectivityManager = context.getSystemService<ConnectivityManager>()!!
     private val audioQuality by enumPreference(context, AudioQualityKey, DefaultAudioQuality)
-    private val songUrlCache = HashMap<String, Pair<String, Long>>()
+    private val songUrlCache = HashMap<String, Triple<String, Long, Map<String, String>>>()
 
     /**
      * Songs whose download already resolved a stream in this process.
@@ -196,7 +196,9 @@ constructor(
             }
 
             songUrlCache[mediaId]?.takeIf { it.second > System.currentTimeMillis() }?.let {
-                return@Factory dataSpec.withUri(it.first.toUri())
+                return@Factory dataSpec.buildUpon().setUri(it.first.toUri()).apply {
+                    if (it.third.isNotEmpty()) setHttpRequestHeaders(it.third)
+                }.build()
             }
 
             val playbackData = runBlocking(Dispatchers.IO) {
@@ -274,9 +276,15 @@ constructor(
                 "$it${separator}range=0-${actualContentLength}"
             }
 
-            songUrlCache[mediaId] = streamUrl to
-                (System.currentTimeMillis() + playbackData.streamExpiresInSeconds * 1000L)
-            dataSpec.withUri(streamUrl.toUri())
+            val streamHeaders = playbackData.streamHeaders
+            songUrlCache[mediaId] = Triple(
+                streamUrl,
+                System.currentTimeMillis() + playbackData.streamExpiresInSeconds * 1000L,
+                streamHeaders,
+            )
+            dataSpec.buildUpon().setUri(streamUrl.toUri()).apply {
+                if (streamHeaders.isNotEmpty()) setHttpRequestHeaders(streamHeaders)
+            }.build()
         }
 
     val downloadNotificationHelper =

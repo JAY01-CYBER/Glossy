@@ -568,8 +568,8 @@ class MusicService :
 
     // URL cache for stream URLs - class-level so it can be invalidated on errors
     private val songUrlCache = Collections.synchronizedMap(
-        object : LinkedHashMap<String, Pair<String, Long>>(0, 0.75f, true) {
-            override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Pair<String, Long>>): Boolean {
+        object : LinkedHashMap<String, Triple<String, Long, Map<String, String>>>(0, 0.75f, true) {
+            override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Triple<String, Long, Map<String, String>>>): Boolean {
                 return size > 500
             }
         }
@@ -4132,7 +4132,10 @@ class MusicService :
 
                     songUrlCache[mediaId]?.takeIf { it.second > System.currentTimeMillis() }?.let {
                         recoverSongDeduped(mediaId)
-                        return@Factory dataSpec.withUri(it.first.toUri())
+                        val cachedSpec = dataSpec.buildUpon().setUri(it.first.toUri()).apply {
+                            if (it.third.isNotEmpty()) setHttpRequestHeaders(it.third)
+                        }.build()
+                        return@Factory cachedSpec
                     }
                 }
             } else {
@@ -4244,8 +4247,9 @@ class MusicService :
                 val streamUrl = nonNullPlayback.streamUrl
                 currentStreamClient.value = nonNullPlayback.streamClient
 
+                val streamHeaders = nonNullPlayback.streamHeaders
                 songUrlCache[mediaId] =
-                    streamUrl to System.currentTimeMillis() + (nonNullPlayback.streamExpiresInSeconds * 1000L)
+                    Triple(streamUrl, System.currentTimeMillis() + (nonNullPlayback.streamExpiresInSeconds * 1000L), streamHeaders)
 
                 if (audioQuality == AudioQuality.LOSSLESS) {
                     // One source lookup per song per session: later chunks and
@@ -4257,7 +4261,10 @@ class MusicService :
                     playbackUrlCache[cacheKey(mediaId)] = it
                 }
 
-                return@Factory dataSpec.withUri(streamUrl.toUri()).subrange(dataSpec.uriPositionOffset, CHUNK_LENGTH)
+                val resolvedSpec = dataSpec.buildUpon().setUri(streamUrl.toUri()).apply {
+                    if (streamHeaders.isNotEmpty()) setHttpRequestHeaders(streamHeaders)
+                }.build()
+                return@Factory resolvedSpec.subrange(dataSpec.uriPositionOffset, CHUNK_LENGTH)
             }
         }
     }
