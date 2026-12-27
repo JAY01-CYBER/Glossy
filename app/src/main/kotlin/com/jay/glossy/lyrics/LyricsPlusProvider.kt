@@ -8,7 +8,7 @@ package com.jay.glossy.lyrics
 import com.jay.glossy.R
 
 import android.content.Context
-import com.metrolist.music.betterlyrics.TTMLParser
+import com.jay.glossy.shared.lyrics.parseTtmlToMlx
 import com.jay.glossy.constants.EnableLyricsPlus
 import com.jay.glossy.utils.dataStore
 import com.jay.glossy.utils.get
@@ -300,11 +300,15 @@ object LyricsPlusProvider : LyricsProvider {
             }
         } ?: return null
 
-        val parsedLines = runCatching { TTMLParser.parseTTML(ttml) }
+        val lrc = runCatching {
+            parseTtmlToMlx(
+                ttml = ttml,
+                title = "",
+                artist = "",
+                source = "LyricsPlus",
+            ).trim()
+        }
             .onFailure { Timber.tag("LyricsPlus").w(it, "Failed parsing binimum TTML") }
-            .getOrNull()
-            ?.takeIf { it.isNotEmpty() } ?: return null
-        val lrc = runCatching { TTMLParser.toLRC(parsedLines).trim() }
             .getOrNull()
             ?.takeIf { it.isNotBlank() }
             ?: return null

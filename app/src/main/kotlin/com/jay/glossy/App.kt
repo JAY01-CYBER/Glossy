@@ -25,7 +25,6 @@ import coil3.request.crossfade
 import com.metrolist.innertube.YouTube
 import com.metrolist.innertube.models.ArtistConjunctions
 import com.metrolist.innertube.models.YouTubeLocale
-import com.metrolist.kugou.KuGou
 import com.metrolist.lastfm.LastFM
 import com.jay.glossy.BuildConfig
 import com.jay.glossy.constants.*
@@ -156,10 +155,6 @@ class App :
                         ?: languageTag.takeIf { it in LanguageCodeToName }
                         ?: "en",
             )
-
-        if (languageTag == "zh-TW") {
-            KuGou.useTraditionalChinese = true
-        }
 
         // Initialize LastFM with API keys from BuildConfig (GitHub Secrets)
         LastFM.initialize(

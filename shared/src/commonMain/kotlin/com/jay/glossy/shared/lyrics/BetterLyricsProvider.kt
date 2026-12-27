@@ -98,7 +98,7 @@ private data class AgentEntry(
     val type: AgentType,
 )
 
-internal fun parseTtmlToMlx(
+fun parseTtmlToMlx(
     ttml: String,
     title: String,
     artist: String,

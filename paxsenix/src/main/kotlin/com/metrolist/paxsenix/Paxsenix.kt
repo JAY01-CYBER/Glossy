@@ -1,7 +1,7 @@
 package com.metrolist.paxsenix
 
 import android.content.Context
-import com.metrolist.music.betterlyrics.TTMLParser
+import com.jay.glossy.shared.lyrics.parseTtmlToMlx
 import com.metrolist.paxsenix.models.AppleMusicSearchResponse
 import com.metrolist.paxsenix.models.LyricsResponse
 
@@ -465,8 +465,12 @@ object Paxsenix {
      */
     private fun convertTTMLToAppFormat(ttml: String): String {
         return try {
-            val parsedLines = TTMLParser.parseTTML(ttml)
-            TTMLParser.toLRC(parsedLines)
+            parseTtmlToMlx(
+                ttml = ttml,
+                title = "",
+                artist = "",
+                source = "Paxsenix",
+            ).trim()
         } catch (e: Exception) {
             Timber.e(e, "TTML conversion failed: ${e.message}")
             ""
