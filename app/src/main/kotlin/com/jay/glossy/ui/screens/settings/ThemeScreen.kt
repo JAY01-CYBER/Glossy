@@ -73,7 +73,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
 import com.materialkolor.PaletteStyle
-import com.materialkolor.rememberDynamicColorScheme
+import com.materialkolor.material3.dynamicColorScheme
 import com.jay.glossy.constants.DarkModeKey
 import com.jay.glossy.constants.DynamicThemeKey
 import com.jay.glossy.constants.PureBlackKey
@@ -437,11 +437,13 @@ fun ModeCircle(
     val modeColorScheme = if (targetMode == DarkMode.AUTO && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
         if (effectiveDark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
     } else {
-        rememberDynamicColorScheme(
-            seedColor = DefaultThemeColor,
-            isDark = effectiveDark,
-            style = PaletteStyle.TonalSpot
-        )
+        remember(effectiveDark) {
+            dynamicColorScheme(
+                seedColor = DefaultThemeColor,
+                isDark = effectiveDark,
+                style = PaletteStyle.TonalSpot
+            )
+        }
     }
     
     val fillColor = when {
@@ -553,11 +555,13 @@ fun PaletteItem(
 ) {
     val isSystemDark = isSystemInDarkTheme()
     
-    val colorScheme = rememberDynamicColorScheme(
-        seedColor = palette.seedColor,
-        isDark = isSystemDark,
-        style = PaletteStyle.TonalSpot
-    )
+    val colorScheme = remember(palette.seedColor, isSystemDark) {
+        dynamicColorScheme(
+            seedColor = palette.seedColor,
+            isDark = isSystemDark,
+            style = PaletteStyle.TonalSpot
+        )
+    }
     
     val cornerRadius by animateDpAsState(
         targetValue = if (isSelected) 48.dp * 0.25f else 24.dp,

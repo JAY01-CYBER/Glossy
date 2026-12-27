@@ -36,7 +36,7 @@ baselineProfile {
 }
 
 dependencies {
-    implementation("androidx.benchmark:benchmark-macro-junit4:1.5.0")
+    implementation("androidx.benchmark:benchmark-macro-junit4:1.6.0-alpha04")
     implementation("androidx.test.ext:junit:1.3.0")
     implementation("androidx.test.uiautomator:uiautomator:2.4.1")
 }

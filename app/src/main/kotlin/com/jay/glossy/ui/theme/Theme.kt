@@ -26,7 +26,7 @@ import androidx.compose.ui.unit.dp
 import androidx.palette.graphics.Palette
 import com.materialkolor.PaletteStyle
 import com.materialkolor.dynamiccolor.ColorSpec
-import com.materialkolor.rememberDynamicColorScheme
+import com.materialkolor.material3.dynamicColorScheme
 import com.materialkolor.score.Score
 import androidx.compose.runtime.CompositionLocalProvider
 import com.jay.glossy.constants.ActiveDesignStyle
@@ -70,12 +70,14 @@ fun MetrolistTheme(
 
     // The scheme the user's seed colour produces. Only the classic look and the
     // tonal skin paint with it now; the design styles pin their own colours.
-    val seedScheme = rememberDynamicColorScheme(
-        seedColor = themeColor,
-        isDark = darkTheme,
-        specVersion = ColorSpec.SpecVersion.SPEC_2025,
-        style = PaletteStyle.Expressive
-    )
+    val seedScheme = remember(themeColor, darkTheme) {
+        dynamicColorScheme(
+            seedColor = themeColor,
+            isDark = darkTheme,
+            specVersion = ColorSpec.SpecVersion.SPEC_2025,
+            style = PaletteStyle.Expressive
+        )
+    }
 
     // The redesigned surfaces read these tokens instead of hardcoded colours.
     // Which set they read is the listener's choice — the design's own
