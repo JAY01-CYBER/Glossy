@@ -8,6 +8,7 @@ package com.jay.glossy.lyrics
 import android.content.Context
 import android.util.LruCache
 import com.jay.glossy.constants.LyricsProviderOrderKey
+import com.jay.glossy.constants.PreferWordSyncedLyricsKey
 import com.jay.glossy.db.MusicDatabase
 import com.jay.glossy.db.entities.LyricsEntity.Companion.LYRICS_NOT_FOUND
 import com.jay.glossy.spotify.SpotifySession
@@ -341,8 +342,10 @@ constructor(
         }
 
         try {
+            val preferWordSynced = context.dataStore[PreferWordSyncedLyricsKey] ?: true
             // Rank here is the provider's position in the user's priority list.
             val rank = providers.withIndex().associate { (index, provider) -> provider.name to index }
+            var bestWordSynced: Pair<Int, LyricsWithProvider>? = null
             var bestSynced: Pair<Int, LyricsWithProvider>? = null
             var plainFallback: Pair<Int, LyricsWithProvider>? = null
             // When the collecting loop is allowed to settle; every answer that
@@ -363,10 +366,19 @@ constructor(
                 }
                 val position = rank[result.provider] ?: Int.MAX_VALUE
 
-                if (lyricsTextLooksSynced(result.lyrics)) {
+                if (preferWordSynced && LyricsUtils.isWordSynced(result.lyrics)) {
+                    if (bestWordSynced == null || position < bestWordSynced.first) {
+                        bestWordSynced = position to result
+                        if (position == 0) break
+                        settleAtMillis = minOf(
+                            settleAtMillis,
+                            System.currentTimeMillis() + SYNCED_PREFERENCE_WINDOW_MS,
+                        )
+                    }
+                } else if (lyricsTextLooksSynced(result.lyrics)) {
                     if (bestSynced == null || position < bestSynced.first) {
                         bestSynced = position to result
-                        if (position == 0) break // the top of the list answered; nothing outranks it
+                        if (position == 0 && (!preferWordSynced || bestWordSynced != null)) break
                         settleAtMillis = minOf(
                             settleAtMillis,
                             System.currentTimeMillis() + SYNCED_PREFERENCE_WINDOW_MS,
@@ -379,7 +391,7 @@ constructor(
                     }
                 }
             }
-            bestSynced?.second ?: plainFallback?.second
+            bestWordSynced?.second ?: bestSynced?.second ?: plainFallback?.second
         } finally {
             jobs.forEach { it.cancel() }
             monitorJob.cancel()

@@ -36,6 +36,8 @@ import com.jay.glossy.constants.LyricsNeutralColorKey
 import com.jay.glossy.constants.LyricsPlusLighterKey
 import com.jay.glossy.constants.LyricsProgressiveBlurKey
 import com.jay.glossy.constants.LyricsRomanizeAsMainKey
+import com.jay.glossy.constants.LyricsRomanizeCyrillicByLineKey
+import com.jay.glossy.lyrics.LyricsUtils as GlossyLyricsUtils
 import com.jay.glossy.constants.LyricsRomanizeList
 import com.jay.glossy.constants.LyricsScrollKey
 import com.jay.glossy.constants.LyricsShowOriginalLyricsKey
@@ -108,6 +110,7 @@ fun MetrolistLyricsHost(
     val (enableTranslation, _) = rememberPreference(EnableLyricsTranslationKey, false)
     val (romanizeList, _) = rememberPreference(LyricsRomanizeList, "")
     val (romanizeAsMain, _) = rememberPreference(LyricsRomanizeAsMainKey, false)
+    val (romanizeCyrillicByLine, _) = rememberPreference(LyricsRomanizeCyrillicByLineKey, false)
     val (showOriginalLyrics, _) = rememberPreference(LyricsShowOriginalLyricsKey, true)
     val (syllableRomanization, _) = rememberPreference(LyricsSyllableRomanizationEnabledKey, true)
     val (playerBackground, _) = rememberEnumPreference(PlayerBackgroundStyleKey, PlayerBackgroundStyle.DEFAULT)
@@ -168,17 +171,24 @@ fun MetrolistLyricsHost(
     val cachedTranslated = lyricsEntity?.translatedLyrics
     var parsedDoc by remember { mutableStateOf<MlxDocument?>(null) }
 
-    LaunchedEffect(rawLyrics, cachedTranslated, enableTranslation) {
+    val enabledRomanizeLanguages = remember(romanizeList) {
+        romanizeList.split(",").map { it.trim() }.filter { it.isNotEmpty() }
+    }
+    val romanizeEnabled = enabledRomanizeLanguages.isNotEmpty() && (currentSong?.song?.romanizeLyrics ?: true)
+
+    LaunchedEffect(rawLyrics, cachedTranslated, enableTranslation, romanizeEnabled, enabledRomanizeLanguages, romanizeCyrillicByLine) {
         if (rawLyrics.isNullOrBlank() || rawLyrics == LYRICS_NOT_FOUND) {
             parsedDoc = null
             return@LaunchedEffect
         }
         parsedDoc = withContext(Dispatchers.Default) {
             val doc = runCatching { MlxParser.parse(rawLyrics) }.getOrNull() ?: return@withContext null
+            var lines = doc.lines
+
             if (enableTranslation && !cachedTranslated.isNullOrBlank()) {
                 val transLines = cachedTranslated.lines()
-                if (transLines.size == doc.lines.size) {
-                    val merged = doc.lines.mapIndexed { idx, entry ->
+                if (transLines.size == lines.size) {
+                    lines = lines.mapIndexed { idx, entry ->
                         val t = transLines[idx].trim().takeIf(String::isNotBlank)
                         if (t != null && entry.translatedText.isNullOrBlank()) {
                             entry.copy(translatedText = t, isAiTranslation = true)
@@ -186,13 +196,29 @@ fun MetrolistLyricsHost(
                             entry
                         }
                     }
-                    doc.copy(lines = merged)
-                } else {
-                    doc
                 }
-            } else {
-                doc
             }
+
+            if (romanizeEnabled && lines.isNotEmpty()) {
+                val fullText = lines.joinToString("\n") { it.text }
+                lines = lines.map { entry ->
+                    if (!entry.romanizedText.isNullOrBlank() || entry.text.isBlank()) {
+                        entry
+                    } else {
+                        val rom = runCatching {
+                            GlossyLyricsUtils.romanize(
+                                text = fullText,
+                                line = entry.text,
+                                enabledLanguages = enabledRomanizeLanguages,
+                                romanizeCyrillicByLine = romanizeCyrillicByLine,
+                            )
+                        }.getOrNull()
+                        if (!rom.isNullOrBlank()) entry.copy(romanizedText = rom) else entry
+                    }
+                }
+            }
+
+            doc.copy(lines = lines)
         }
     }
 

@@ -35,6 +35,8 @@ import androidx.navigation.NavController
 import com.jay.glossy.LocalPlayerAwareWindowInsets
 import com.jay.glossy.constants.LyricsRomanizeAsMainKey
 import com.jay.glossy.constants.LyricsRomanizeCyrillicByLineKey
+import com.jay.glossy.constants.LyricsShowOriginalLyricsKey
+import com.jay.glossy.constants.LyricsSyllableRomanizationEnabledKey
 import com.jay.glossy.constants.LyricsRomanizeList
 import com.jay.glossy.ui.component.IconButton
 import com.jay.glossy.ui.component.Material3SettingsGroup
@@ -95,6 +97,14 @@ fun RomanizationSettings(
         LyricsRomanizeCyrillicByLineKey,
         defaultValue = false
     )
+    val (showOriginalLyrics, onShowOriginalLyricsChange) = rememberPreference(
+        LyricsShowOriginalLyricsKey,
+        defaultValue = true
+    )
+    val (syllableRomanization, onSyllableRomanizationChange) = rememberPreference(
+        LyricsSyllableRomanizationEnabledKey,
+        defaultValue = true
+    )
 
     val checkboxesList: MutableList<Material3SettingsItem> = mutableListOf()
 
@@ -144,6 +154,44 @@ fun RomanizationSettings(
                         )
                     },
                     icon = painterResource(R.drawable.info)
+                ),
+                Material3SettingsItem(
+                    title = { Text("Show original lyrics") },
+                    trailingContent = {
+                        Switch(
+                            checked = showOriginalLyrics,
+                            onCheckedChange = onShowOriginalLyricsChange,
+                            thumbContent = {
+                                Icon(
+                                    painter = painterResource(
+                                        id = if (showOriginalLyrics) R.drawable.check else R.drawable.close
+                                    ),
+                                    contentDescription = null,
+                                    modifier = Modifier.size(SwitchDefaults.IconSize),
+                                )
+                            }
+                        )
+                    },
+                    icon = painterResource(R.drawable.lyrics)
+                ),
+                Material3SettingsItem(
+                    title = { Text("Syllable romanization") },
+                    trailingContent = {
+                        Switch(
+                            checked = syllableRomanization,
+                            onCheckedChange = onSyllableRomanizationChange,
+                            thumbContent = {
+                                Icon(
+                                    painter = painterResource(
+                                        id = if (syllableRomanization) R.drawable.check else R.drawable.close
+                                    ),
+                                    contentDescription = null,
+                                    modifier = Modifier.size(SwitchDefaults.IconSize),
+                                )
+                            }
+                        )
+                    },
+                    icon = painterResource(R.drawable.language)
                 )
             )
         )
