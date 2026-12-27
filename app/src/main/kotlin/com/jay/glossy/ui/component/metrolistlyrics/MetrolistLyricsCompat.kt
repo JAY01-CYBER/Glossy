@@ -183,24 +183,6 @@ internal fun toggleLyricsShareLine(
         else -> selected
     }
 
-internal fun normalizeBackgroundText(text: String): String =
-    text
-        .trim()
-        .removeSurrounding("(", ")")
-        .replace(WHITESPACE_REGEX, " ")
-        .lowercase()
-
-internal fun List<WordTimestamp>.backgroundText(): String? {
-    val bgWords = filter { it.isBackground && it.text.isNotBlank() }
-    if (bgWords.isEmpty()) return null
-    val sb = StringBuilder()
-    bgWords.forEachIndexed { idx, word ->
-        sb.append(word.text)
-        if (word.hasTrailingSpace && idx < bgWords.lastIndex) sb.append(' ')
-    }
-    return sb.toString().trim().removeSurrounding("(", ")").takeIf(String::isNotBlank)
-}
-
 internal fun selectedLyricsText(
     lyrics: List<LyricsEntry>,
     selected: Set<Int>,

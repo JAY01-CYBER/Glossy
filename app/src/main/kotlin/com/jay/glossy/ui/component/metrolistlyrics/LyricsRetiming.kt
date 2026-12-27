@@ -148,7 +148,7 @@ internal fun buildLyricsTimelineItems(
                     )
                 val explicitEndMs =
                     when {
-                        entry.endTime != null && wordsEndMs != Long.MIN_VALUE -> max(entry.endTime, wordsEndMs)
+                        entry.endTime != null && wordsEndMs != Long.MIN_VALUE -> max(entry.endTime!!, wordsEndMs)
                         entry.endTime != null -> entry.endTime
                         wordsEndMs != Long.MIN_VALUE -> wordsEndMs
                         else -> null
