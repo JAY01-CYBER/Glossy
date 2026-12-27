@@ -50,6 +50,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.input.pointer.pointerInput
@@ -62,6 +63,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.jay.glossy.LocalGlassBackdrop
 import com.jay.glossy.LocalNavController
 import com.jay.glossy.ui.screens.settings.AccountSettings
 import kotlinx.coroutines.delay
@@ -154,6 +156,7 @@ fun AccountSettingsDialog(
                 dismissOnClickOutside = true,
             ),
     ) {
+        val glassBackdrop = LocalGlassBackdrop.current
         BoxWithConstraints(
             modifier =
                 Modifier
@@ -170,6 +173,10 @@ fun AccountSettingsDialog(
             contentAlignment = Alignment.BottomCenter,
         ) {
             val sheetShape = RoundedCornerShape(28.dp)
+            // Shared tint: the glass surface uses it as the frosted-over
+            // colour; the plain Surface uses it as its solid fill so the
+            // dialog still reads as a distinct pane on API < 31.
+            val sheetTint = MaterialTheme.colorScheme.surfaceContainerLow
             Surface(
                 modifier =
                     Modifier
@@ -183,10 +190,23 @@ fun AccountSettingsDialog(
                         // scroll); capping the height is what keeps it a sheet
                         // instead of growing into a full screen.
                         .heightIn(max = maxHeight * 0.92f)
-                        .clip(sheetShape),
+                        .clip(sheetShape)
+                        .then(
+                            if (glassBackdrop != null) {
+                                Modifier.liquidGlassSurface(
+                                    backdrop = glassBackdrop,
+                                    shape = sheetShape,
+                                    tint = sheetTint.copy(alpha = 0.55f),
+                                )
+                            } else {
+                                Modifier
+                            }
+                        ),
                 shape = sheetShape,
-                color = MaterialTheme.colorScheme.surfaceContainerLow,
-                tonalElevation = 8.dp,
+                // Let the glass modifier paint the background when liquid
+                // glass is active; use the normal container colour otherwise.
+                color = if (glassBackdrop != null) Color.Transparent else sheetTint,
+                tonalElevation = if (glassBackdrop != null) 0.dp else 8.dp,
             ) {
                 AccountSettings(
                     navController = navController,
