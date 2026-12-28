@@ -36,6 +36,7 @@ import java.util.concurrent.ConcurrentHashMap
 import com.jay.glossy.shared.lyrics.LyricsTranslationClient
 
 import com.jay.glossy.shared.lyrics.LyricsTranslationFailure
+import com.jay.glossy.shared.ui.components.lyrics.toUserMessage
 
 import com.jay.glossy.shared.lyrics.lyricsTranslationFailure
 
