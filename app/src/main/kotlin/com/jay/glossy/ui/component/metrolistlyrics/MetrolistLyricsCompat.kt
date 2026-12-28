@@ -14,6 +14,20 @@ import android.os.Build
 import androidx.activity.compose.BackHandler
 import androidx.annotation.RequiresApi
 import androidx.compose.animation.core.LinearEasing
+import kotlin.time.Duration.Companion.milliseconds
+import kotlinx.coroutines.delay
+import com.valentinilk.shimmer.shimmer
+import com.valentinilk.shimmer.rememberShimmer
+import com.valentinilk.shimmer.defaultShimmerTheme
+import com.valentinilk.shimmer.ShimmerBounds
+import androidx.lifecycle.compose.currentStateAsState
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.Lifecycle
+import androidx.compose.ui.draw.alpha
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -782,6 +796,47 @@ internal fun Modifier.lyricsTranslationShimmer(
         }
     }
 
+private const val ENTRANCE_STAGGER_MS = 70L
+private const val RESTING_ALPHA = 0.6f
+
+private val LoadingShimmerTheme =
+    defaultShimmerTheme.copy(
+        animationSpec = infiniteRepeatable(tween(durationMillis = 1_600, easing = LinearEasing)),
+        shaderColors =
+            listOf(0f, 0.16f, 0.5f, 0.84f, 1f, 0.84f, 0.5f, 0.16f, 0f).map { strength ->
+                Color.White.copy(alpha = RESTING_ALPHA + (1f - RESTING_ALPHA) * strength)
+            },
+        shaderColorStops = null,
+        shimmerWidth = 480.dp,
+    )
+
+@Composable
+internal fun Modifier.loadingShimmer(): Modifier {
+    val lifecycleState by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
+    val animate = lifecycleState == Lifecycle.State.RESUMED
+    return if (animate) shimmer(rememberShimmer(ShimmerBounds.View, LoadingShimmerTheme)) else alpha(RESTING_ALPHA)
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+internal fun Modifier.expressiveEntrance(index: Int = 0): Modifier {
+    val progress = remember { Animatable(0f) }
+    val spatial = MaterialTheme.motionScheme.slowSpatialSpec<Float>()
+    LaunchedEffect(Unit) {
+        delay((index * ENTRANCE_STAGGER_MS).milliseconds)
+        progress.animateTo(1f, spatial)
+    }
+    val rise = 24.dp
+    return graphicsLayer {
+        val value = progress.value
+        alpha = value.coerceIn(0f, 1f)
+        translationY = (1f - value) * rise.toPx()
+        val scale = 0.96f + 0.04f * value
+        scaleX = scale
+        scaleY = scale
+    }
+}
+
 private val PlaceholderLineWidths = listOf(0.72f, 0.54f, 0.86f, 0.62f, 0.78f, 0.46f, 0.68f, 0.58f)
 
 @Composable
@@ -800,13 +855,6 @@ internal fun LyricsLoadingPlaceholder(
             TextAlign.End -> Alignment.End
             else -> Alignment.CenterHorizontally
         }
-    val transition = rememberInfiniteTransition(label = "lyricsPlaceholder")
-    val pulse by transition.animateFloat(
-        initialValue = 0.55f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(900), RepeatMode.Reverse),
-        label = "pulse",
-    )
     Column(
         modifier =
             modifier
@@ -814,19 +862,20 @@ internal fun LyricsLoadingPlaceholder(
                 .semantics(mergeDescendants = true) {
                     contentDescription = "Loading"
                     liveRegion = LiveRegionMode.Polite
-                }
-                .padding(top = anchorTop, start = 12.dp, end = 12.dp),
+                }.padding(top = anchorTop, start = 12.dp, end = 12.dp)
+                .loadingShimmer(),
         verticalArrangement = Arrangement.spacedBy(lineHeight * 0.55f),
     ) {
         PlaceholderLineWidths.forEachIndexed { index, width ->
             Spacer(
                 Modifier
+                    .expressiveEntrance(index)
                     .fillMaxWidth()
                     .wrapContentWidth(alignment)
                     .fillMaxWidth(width)
                     .height(lineHeight * 0.62f)
                     .clip(CircleShape)
-                    .background(textColor.copy(alpha = (if (index == 0) 0.34f else 0.16f) * pulse)),
+                    .background(textColor.copy(alpha = if (index == 0) 0.34f else 0.16f)),
             )
         }
     }

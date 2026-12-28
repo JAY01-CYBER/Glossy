@@ -168,9 +168,10 @@ fun MetrolistLyricsHost(
     }
 
     // Parse raw lyrics via :shared MlxParser (handles MLX, TTML, Enhanced LRC, LRC, plain)
-    val rawLyrics = lyricsEntity?.lyrics
-    val cachedTranslated = lyricsEntity?.translatedLyrics
-    var parsedDoc by remember { mutableStateOf<MlxDocument?>(null) }
+    val matchesCurrentSong = mediaMetadata == null || lyricsEntity?.id == mediaMetadata?.id
+    val rawLyrics = if (matchesCurrentSong) lyricsEntity?.lyrics else null
+    val cachedTranslated = if (matchesCurrentSong) lyricsEntity?.translatedLyrics else null
+    var parsedDoc by remember(mediaMetadata?.id) { mutableStateOf<MlxDocument?>(null) }
 
     val enabledRomanizeLanguages = remember(romanizeList) {
         romanizeList.split(",").map { it.trim() }.filter { it.isNotEmpty() }
@@ -242,8 +243,13 @@ fun MetrolistLyricsHost(
         }
     }
 
-    val doc = parsedDoc
-    val isLoading = lyricsEntity == null && mediaMetadata != null
+    val doc = if (matchesCurrentSong) parsedDoc else null
+    val isLoading =
+        mediaMetadata != null && (
+            !matchesCurrentSong ||
+                lyricsEntity == null ||
+                (doc == null && !rawLyrics.isNullOrBlank() && rawLyrics != LYRICS_NOT_FOUND)
+        )
     val songOffsetMs = currentSong?.song?.lyricsClockOffset ?: 0
     val providerLabel = lyricsEntity?.provider?.takeIf { it.isNotBlank() && it != "Unknown" }
     val noLyricsLabel = stringResource(R.string.lyrics_not_found)

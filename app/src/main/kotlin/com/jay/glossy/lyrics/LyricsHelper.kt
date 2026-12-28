@@ -9,6 +9,9 @@ import android.content.Context
 import android.util.LruCache
 import com.jay.glossy.constants.LyricsProviderOrderKey
 import com.jay.glossy.constants.PreferWordSyncedLyricsKey
+import com.jay.glossy.ui.component.metrolistlyrics.lyricsTimingKind
+import com.jay.glossy.shared.model.LyricsTimingKind
+import com.jay.glossy.shared.lyrics.MlxParser
 import com.jay.glossy.db.MusicDatabase
 import com.jay.glossy.db.entities.LyricsEntity.Companion.LYRICS_NOT_FOUND
 import com.jay.glossy.spotify.SpotifySession
@@ -237,6 +240,8 @@ constructor(
                 return@withTimeoutOrNull LyricsWithProvider(LYRICS_NOT_FOUND, PROVIDER_NONE)
             }
 
+            val preferWordSynced = context.dataStore.data.first()[PreferWordSyncedLyricsKey] ?: true
+
             // Tier 1: Race top 3 preferred providers concurrently for sub-second resolution
             val tier1Providers = enabledProviders.take(3)
             val tier1Winner = raceProviders(
@@ -248,14 +253,19 @@ constructor(
                 album = mediaMetadata.album?.title
             )
 
-            if (tier1Winner != null) {
-                Timber.tag("LyricsHelper").i("Got lyrics in Tier 1 from ${tier1Winner.provider}")
+            val tier1Timing = tier1Winner?.let { classifyLyricsTiming(it.lyrics) } ?: LyricsTimingKind.UNSYNCED
+            val tier1SatisfiesTarget =
+                tier1Winner != null &&
+                    if (preferWordSynced) tier1Timing == LyricsTimingKind.WORD_SYNCED else tier1Timing != LyricsTimingKind.UNSYNCED
+
+            if (tier1SatisfiesTarget) {
+                Timber.tag("LyricsHelper").i("Got optimal lyrics ($tier1Timing) in Tier 1 from ${tier1Winner!!.provider}")
                 singleLyricsCache.put(mediaMetadata.id, tier1Winner)
                 singleLyricsCache.put(songKey, tier1Winner)
                 return@withTimeoutOrNull tier1Winner
             }
 
-            // Tier 2: If top 3 didn't have it, race the remaining fallback providers
+            // Tier 2: Race remaining providers to find lyrics or upgrade line-synced/plain to word-synced
             val remainingProviders = enabledProviders.drop(3)
             if (remainingProviders.isNotEmpty()) {
                 val tier2Winner = raceProviders(
@@ -266,13 +276,26 @@ constructor(
                     duration = mediaMetadata.duration,
                     album = mediaMetadata.album?.title
                 )
-
-                if (tier2Winner != null) {
-                    Timber.tag("LyricsHelper").i("Got lyrics in Tier 2 from ${tier2Winner.provider}")
-                    singleLyricsCache.put(mediaMetadata.id, tier2Winner)
-                    singleLyricsCache.put(songKey, tier2Winner)
-                    return@withTimeoutOrNull tier2Winner
+                val tier2Timing = tier2Winner?.let { classifyLyricsTiming(it.lyrics) } ?: LyricsTimingKind.UNSYNCED
+                val chosen =
+                    when {
+                        tier2Winner == null -> tier1Winner
+                        tier1Winner == null -> tier2Winner
+                        preferWordSynced && timingRank(tier2Timing) > timingRank(tier1Timing) -> tier2Winner
+                        !preferWordSynced && tier1Timing == LyricsTimingKind.UNSYNCED && tier2Timing != LyricsTimingKind.UNSYNCED -> tier2Winner
+                        else -> tier1Winner
+                    }
+                if (chosen != null) {
+                    Timber.tag("LyricsHelper").i("Selected lyrics (${classifyLyricsTiming(chosen.lyrics)}) from ${chosen.provider}")
+                    singleLyricsCache.put(mediaMetadata.id, chosen)
+                    singleLyricsCache.put(songKey, chosen)
+                    return@withTimeoutOrNull chosen
                 }
+            } else if (tier1Winner != null) {
+                Timber.tag("LyricsHelper").i("Got lyrics ($tier1Timing) in Tier 1 from ${tier1Winner.provider}")
+                singleLyricsCache.put(mediaMetadata.id, tier1Winner)
+                singleLyricsCache.put(songKey, tier1Winner)
+                return@withTimeoutOrNull tier1Winner
             }
 
             Timber.tag("LyricsHelper").w("No lyrics found after racing all providers")
@@ -322,7 +345,7 @@ constructor(
                     if (res != null && res.isSuccess) {
                         val raw = res.getOrNull()
                         if (!raw.isNullOrBlank()) {
-                            val filtered = LyricsUtils.filterLyricsCreditLines(raw)
+                            val filtered = if (MlxParser.isMlxFormat(raw)) raw else LyricsUtils.filterLyricsCreditLines(raw)
                             if (filtered.isNotBlank()) {
                                 channel.trySend(LyricsWithProvider(filtered, provider.name))
                             }
@@ -366,7 +389,8 @@ constructor(
                 }
                 val position = rank[result.provider] ?: Int.MAX_VALUE
 
-                if (preferWordSynced && LyricsUtils.isWordSynced(result.lyrics)) {
+                val timing = classifyLyricsTiming(result.lyrics)
+                if (preferWordSynced && timing == LyricsTimingKind.WORD_SYNCED) {
                     if (bestWordSynced == null || position < bestWordSynced.first) {
                         bestWordSynced = position to result
                         if (position == 0) break
@@ -375,10 +399,10 @@ constructor(
                             System.currentTimeMillis() + SYNCED_PREFERENCE_WINDOW_MS,
                         )
                     }
-                } else if (lyricsTextLooksSynced(result.lyrics)) {
+                } else if (timing != LyricsTimingKind.UNSYNCED) {
                     if (bestSynced == null || position < bestSynced.first) {
                         bestSynced = position to result
-                        if (position == 0 && (!preferWordSynced || bestWordSynced != null)) break
+                        if (position == 0 && !preferWordSynced) break
                         settleAtMillis = minOf(
                             settleAtMillis,
                             System.currentTimeMillis() + SYNCED_PREFERENCE_WINDOW_MS,
@@ -448,7 +472,7 @@ constructor(
                 launch {
                     try {
                         provider.getAllLyrics(context, mediaId, cleanedTitle, songArtists, duration, album) { lyrics ->
-                            val filteredLyrics = LyricsUtils.filterLyricsCreditLines(lyrics)
+                            val filteredLyrics = if (MlxParser.isMlxFormat(lyrics)) lyrics else LyricsUtils.filterLyricsCreditLines(lyrics)
                             val result = LyricsResult(provider.name, filteredLyrics)
                             synchronized(callbackMutex) {
                                 allResult += result
@@ -469,7 +493,7 @@ constructor(
                 launch {
                     try {
                         lyricsPlusProvider.getAllLyrics(context, mediaId, cleanedTitle, songArtists, duration, album) { lyrics ->
-                            val filteredLyrics = LyricsUtils.filterLyricsCreditLines(lyrics)
+                            val filteredLyrics = if (MlxParser.isMlxFormat(lyrics)) lyrics else LyricsUtils.filterLyricsCreditLines(lyrics)
                             val result = LyricsResult(lyricsPlusProvider.name, filteredLyrics)
                             synchronized(callbackMutex) {
                                 allResult += result
@@ -495,6 +519,24 @@ constructor(
 
         currentLyricsJob?.join()
     }
+
+    private fun classifyLyricsTiming(lyrics: String): LyricsTimingKind {
+        if (lyrics.isBlank() || lyrics == LYRICS_NOT_FOUND) return LyricsTimingKind.UNSYNCED
+        val parsed = runCatching { MlxParser.parse(lyrics).lines }.getOrDefault(emptyList())
+        return when {
+            parsed.isNotEmpty() -> lyricsTimingKind(parsed)
+            LyricsUtils.isWordSynced(lyrics) -> LyricsTimingKind.WORD_SYNCED
+            lyricsTextLooksSynced(lyrics) -> LyricsTimingKind.LINE_SYNCED
+            else -> LyricsTimingKind.UNSYNCED
+        }
+    }
+
+    private fun timingRank(kind: LyricsTimingKind): Int =
+        when (kind) {
+            LyricsTimingKind.WORD_SYNCED -> 2
+            LyricsTimingKind.LINE_SYNCED -> 1
+            LyricsTimingKind.UNSYNCED -> 0
+        }
 
     private fun resolveLyricsProviders(preferences: androidx.datastore.preferences.core.Preferences): List<LyricsProvider> {
         val providerOrder = preferences[LyricsProviderOrderKey].orEmpty()

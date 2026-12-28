@@ -71,22 +71,22 @@ object LyricsProviderRegistry {
      * already provide.
      */
     fun getDefaultProviderOrder(): List<String> = listOf(
+        "Lrcred",
+        "LrcLib",
+        "BetterLyrics",
+        "Unison",
+        "KuGou",
+        "Paxsenix",
+        "Limusic",
+        "YouTubeSubtitle",
+        "YouTube",
+        "SimpMusic",
         "Spotify",
         "NetEase",
         "YouLyPlus",
-        "Unison",
         "BiniLyrics",
-        "SimpMusic",
-        "Limusic",
-        "Lrcred",
-        "BetterLyrics",
-        "LrcLib",
-        "KuGou",
-        "Paxsenix",
         "Megalobiz",
         "LyricsPlus",
-        "YouTubeSubtitle",
-        "YouTube",
     )
 
     fun getOrderedProviders(orderString: String): List<LyricsProvider> {

@@ -1809,36 +1809,6 @@ fun AppearanceSettings(
                         onClick = { showPlayerStyleDialog = true },
                     ),
                     Material3SettingsItem(
-                        icon = painterResource(R.drawable.lyrics),
-                        title = { Text(stringResource(R.string.mini_lyrics_style)) },
-                        description = {
-                            Text(
-                                when (miniLyricsStyle) {
-                                    MiniLyricsStyle.CLASSIC -> stringResource(R.string.mini_lyrics_style_classic)
-                                    MiniLyricsStyle.CANVAS_GLOW -> stringResource(R.string.mini_lyrics_style_canvas_glow)
-                                },
-                            )
-                        },
-                        onClick = { showMiniLyricsStyleDialog = true },
-                    ),
-                    Material3SettingsItem(
-                        icon = painterResource(R.drawable.animation),
-                        title = { Text(stringResource(R.string.mini_lyrics_animation_style)) },
-                        description = {
-                            Text(
-                                when (miniLyricsAnimationStyle) {
-                                    MiniLyricsAnimationStyle.NONE -> stringResource(R.string.lyrics_animation_none)
-                                    MiniLyricsAnimationStyle.FADE -> stringResource(R.string.lyrics_animation_fade)
-                                    MiniLyricsAnimationStyle.GLOW -> stringResource(R.string.lyrics_animation_glow)
-                                    MiniLyricsAnimationStyle.SLIDE -> stringResource(R.string.lyrics_animation_slide)
-                                    MiniLyricsAnimationStyle.KARAOKE -> stringResource(R.string.lyrics_animation_karaoke)
-                                    MiniLyricsAnimationStyle.APPLE -> stringResource(R.string.lyrics_animation_apple)
-                                },
-                            )
-                        },
-                        onClick = { showMiniLyricsAnimationStyleDialog = true },
-                    ),
-                    Material3SettingsItem(
                         icon = painterResource(R.drawable.gradient),
                         title = { Text(stringResource(R.string.player_background_style)) },
                         description = {
@@ -2276,40 +2246,6 @@ fun AppearanceSettings(
                 }
             }
         }
-
-        Spacer(modifier = Modifier.height(27.dp))
-
-        Material3SettingsGroup(
-            title = stringResource(R.string.lyrics),
-            items =
-                buildList {
-                    add(
-                        Material3SettingsItem(
-                            icon = painterResource(R.drawable.lyrics),
-                            title = { Text(stringResource(R.string.experimental_lyrics)) },
-                            description = { Text(stringResource(R.string.experimental_lyrics_desc)) },
-                            showBadge = true,
-                            trailingContent = {
-                                Switch(
-                                    checked = experimentalLyrics,
-                                    onCheckedChange = {
-                                        if (!experimentalLyrics) {
-                                            showExperimentalLyricsBetaDialog = true
-                                        } else {
-                                            onExperimentalLyricsChange(false)
-                                        }
-                                    },
-                                    thumbContent = {
-                                        Icon(
-                                            painter =
-                                                painterResource(
-                                                    id = if (experimentalLyrics) R.drawable.check else R.drawable.close,
-                                                ),
-                                            contentDescription = null,
-                                            modifier = Modifier.size(SwitchDefaults.IconSize),
-                                        )
-                                    },
-                                )
                             },
                             onClick = {
                                 if (!experimentalLyrics) {

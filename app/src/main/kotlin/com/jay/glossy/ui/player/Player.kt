@@ -1970,43 +1970,11 @@ fun InlineLyricsView(
         modifier = Modifier.fillMaxSize(),
         contentAlignment = Alignment.Center,
     ) {
-        // Buttery-smooth cross-state animation: scale + fade between loading,
-        // not-found and loaded states instead of an abrupt swap.
-        AnimatedContent(
-            targetState =
-                when {
-                    lyrics == null -> LyricsUiState.LOADING
-                    lyrics == LyricsEntity.LYRICS_NOT_FOUND -> LyricsUiState.NOT_FOUND
-                    else -> LyricsUiState.LOADED
-                },
-            transitionSpec = {
-                (fadeIn(animationSpec = tween(280, easing = FastOutSlowInEasing)) +
-                    scaleIn(initialScale = 0.96f, animationSpec = tween(280, easing = FastOutSlowInEasing)))
-                    .togetherWith(
-                        fadeOut(animationSpec = tween(180, easing = FastOutSlowInEasing))
-                    )
-            },
-            label = "LyricsState",
-        ) { state ->
-            when (state) {
-                LyricsUiState.LOADING -> LyricsShimmerPlaceholder()
-                LyricsUiState.NOT_FOUND -> {
-                    Text(
-                        text = stringResource(R.string.lyrics_not_found),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
-                        textAlign = TextAlign.Center,
-                    )
-                }
-                LyricsUiState.LOADED -> {
-                    Lyrics(
-                        sliderPositionProvider = positionProvider,
-                        modifier = Modifier.fillMaxSize(),
-                        showLyrics = showLyrics,
-                    )
-                }
-            }
-        }
+        Lyrics(
+            sliderPositionProvider = positionProvider,
+            modifier = Modifier.fillMaxSize(),
+            showLyrics = showLyrics,
+        )
     }
 }
 
