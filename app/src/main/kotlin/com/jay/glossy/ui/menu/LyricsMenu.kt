@@ -152,7 +152,7 @@ fun LyricsMenu(
     val isTranslating = translationStatus is LyricsTranslationHelper.TranslationStatus.Translating
     val translationOutcome = when (translationStatus) {
         is LyricsTranslationHelper.TranslationStatus.Success -> LyricsTranslationOutcome.Succeeded
-        is LyricsTranslationHelper.TranslationStatus.Error -> LyricsTranslationOutcome.Failed(LyricsTranslationFailure.UNKNOWN)
+        is LyricsTranslationHelper.TranslationStatus.Error -> LyricsTranslationOutcome.Failed(LyricsTranslationFailure.REQUEST_FAILED)
         else -> LyricsTranslationOutcome.None
     }
     SideEffect {
@@ -499,10 +499,12 @@ fun LyricsMenu(
                                         )
                                     }
                                 }
-                            ),
+                            )
+                            )
                             if (translation.offersRetranslation) {
                                 val rowAlpha = if (translation.translating) Modifier.alpha(0.38f) else Modifier
-                                Material3MenuItemData(
+                                add(
+                                    Material3MenuItemData(
                                     title = { Text("Retranslate lyrics", modifier = rowAlpha) },
                                     description = {
                                         Text(
@@ -520,10 +522,8 @@ fun LyricsMenu(
                                     },
                                     onClick = { if (!translation.translating) translation.retranslate() },
                                 )
-                            } else {
-                                null
+                                )
                             }
-                        )
                     }
                     
                     add(
