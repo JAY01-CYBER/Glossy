@@ -17,6 +17,8 @@ internal expect fun lyprioCurrentEpochMillis(): Long
 
 private val HTTP_MONTHS = listOf("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
 private val ARTIST_SPLIT_REGEX = Regex("""\s*(?:,|&|/|;|\bx\b|\bfeat\.?\b|\bft\.?\b|\bfeaturing\b|\bwith\b)\s*""", RegexOption.IGNORE_CASE)
+private val NON_WORD_REGEX = Regex("""[^\p{L}\p{N}]+""")
+private val MULTI_SPACE_REGEX = Regex("""\s+""")
 
 internal fun parseRetryAfter(value: String?): Long? {
     val text = value?.trim().orEmpty()
@@ -54,16 +56,23 @@ internal fun lyprioTimingKind(entries: List<LyricsEntry>): LyricsTimingKind =
         else -> LyricsTimingKind.UNSYNCED
     }
 
+private fun normalizeArtistName(name: String): String =
+    name
+        .lowercase()
+        .replace(NON_WORD_REGEX, " ")
+        .replace(MULTI_SPACE_REGEX, " ")
+        .trim()
+
 internal fun lyprioArtistsMatch(
     expected: String,
     actual: String,
 ): Boolean {
-    val expNorm = normalizeName(expected)
-    val actNorm = normalizeName(actual)
+    val expNorm = normalizeArtistName(expected)
+    val actNorm = normalizeArtistName(actual)
     if (expNorm.isBlank() || actNorm.isBlank()) return true
     if (expNorm == actNorm || expNorm in actNorm || actNorm in expNorm) return true
-    val expTokens = expected.split(ARTIST_SPLIT_REGEX).map(::normalizeName).filter { it.isNotBlank() }.toSet()
-    val actTokens = actual.split(ARTIST_SPLIT_REGEX).map(::normalizeName).filter { it.isNotBlank() }.toSet()
+    val expTokens = expected.split(ARTIST_SPLIT_REGEX).map(::normalizeArtistName).filter { it.isNotBlank() }.toSet()
+    val actTokens = actual.split(ARTIST_SPLIT_REGEX).map(::normalizeArtistName).filter { it.isNotBlank() }.toSet()
     if (expTokens.isEmpty() || actTokens.isEmpty()) return true
     return expTokens.any { e -> actTokens.any { a -> e == a || e in a || a in e } }
 }
