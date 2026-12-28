@@ -5,11 +5,6 @@
 
 package com.jay.glossy.ui.screens.settings
 
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -54,15 +49,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
@@ -89,6 +79,7 @@ import com.jay.glossy.constants.PreferWordSyncedLyricsKey
 import com.jay.glossy.constants.RespectAgentPositioningKey
 import com.jay.glossy.constants.ShowLyricsOnPlayerKey
 import com.jay.glossy.constants.SubtitleTextSizeKey
+import com.jay.glossy.ui.component.metrolistlyrics.LyricsSettingsPreview
 import com.jay.glossy.utils.rememberEnumPreference
 import com.jay.glossy.utils.rememberPreference
 import kotlin.math.roundToInt
@@ -244,17 +235,22 @@ fun LyricsSettingsScreen(
                 .padding(horizontal = 16.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(18.dp),
         ) {
-            // Live Metrolist-style Lyrics Preview Card
-            LyricsSettingsLivePreview(
+            // Real Metrolist LyricsView Live Preview Card
+            LyricsSettingsPreview(
                 lyricsPosition = lyricsTextPosition,
                 respectAgentPositioning = respectAgentPositioning,
+                globalOffsetMs = globalOffsetMs,
+                clickToSeek = clickToSeek,
+                autoScroll = autoScroll,
                 neutralColor = neutralColor,
-                animationStyleId = animationStyle.toMetrolistId(),
+                animationStyle = animationStyle,
                 textSize = textSize,
-                lineSpacing = lineSpacing,
-                subtitleTextSize = subtitleTextSize,
+                onTextSizeChange = onTextSizeChange,
                 alwaysShowBackgroundLines = alwaysShowBackgroundLines,
+                lineSpacing = lineSpacing,
+                activeByRealTiming = activeByRealTiming,
                 progressiveBlur = progressiveBlur,
+                plusLighter = plusLighter,
             )
 
             // 1. ALIGNMENT
@@ -450,116 +446,6 @@ fun LyricsSettingsScreen(
             }
 
             Spacer(Modifier.height(16.dp))
-        }
-    }
-}
-
-@Composable
-private fun LyricsSettingsLivePreview(
-    lyricsPosition: LyricsPosition,
-    respectAgentPositioning: Boolean,
-    neutralColor: Boolean,
-    animationStyleId: String,
-    textSize: Float,
-    lineSpacing: Float,
-    subtitleTextSize: Float,
-    alwaysShowBackgroundLines: Boolean,
-    progressiveBlur: Boolean,
-) {
-    val transition = rememberInfiniteTransition(label = "lyricsPreview")
-    val sweep by transition.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 3200, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart,
-        ),
-        label = "sweep",
-    )
-
-    val align = when (lyricsPosition) {
-        LyricsPosition.LEFT -> TextAlign.Start
-        LyricsPosition.CENTER -> TextAlign.Center
-        LyricsPosition.RIGHT -> TextAlign.End
-    }
-    val activeColor = if (neutralColor) Color.White else MaterialTheme.colorScheme.primary
-    val inactiveColor = if (neutralColor) Color.White.copy(alpha = 0.42f) else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f)
-    val previewSize = (textSize * 0.62f).coerceIn(14f, 24f).sp
-    val previewLineHeight = (previewSize.value * lineSpacing).sp
-    val previewSubSize = (subtitleTextSize * 0.8f).coerceIn(11f, 16f).sp
-    val words = remember { listOf("Feel", "the", "rhythm", "come", "alive") }
-    val litCount = if (animationStyleId == "NONE") words.size else (sweep * words.size).toInt().coerceIn(1, words.size)
-
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(24.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = if (neutralColor) Color(0xFF16181D) else MaterialTheme.colorScheme.surfaceContainerHigh,
-        ),
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 20.dp, vertical = 18.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Text(
-                text = "Waiting for the night to fall",
-                style = MaterialTheme.typography.titleMedium.copy(
-                    fontSize = (previewSize.value * 0.86f).sp,
-                    lineHeight = previewLineHeight,
-                    fontWeight = FontWeight.SemiBold,
-                ),
-                color = inactiveColor,
-                textAlign = align,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .then(if (progressiveBlur) Modifier.blur(2.dp) else Modifier),
-            )
-
-            Text(
-                text = buildAnnotatedString {
-                    words.forEachIndexed { idx, word ->
-                        val isLit = idx < litCount
-                        withStyle(
-                            SpanStyle(
-                                color = if (isLit) activeColor else inactiveColor,
-                                fontWeight = if (isLit) FontWeight.Bold else FontWeight.SemiBold,
-                            ),
-                        ) {
-                            append(word)
-                            if (idx < words.lastIndex) append(" ")
-                        }
-                    }
-                },
-                style = MaterialTheme.typography.headlineSmall.copy(
-                    fontSize = previewSize,
-                    lineHeight = previewLineHeight,
-                ),
-                textAlign = align,
-                modifier = Modifier.fillMaxWidth(),
-            )
-
-            Text(
-                text = "Preview • $animationStyleId style",
-                style = MaterialTheme.typography.bodySmall.copy(fontSize = previewSubSize),
-                color = activeColor.copy(alpha = 0.72f),
-                textAlign = align,
-                modifier = Modifier.fillMaxWidth(),
-            )
-
-            if (alwaysShowBackgroundLines) {
-                Text(
-                    text = "(come alive, come alive)",
-                    style = MaterialTheme.typography.bodyMedium.copy(
-                        fontSize = (previewSize.value * 0.75f).sp,
-                        fontWeight = FontWeight.Medium,
-                    ),
-                    color = inactiveColor,
-                    textAlign = if (respectAgentPositioning) TextAlign.End else align,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            }
         }
     }
 }
