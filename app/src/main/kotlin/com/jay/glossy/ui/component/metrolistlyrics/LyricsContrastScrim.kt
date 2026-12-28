@@ -5,6 +5,9 @@
 
 package com.jay.glossy.ui.component.metrolistlyrics
 
+
+import com.jay.glossy.shared.ui.components.lyrics.*
+import com.jay.glossy.shared.ui.components.lyrics.words.*
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.core.tween

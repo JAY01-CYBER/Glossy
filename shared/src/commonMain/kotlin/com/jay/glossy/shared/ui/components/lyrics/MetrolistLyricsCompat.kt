@@ -3,16 +3,8 @@
  * Licensed under GPL-3.0 | See git history for contributors
  */
 
-package com.jay.glossy.ui.component.metrolistlyrics
+package com.jay.glossy.shared.ui.components.lyrics
 
-import android.graphics.Bitmap
-import android.graphics.BitmapShader
-import android.graphics.RenderEffect
-import android.graphics.RuntimeShader
-import android.graphics.Shader.TileMode
-import android.os.Build
-import androidx.activity.compose.BackHandler
-import androidx.annotation.RequiresApi
 import androidx.compose.animation.core.LinearEasing
 import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.delay
@@ -73,11 +65,9 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.RenderEffect as ComposeRenderEffect
+import androidx.compose.ui.ExperimentalComposeUiApi
+import androidx.compose.ui.backhandler.BackHandler
 import androidx.compose.ui.graphics.Shader
-import androidx.compose.ui.graphics.asAndroidBitmap
-import androidx.compose.ui.graphics.asComposeRenderEffect
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
@@ -100,29 +90,27 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlin.time.TimeSource
 
-internal val WHITESPACE_REGEX = Regex("\\s+")
-internal const val isDesktop: Boolean = false
-internal const val pacesLyricsFrames: Boolean = false
+val WHITESPACE_REGEX = Regex("\\s+")
 
-internal val playbackAnimationOrigin = TimeSource.Monotonic.markNow()
+val playbackAnimationOrigin = TimeSource.Monotonic.markNow()
 
-internal fun playbackAnimationDelayMillis(
+fun playbackAnimationDelayMillis(
     nowMillis: Long,
     intervalMillis: Long,
 ): Long = if (intervalMillis > 0L) intervalMillis - nowMillis.mod(intervalMillis) else 0L
 
 private val alwaysVisibleFlow: StateFlow<Boolean> = MutableStateFlow(true)
-internal val LocalVisualWorkActive = compositionLocalOf { alwaysVisibleFlow }
+val LocalVisualWorkActive = compositionLocalOf { alwaysVisibleFlow }
 
-internal val LyricsTextSizeRange = 10f..40f
+val LyricsTextSizeRange = 10f..40f
 
-internal fun zoomedLyricsTextSize(
+fun zoomedLyricsTextSize(
     size: Float,
     zoom: Float,
 ): Float = if (zoom.isFinite() && zoom > 0f) (size * zoom).coerceIn(LyricsTextSizeRange) else size
 
 @Stable
-internal class MetrolistLyricsSettingsState {
+class MetrolistLyricsSettingsState {
     var playbackSpeed by mutableFloatStateOf(1f)
     var globalLyricsOffsetMs by mutableIntStateOf(0)
     var lyricsAnimationStyle by mutableStateOf("Apple")
@@ -146,15 +134,15 @@ internal class MetrolistLyricsSettingsState {
     var isLiquidBackground by mutableStateOf(false)
 }
 
-internal object Settings {
+object Settings {
     val shared = MetrolistLyricsSettingsState()
 }
 
-internal enum class PlaybackEventKind {
+enum class PlaybackEventKind {
     PLAYER,
 }
 
-internal object PlaybackEventLog {
+object PlaybackEventLog {
     fun debug(
         kind: PlaybackEventKind,
         message: String,
@@ -185,9 +173,9 @@ data class LyricsTranslationProgress(
     val isTranslating: Boolean = false,
 )
 
-internal const val LYRICS_SHARE_LINE_LIMIT = 5
+const val LYRICS_SHARE_LINE_LIMIT = 5
 
-internal fun toggleLyricsShareLine(
+fun toggleLyricsShareLine(
     selected: Set<Int>,
     index: Int,
 ): Set<Int> =
@@ -197,7 +185,7 @@ internal fun toggleLyricsShareLine(
         else -> selected
     }
 
-internal fun selectedLyricsText(
+fun selectedLyricsText(
     lyrics: List<LyricsEntry>,
     selected: Set<Int>,
 ): String =
@@ -224,7 +212,7 @@ internal fun selectedLyricsText(
             }
         }.joinToString("\n")
 
-internal fun lyricsPaletteTextColor(
+fun lyricsPaletteTextColor(
     scheme: ColorScheme,
     lightText: Boolean,
 ): Color =
@@ -234,7 +222,7 @@ internal fun lyricsPaletteTextColor(
         scheme.onPrimaryFixedVariant
     }
 
-internal object LyricsUtils {
+object LyricsUtils {
     const val FINAL_DYNAMIC_LINE_DURATION_MS = 5_000L
 
     fun parseLyrics(lyrics: String): List<LyricsEntry> {
@@ -385,7 +373,7 @@ internal object LyricsUtils {
     }
 }
 
-internal fun lyricsTimingKind(entries: List<LyricsEntry>): LyricsTimingKind {
+fun lyricsTimingKind(entries: List<LyricsEntry>): LyricsTimingKind {
     if (entries.any { entry -> entry.words.orEmpty().any { !it.isLineTimed && it.endTime > it.startTime } }) {
         return LyricsTimingKind.WORD_SYNCED
     }
@@ -399,36 +387,10 @@ internal fun lyricsTimingKind(entries: List<LyricsEntry>): LyricsTimingKind {
     return if (hasLineTiming) LyricsTimingKind.LINE_SYNCED else LyricsTimingKind.UNSYNCED
 }
 
-internal fun ImageBitmap.finalizeMaskPixels(): ImageBitmap {
-    val source = asAndroidBitmap()
-    if (!source.isMutable || source.isRecycled) return this
-    val config = source.config ?: return this
-    val immutable =
-        try {
-            source.copy(config, false)
-        } catch (_: OutOfMemoryError) {
-            return this
-        }
-    if (immutable == null || immutable === source || immutable.isMutable) return this
-    return immutable.asImageBitmap()
-}
 
-internal fun ImageBitmap.filteredImageShader(): Shader? =
-    when {
-        Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU -> {
-            BitmapShader(asAndroidBitmap(), TileMode.CLAMP, TileMode.CLAMP).apply {
-                filterMode = BitmapShader.FILTER_MODE_LINEAR
-            }
-        }
 
-        Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> null
 
-        else -> BitmapShader(asAndroidBitmap(), TileMode.CLAMP, TileMode.CLAMP)
-    }
-
-internal fun supportsNativeBlur(): Boolean = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
-
-internal const val PROGRESSIVE_BLUR_VERTICAL_H_SKSL = """
+const val PROGRESSIVE_BLUR_VERTICAL_H_SKSL = """
 uniform shader content;
 uniform float blurRadius;
 uniform float4 crop;
@@ -483,7 +445,7 @@ half4 main(float2 coord) {
 }
 """
 
-internal const val PROGRESSIVE_BLUR_VERTICAL_V_SKSL = """
+const val PROGRESSIVE_BLUR_VERTICAL_V_SKSL = """
 uniform shader content;
 uniform float blurRadius;
 uniform float4 crop;
@@ -538,94 +500,8 @@ half4 main(float2 coord) {
 }
 """
 
-@Composable
-internal fun Modifier.artworkVerticalProgressiveBlur(
-    topStartFraction: () -> Float = { 0f },
-    topEndFraction: () -> Float = { 0f },
-    bottomStartFraction: () -> Float = { 0.55f },
-    bottomEndFraction: () -> Float = { 0.70f },
-    maxRadius: Dp = 56.dp,
-    enabled: Boolean = true,
-): Modifier {
-    if (!enabled) return this
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-        return artworkVerticalProgressiveBlurTiramisu(
-            topStartFraction,
-            topEndFraction,
-            bottomStartFraction,
-            bottomEndFraction,
-            maxRadius,
-        )
-    }
-    return this
-}
 
-@RequiresApi(Build.VERSION_CODES.TIRAMISU)
-@Composable
-private fun Modifier.artworkVerticalProgressiveBlurTiramisu(
-    topStartFraction: () -> Float,
-    topEndFraction: () -> Float,
-    bottomStartFraction: () -> Float,
-    bottomEndFraction: () -> Float,
-    maxRadius: Dp,
-): Modifier {
-    val density = LocalDensity.current
-    val shaderH = remember { runCatching { RuntimeShader(PROGRESSIVE_BLUR_VERTICAL_H_SKSL) }.getOrNull() }
-    val shaderV = remember { runCatching { RuntimeShader(PROGRESSIVE_BLUR_VERTICAL_V_SKSL) }.getOrNull() }
-    if (shaderH == null || shaderV == null) return this
-    val effect =
-        remember(shaderH, shaderV) {
-            ProgressiveBlurEffect(shaderH, shaderV, "topStartY", "topEndY", "bottomStartY", "bottomEndY")
-        }
-    return this.graphicsLayer {
-        val w = size.width
-        val h = size.height
-        if (w > 0f && h > 0f) {
-            renderEffect =
-                effect.get(
-                    with(density) { maxRadius.toPx() },
-                    w,
-                    h,
-                    h * topStartFraction(),
-                    h * topEndFraction(),
-                    h * bottomStartFraction(),
-                    h * bottomEndFraction(),
-                )
-        }
-    }
-}
 
-@RequiresApi(Build.VERSION_CODES.TIRAMISU)
-private class ProgressiveBlurEffect(
-    private val shaderH: RuntimeShader,
-    private val shaderV: RuntimeShader,
-    private vararg val edgeUniforms: String,
-) {
-    private val uniforms = FloatArray(3 + edgeUniforms.size) { Float.NaN }
-    private var effect: ComposeRenderEffect? = null
-
-    fun get(
-        radiusPx: Float,
-        width: Float,
-        height: Float,
-        vararg edges: Float,
-    ): ComposeRenderEffect {
-        val values = floatArrayOf(radiusPx, width, height, *edges)
-        effect?.let { if (values.contentEquals(uniforms)) return it }
-        values.copyInto(uniforms)
-        for (shader in arrayOf(shaderH, shaderV)) {
-            shader.setFloatUniform("blurRadius", radiusPx)
-            shader.setFloatUniform("crop", 0f, 0f, width, height)
-            edgeUniforms.forEachIndexed { index, name -> shader.setFloatUniform(name, edges[index]) }
-        }
-        return RenderEffect
-            .createChainEffect(
-                RenderEffect.createRuntimeShaderEffect(shaderV, "content"),
-                RenderEffect.createRuntimeShaderEffect(shaderH, "content"),
-            ).asComposeRenderEffect()
-            .also { effect = it }
-    }
-}
 
 private val transparentToBlack = listOf(Color.Transparent, Color.Black)
 private val blackToTransparent = listOf(Color.Black, Color.Transparent)
@@ -698,8 +574,9 @@ fun Modifier.fadingEdge(
     blendMode = blendMode,
 )
 
+@OptIn(ExperimentalComposeUiApi::class)
 @Composable
-internal fun NavigationBackHandler(
+fun NavigationBackHandler(
     enabled: Boolean,
     onBack: () -> Unit,
 ) {
@@ -707,12 +584,12 @@ internal fun NavigationBackHandler(
 }
 
 @Composable
-internal fun ContainedLoadingIndicator(modifier: Modifier = Modifier) {
+fun ContainedLoadingIndicator(modifier: Modifier = Modifier) {
     CircularProgressIndicator(modifier = modifier, strokeWidth = 3.dp)
 }
 
 @Composable
-internal fun WavyCircularProgressIndicator(
+fun WavyCircularProgressIndicator(
     progress: () -> Float,
     animate: Boolean,
     modifier: Modifier = Modifier,
@@ -729,7 +606,7 @@ internal fun WavyCircularProgressIndicator(
 }
 
 @Composable
-internal fun DragScrollableColumn(
+fun DragScrollableColumn(
     modifier: Modifier = Modifier,
     state: LazyListState = rememberLazyListState(),
     contentPadding: PaddingValues = PaddingValues(0.dp),
@@ -751,7 +628,7 @@ internal fun DragScrollableColumn(
 }
 
 @Composable
-internal fun rememberTranslationShimmer(enabled: Boolean): State<Float>? {
+fun rememberTranslationShimmer(enabled: Boolean): State<Float>? {
     if (!enabled) return null
     val transition = rememberInfiniteTransition(label = "lyricsTranslationShimmer")
     return transition.animateFloat(
@@ -765,7 +642,7 @@ internal fun rememberTranslationShimmer(enabled: Boolean): State<Float>? {
     )
 }
 
-internal fun Modifier.lyricsTranslationShimmer(
+fun Modifier.lyricsTranslationShimmer(
     phase: State<Float>?,
     color: Color,
 ): Modifier =
@@ -811,7 +688,7 @@ private val LoadingShimmerTheme =
     )
 
 @Composable
-internal fun Modifier.loadingShimmer(): Modifier {
+fun Modifier.loadingShimmer(): Modifier {
     val lifecycleState by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
     val animate = lifecycleState == Lifecycle.State.RESUMED
     return if (animate) shimmer(rememberShimmer(ShimmerBounds.View, LoadingShimmerTheme)) else alpha(RESTING_ALPHA)
@@ -819,7 +696,7 @@ internal fun Modifier.loadingShimmer(): Modifier {
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-internal fun Modifier.expressiveEntrance(index: Int = 0): Modifier {
+fun Modifier.expressiveEntrance(index: Int = 0): Modifier {
     val progress = remember { Animatable(0f) }
     val spatial = MaterialTheme.motionScheme.slowSpatialSpec<Float>()
     LaunchedEffect(Unit) {
@@ -840,7 +717,7 @@ internal fun Modifier.expressiveEntrance(index: Int = 0): Modifier {
 private val PlaceholderLineWidths = listOf(0.72f, 0.54f, 0.86f, 0.62f, 0.78f, 0.46f, 0.68f, 0.58f)
 
 @Composable
-internal fun LyricsLoadingPlaceholder(
+fun LyricsLoadingPlaceholder(
     textColor: Color,
     textAlign: TextAlign,
     lineHeight: Dp,

@@ -9,7 +9,7 @@ import android.content.Context
 import android.util.LruCache
 import com.jay.glossy.constants.LyricsProviderOrderKey
 import com.jay.glossy.constants.PreferWordSyncedLyricsKey
-import com.jay.glossy.ui.component.metrolistlyrics.lyricsTimingKind
+import com.jay.glossy.shared.ui.components.lyrics.lyricsTimingKind
 import com.jay.glossy.shared.model.LyricsTimingKind
 import com.jay.glossy.shared.lyrics.MlxParser
 import com.jay.glossy.db.MusicDatabase

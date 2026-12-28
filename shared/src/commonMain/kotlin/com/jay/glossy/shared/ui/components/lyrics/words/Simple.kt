@@ -3,7 +3,7 @@
  * Licensed under GPL-3.0 | See git history for contributors
  */
 
-package com.jay.glossy.ui.component.metrolistlyrics.words
+package com.jay.glossy.shared.ui.components.lyrics.words
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -23,10 +23,10 @@ import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
 import com.jay.glossy.shared.model.WordTimestamp
-import com.jay.glossy.ui.component.metrolistlyrics.LYRICS_LINE_HORIZONTAL_PADDING
+import com.jay.glossy.shared.ui.components.lyrics.LYRICS_LINE_HORIZONTAL_PADDING
 
 @Composable
-internal fun SimpleWordAnimation(
+fun SimpleWordAnimation(
     mainText: String,
     words: List<WordTimestamp>,
     isActiveLine: Boolean,

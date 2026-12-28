@@ -1,6 +1,8 @@
 plugins {
     id("org.jetbrains.kotlin.multiplatform")
     id("com.android.kotlin.multiplatform.library")
+    alias(libs.plugins.compose.multiplatform)
+    alias(libs.plugins.compose.compiler)
     alias(libs.plugins.kotlin.serialization)
 }
 
@@ -24,6 +26,14 @@ kotlin {
         commonMain.dependencies {
             api("com.github.MetrolistGroup.innertubex:innertubex:$innerTubeXVersion")
                 implementation(libs.kaml)
+            api(libs.cmp.runtime)
+            api(libs.cmp.foundation)
+            api(libs.cmp.ui)
+            api(libs.cmp.ui.util)
+            api(libs.cmp.material3)
+            implementation(libs.cmp.ui.backhandler)
+            implementation(libs.cmp.lifecycle.runtime)
+            api(libs.shimmer)
             implementation(libs.ktor.client.core)
             implementation(libs.ktor.client.content.negotiation)
             implementation(libs.ktor.serialization.json)
@@ -38,4 +48,8 @@ kotlin {
             }
         }
     }
+}
+
+composeCompiler {
+    includeTraceMarkers.set(false)
 }

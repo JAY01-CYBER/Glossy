@@ -5,7 +5,7 @@
  * Some UI stuff inside of this file are using YouLyPlus code under MIT code
  */
 
-package com.jay.glossy.ui.component.metrolistlyrics
+package com.jay.glossy.shared.ui.components.lyrics
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationVector1D
@@ -19,7 +19,7 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.layout.onPlaced
-import com.jay.glossy.ui.component.metrolistlyrics.words.withLyricsMotion
+import com.jay.glossy.shared.ui.components.lyrics.words.withLyricsMotion
 import kotlinx.atomicfu.locks.SynchronizedObject
 import kotlinx.atomicfu.locks.synchronized
 import kotlinx.coroutines.CoroutineScope
@@ -36,9 +36,9 @@ import kotlin.math.sin
 import kotlin.math.sqrt
 import kotlin.time.TimeSource
 
-internal val LyPlusScrollEasing = CubicBezierEasing(0.41f, 0f, 0.12f, 0.99f)
+val LyPlusScrollEasing = CubicBezierEasing(0.41f, 0f, 0.12f, 0.99f)
 
-internal const val LYRICS_FORCED_SCROLL_MS = 500
+const val LYRICS_FORCED_SCROLL_MS = 500
 
 private const val MAX_STAGGER_STEPS = 12
 private const val SUPPRESS_TAIL_MS = 250L
@@ -49,7 +49,7 @@ private const val SHIFT_RING = 32
 private val springCache = LinkedHashMap<Long, LyPlusSpring>(64)
 private val springCacheLock = SynchronizedObject()
 
-internal fun lyPlusSpringFor(
+fun lyPlusSpringFor(
     durationMs: Long,
     zeta: Float = SPRING_ZETA_DEFAULT,
 ): LyPlusSpring {
@@ -73,7 +73,7 @@ internal fun lyPlusSpringFor(
     }
 }
 
-internal class LyPlusSpring(
+class LyPlusSpring(
     private val peakMs: Float,
     zeta: Float = SPRING_ZETA_DEFAULT,
     settleRatio: Float = 1.5f,
@@ -118,7 +118,7 @@ internal class LyPlusSpring(
         }
 }
 
-internal class LyricsScrollStagger(
+class LyricsScrollStagger(
     private val scrollingDown: Boolean,
     private val referenceIndex: Int,
     val durationMs: Long,
@@ -151,7 +151,7 @@ internal class LyricsScrollStagger(
     }
 }
 
-internal class LyricsItemFlip {
+class LyricsItemFlip {
     var lastTop = Float.NaN
     var lastIndex = 0
     var stagedOffset by mutableFloatStateOf(0f)
@@ -218,7 +218,7 @@ internal class LyricsItemFlip {
     }
 }
 
-internal fun buildLinesBefore(processedItems: List<LyricsListItem>): IntArray {
+fun buildLinesBefore(processedItems: List<LyricsListItem>): IntArray {
     val out = IntArray(processedItems.size + 1)
     for (i in processedItems.indices) {
         out[i + 1] = out[i] + if (processedItems[i] is LyricsListItem.Line) 1 else 0
@@ -227,7 +227,7 @@ internal fun buildLinesBefore(processedItems: List<LyricsListItem>): IntArray {
 }
 
 @Stable
-internal class LyricsScrollShifter {
+class LyricsScrollShifter {
     private val origin = TimeSource.Monotonic.markNow()
     private var scope: CoroutineScope? = null
     private var suppressedUntilMs = 0f

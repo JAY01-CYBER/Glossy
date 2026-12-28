@@ -3,7 +3,7 @@
  * Licensed under GPL-3.0 | See git history for contributors
  */
 
-package com.jay.glossy.ui.component.metrolistlyrics.words
+package com.jay.glossy.shared.ui.components.lyrics.words
 
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.geometry.Offset
@@ -31,16 +31,16 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
-import com.jay.glossy.ui.component.metrolistlyrics.filteredImageShader
-import com.jay.glossy.ui.component.metrolistlyrics.finalizeMaskPixels
-import com.jay.glossy.ui.component.metrolistlyrics.isDesktop
+import com.jay.glossy.shared.ui.components.lyrics.filteredImageShader
+import com.jay.glossy.shared.ui.components.lyrics.finalizeMaskPixels
+import com.jay.glossy.shared.ui.components.lyrics.isDesktop
 import kotlin.math.ceil
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.TimeSource
 
-internal class TintFilterCache {
+class TintFilterCache {
     private var color = Color.Unspecified
     private var filter: ColorFilter? = null
 
@@ -54,7 +54,7 @@ internal class TintFilterCache {
     }
 }
 
-internal class SolidColorCache {
+class SolidColorCache {
     private var color = Color.Unspecified
     private var brush: SolidColor? = null
 
@@ -68,7 +68,7 @@ internal class SolidColorCache {
     }
 }
 
-internal class ColorAlphaCache {
+class ColorAlphaCache {
     private var baseColor = Color.Unspecified
     private var alpha = -1f
     private var cachedColor = Color.Unspecified
@@ -86,7 +86,7 @@ internal class ColorAlphaCache {
     }
 }
 
-internal class GlowShadowTable(
+class GlowShadowTable(
     val blurRadius: Float,
     private val steps: Int = 100,
 ) {
@@ -105,7 +105,7 @@ internal class GlowShadowTable(
     }
 }
 
-internal class ClusterMaskCache(
+class ClusterMaskCache(
     count: Int,
     val padPx: Float,
 ) {
@@ -245,21 +245,21 @@ internal class ClusterMaskCache(
     }
 }
 
-internal const val MASK_RASTER_SCALE = 1.25f
-internal const val GLOW_RASTER_SCALE = 0.5f
-internal val PREWARM_FRAME_BUDGET = 3.milliseconds
+const val MASK_RASTER_SCALE = 1.25f
+const val GLOW_RASTER_SCALE = 0.5f
+val PREWARM_FRAME_BUDGET = 3.milliseconds
 
-internal const val WIPE_PAST = 0
-internal const val WIPE_UNLIT = 1
-internal const val WIPE_BAND = 2
+const val WIPE_PAST = 0
+const val WIPE_UNLIT = 1
+const val WIPE_BAND = 2
 
-internal class WipeResult {
+class WipeResult {
     var mode = WIPE_UNLIT
     var bandStart = 0f
     var bandEnd = 0f
 }
 
-internal fun computeWipe(
+fun computeWipe(
     vc: VisualCluster,
     isRtlLine: Boolean,
     lineStart: Float,
@@ -292,7 +292,7 @@ internal fun computeWipe(
     out = out,
 )
 
-internal fun computeWipe(
+fun computeWipe(
     syllableIndex: Int,
     lastSyllableIndex: Int,
     clusterLineIdx: Int,
@@ -369,7 +369,7 @@ internal fun computeWipe(
     }
 }
 
-internal fun DrawScope.drawMaskTinted(
+fun DrawScope.drawMaskTinted(
     mask: ImageBitmap,
     maskScale: Float,
     padPx: Float,
@@ -397,7 +397,7 @@ internal fun DrawScope.drawMaskTinted(
     }
 }
 
-internal fun DrawScope.drawMaskBand(
+fun DrawScope.drawMaskBand(
     mask: ImageBitmap,
     maskScale: Float,
     padPx: Float,
@@ -410,7 +410,7 @@ private val BAND_STOPS = listOf(0f, 0.1f, 0.9f, 1f)
 
 // Masks the gradient in one shader. saveLayer + BlendMode.SrcIn drew the band as a solid box on Direct3D.
 // Platforms without a filtered mask shader fall back to that layer.
-internal fun DrawScope.drawMaskGradient(
+fun DrawScope.drawMaskGradient(
     mask: ImageBitmap,
     maskScale: Float,
     padPx: Float,

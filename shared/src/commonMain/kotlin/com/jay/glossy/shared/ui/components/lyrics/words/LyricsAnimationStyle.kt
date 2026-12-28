@@ -3,7 +3,7 @@
  * Licensed under GPL-3.0 | See git history for contributors
  */
 
-package com.jay.glossy.ui.component.metrolistlyrics.words
+package com.jay.glossy.shared.ui.components.lyrics.words
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
@@ -14,7 +14,7 @@ import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
 import com.jay.glossy.shared.model.WordTimestamp
-import com.jay.glossy.ui.component.metrolistlyrics.Settings
+import com.jay.glossy.shared.ui.components.lyrics.Settings
 
 enum class LyricsAnimationStyle(
     val id: String,

@@ -5,7 +5,7 @@
  * Some UI stuff inside of this file are using YouLyPlus code under MIT code
  */
 
-package com.jay.glossy.ui.component.metrolistlyrics.words
+package com.jay.glossy.shared.ui.components.lyrics.words
 
 import androidx.compose.animation.core.Easing
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -39,9 +39,9 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.style.TextAlign
 import com.jay.glossy.shared.model.WordTimestamp
-import com.jay.glossy.ui.component.metrolistlyrics.Settings
-import com.jay.glossy.ui.component.metrolistlyrics.LYRICS_LINE_HORIZONTAL_PADDING
-import com.jay.glossy.ui.component.metrolistlyrics.nextLyricsDeadlineIndex
+import com.jay.glossy.shared.ui.components.lyrics.Settings
+import com.jay.glossy.shared.ui.components.lyrics.LYRICS_LINE_HORIZONTAL_PADDING
+import com.jay.glossy.shared.ui.components.lyrics.nextLyricsDeadlineIndex
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.exp
@@ -55,7 +55,7 @@ private val ZeroGrowState: State<Float> =
     }
 
 @Composable
-internal fun AppleWordAnimation(
+fun AppleWordAnimation(
     mainText: String,
     words: List<WordTimestamp>,
     isActiveLine: Boolean,

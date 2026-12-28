@@ -3,7 +3,7 @@
  * Licensed under GPL-3.0 | See git history for contributors
  */
 
-package com.jay.glossy.ui.component.metrolistlyrics
+package com.jay.glossy.shared.ui.components.lyrics
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
@@ -12,17 +12,17 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.structuralEqualityPolicy
-import com.jay.glossy.ui.component.metrolistlyrics.LyricsUtils.lyricsPositionForOffset
+import com.jay.glossy.shared.ui.components.lyrics.LyricsUtils.lyricsPositionForOffset
 import com.jay.glossy.shared.model.LyricsEntry
-import com.jay.glossy.ui.component.metrolistlyrics.words.LyricsAnimationStyle
+import com.jay.glossy.shared.ui.components.lyrics.words.LyricsAnimationStyle
 import kotlinx.coroutines.flow.StateFlow
 
-internal class LyricsViewPosition(
+class LyricsViewPosition(
     val position: State<Long>,
     val deadlinePosition: State<LyricsDeadlinePosition>?,
 )
 
-internal fun isWordByWordLyrics(
+fun isWordByWordLyrics(
     lyrics: List<LyricsEntry>,
     isLrcSynced: Boolean,
     animationStyle: LyricsAnimationStyle,
@@ -34,7 +34,7 @@ internal fun isWordByWordLyrics(
 
 /** The lyrics view clock: frame-smooth for word timing, deadline-driven for line timing. */
 @Composable
-internal fun rememberLyricsViewPosition(
+fun rememberLyricsViewPosition(
     lyrics: List<LyricsEntry>,
     timelineItems: List<LyricsTimelineItem>,
     isWordByWord: Boolean,

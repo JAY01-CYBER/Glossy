@@ -6,7 +6,7 @@
  * behavior may not 1:1, but atleast it work
  */
 
-package com.jay.glossy.ui.component.metrolistlyrics.words
+package com.jay.glossy.shared.ui.components.lyrics.words
 
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.LinearOutSlowInEasing
@@ -42,8 +42,8 @@ import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.jay.glossy.shared.model.WordTimestamp
-import com.jay.glossy.ui.component.metrolistlyrics.Settings
-import com.jay.glossy.ui.component.metrolistlyrics.LYRICS_LINE_HORIZONTAL_PADDING
+import com.jay.glossy.shared.ui.components.lyrics.Settings
+import com.jay.glossy.shared.ui.components.lyrics.LYRICS_LINE_HORIZONTAL_PADDING
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.round
@@ -272,7 +272,7 @@ private fun buildBraccatoStatics(
     return out
 }
 
-internal fun braccatoSwipeCompletionElapsedMs(animationDurMs: Float): Float {
+fun braccatoSwipeCompletionElapsedMs(animationDurMs: Float): Float {
     val swipeDur = animationDurMs * SWIPE_DURATION_RATIO
     if (swipeDur <= 0f) return 0f
     val lead = animationDurMs * SWIPE_LEAD_RATIO
@@ -307,7 +307,7 @@ private fun braccatoCoverage(
     return area.coerceIn(0f, 1f)
 }
 
-internal fun braccatoExitOpacity(
+fun braccatoExitOpacity(
     elapsedMs: Float,
     completionMs: Float = 0f,
 ): Float = 1f - BraccatoEase.transform(((elapsedMs - completionMs) / FADE_OUT_MS).coerceIn(0f, 1f))
@@ -320,7 +320,7 @@ private class BraccatoRuntime {
 }
 
 @Composable
-internal fun BraccatoWordAnimation(
+fun BraccatoWordAnimation(
     mainText: String,
     words: List<WordTimestamp>,
     isActiveLine: Boolean,

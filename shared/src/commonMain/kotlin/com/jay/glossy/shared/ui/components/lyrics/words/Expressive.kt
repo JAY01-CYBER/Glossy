@@ -3,7 +3,7 @@
  * Licensed under GPL-3.0 | See git history for contributors
  */
 
-package com.jay.glossy.ui.component.metrolistlyrics.words
+package com.jay.glossy.shared.ui.components.lyrics.words
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
@@ -39,7 +39,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.style.TextAlign
 import com.jay.glossy.shared.model.WordTimestamp
-import com.jay.glossy.ui.component.metrolistlyrics.LYRICS_LINE_HORIZONTAL_PADDING
+import com.jay.glossy.shared.ui.components.lyrics.LYRICS_LINE_HORIZONTAL_PADDING
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.exp
@@ -50,7 +50,7 @@ private fun String.containsRtl(): Boolean = isRtlText(this)
 
 private fun String.containsJoinedIndic(): Boolean = any { it in '\u0900'..'\u0DFF' } || isJoiningScript(this)
 
-internal fun String.toLyricsGraphemeClusters(): List<String> =
+fun String.toLyricsGraphemeClusters(): List<String> =
     buildList {
         var index = 0
         while (index < length) {
@@ -70,7 +70,7 @@ internal fun String.toLyricsGraphemeClusters(): List<String> =
         }
     }
 
-internal fun experimentalWordWobble(
+fun experimentalWordWobble(
     word: WordTimestamp,
     position: Long,
 ): Float {
@@ -87,7 +87,7 @@ internal fun experimentalWordWobble(
     }
 }
 
-internal fun experimentalGlyphProgress(
+fun experimentalGlyphProgress(
     word: WordTimestamp,
     position: Long,
     glyphIndex: Int,
@@ -121,7 +121,7 @@ private class ExpressiveHyphenGroups(
 )
 
 @Composable
-internal fun ExpressiveWordAnimation(
+fun ExpressiveWordAnimation(
     mainText: String,
     words: List<WordTimestamp>,
     isActiveLine: Boolean,

@@ -3,7 +3,7 @@
  * Licensed under GPL-3.0 | See git history for contributors
  */
 
-package com.jay.glossy.ui.component.metrolistlyrics
+package com.jay.glossy.shared.ui.components.lyrics
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -183,7 +183,7 @@ fun rememberSmoothLyricsPositionState(
     return smoothPosition
 }
 
-internal fun smoothLyricsPositions(
+fun smoothLyricsPositions(
     positionFlow: StateFlow<Long>,
     isPlaying: Boolean,
     playbackSpeed: Float,
@@ -252,7 +252,7 @@ internal fun smoothLyricsPositions(
         }
     }
 
-internal class LyricsPositionClock(
+class LyricsPositionClock(
     private val playbackSpeed: Float,
     private val maxPosition: Long = Long.MAX_VALUE,
     private val timeSource: TimeSource = TimeSource.Monotonic,
@@ -356,7 +356,7 @@ fun rememberSmoothLyricsPositionState(
     )
 }
 
-internal fun lyricsPositionTicks(
+fun lyricsPositionTicks(
     interval: Duration,
     origin: TimeMark = playbackAnimationOrigin,
 ): Flow<Long> =
@@ -368,7 +368,7 @@ internal fun lyricsPositionTicks(
         }
     }
 
-internal fun advanceSmoothPlaybackPosition(
+fun advanceSmoothPlaybackPosition(
     position: Double,
     elapsedMillis: Long,
     playbackSpeed: Float,
@@ -377,10 +377,10 @@ internal fun advanceSmoothPlaybackPosition(
     (position + elapsedMillis.coerceAtLeast(0L) * playbackSpeed.coerceAtLeast(0.02f))
         .coerceIn(0.0, maxPosition.coerceAtLeast(0L).toDouble())
 
-internal const val DEFAULT_PLAYBACK_DISCONTINUITY_TOLERANCE_MS = 300L
-internal const val CAST_PLAYBACK_DISCONTINUITY_TOLERANCE_MS = 1_500L
+const val DEFAULT_PLAYBACK_DISCONTINUITY_TOLERANCE_MS = 300L
+const val CAST_PLAYBACK_DISCONTINUITY_TOLERANCE_MS = 1_500L
 
-internal fun isPlaybackPositionDiscontinuity(
+fun isPlaybackPositionDiscontinuity(
     previousPositionMs: Long,
     samplePositionMs: Long,
     elapsedSincePreviousSampleMs: Long,

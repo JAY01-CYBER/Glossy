@@ -5,7 +5,7 @@
  * Some UI stuff inside of this file are using YouLyPlus code under MIT code
  */
 
-package com.jay.glossy.ui.component.metrolistlyrics
+package com.jay.glossy.shared.ui.components.lyrics
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationVector1D
@@ -70,21 +70,21 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.jay.glossy.shared.model.LyricsEntry
 import com.jay.glossy.shared.model.WordTimestamp
-import com.jay.glossy.ui.component.metrolistlyrics.words.LyricsAnimationStyle
-import com.jay.glossy.ui.component.metrolistlyrics.words.WordLevelLyrics
-import com.jay.glossy.ui.component.metrolistlyrics.words.isJoiningScript
-import com.jay.glossy.ui.component.metrolistlyrics.words.isRtlText
-import com.jay.glossy.ui.component.metrolistlyrics.words.isSameLyricsText
-import com.jay.glossy.ui.component.metrolistlyrics.words.measureSyllableRomanizationWidth
-import com.jay.glossy.ui.component.metrolistlyrics.words.rememberFormattedMainText
-import com.jay.glossy.ui.component.metrolistlyrics.words.romanizedSyllableText
-import com.jay.glossy.ui.component.metrolistlyrics.words.withLyricsMotion
+import com.jay.glossy.shared.ui.components.lyrics.words.LyricsAnimationStyle
+import com.jay.glossy.shared.ui.components.lyrics.words.WordLevelLyrics
+import com.jay.glossy.shared.ui.components.lyrics.words.isJoiningScript
+import com.jay.glossy.shared.ui.components.lyrics.words.isRtlText
+import com.jay.glossy.shared.ui.components.lyrics.words.isSameLyricsText
+import com.jay.glossy.shared.ui.components.lyrics.words.measureSyllableRomanizationWidth
+import com.jay.glossy.shared.ui.components.lyrics.words.rememberFormattedMainText
+import com.jay.glossy.shared.ui.components.lyrics.words.romanizedSyllableText
+import com.jay.glossy.shared.ui.components.lyrics.words.withLyricsMotion
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.roundToInt
 
-internal val LYRICS_LINE_HORIZONTAL_PADDING = 12.dp
+val LYRICS_LINE_HORIZONTAL_PADDING = 12.dp
 private const val MULTI_SINGER_PADDING_RATIO = 0.10f
 
 private const val AUTO_SIZE_STEP_SP = 0.25f
@@ -314,11 +314,11 @@ private fun LyricsBgReveal(
     }
 }
 
-internal fun LyricsEntry.hasAnimatedWordTiming(includeRomanization: Boolean): Boolean =
+fun LyricsEntry.hasAnimatedWordTiming(includeRomanization: Boolean): Boolean =
     words.orEmpty().any { !it.isBackground && !it.isLineTimed && it.endTime > it.startTime } ||
         (includeRomanization && romanizedWords.orEmpty().any { !it.isBackground && !it.isLineTimed && it.endTime > it.startTime })
 
-internal fun LyricsEntry.hasTimedRomanization(): Boolean =
+fun LyricsEntry.hasTimedRomanization(): Boolean =
     words?.any { !it.isBackground && !it.isLineTimed } == true &&
         romanizedWords?.any { !it.isBackground && !it.isLineTimed } == true
 
@@ -708,7 +708,7 @@ private class ActiveLinePrep(
     }
 }
 
-internal data class LineLook(
+data class LineLook(
     val alpha: Float,
     val translationAlpha: Float,
     val focusedAlpha: Float,
@@ -719,7 +719,7 @@ internal data class LineLook(
 private const val LINE_VISIBILITY_MS = 250
 
 @Stable
-internal class LineLookState(
+class LineLookState(
     initial: LineLook,
 ) {
     private class Segment(
@@ -773,7 +773,7 @@ internal class LineLookState(
 }
 
 @Composable
-internal fun InlineLyricsLine(
+fun InlineLyricsLine(
     entry: LyricsEntry,
     isActive: Boolean,
     signedDistance: Int = 0,

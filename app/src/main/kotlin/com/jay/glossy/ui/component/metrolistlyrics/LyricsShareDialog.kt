@@ -7,6 +7,9 @@
 
 package com.jay.glossy.ui.component.metrolistlyrics
 
+
+import com.jay.glossy.shared.ui.components.lyrics.*
+import com.jay.glossy.shared.ui.components.lyrics.words.*
 import android.content.ClipData
 import android.content.Context
 import android.content.Intent

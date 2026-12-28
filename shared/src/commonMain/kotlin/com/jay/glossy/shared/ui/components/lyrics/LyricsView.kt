@@ -7,10 +7,8 @@
 
 @file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
 
-package com.jay.glossy.ui.component.metrolistlyrics
+package com.jay.glossy.shared.ui.components.lyrics
 
-import androidx.compose.ui.res.painterResource
-import com.jay.glossy.R
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
@@ -111,15 +109,15 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.jay.glossy.ui.component.metrolistlyrics.LyricsUtils.lyricsPositionForOffset
-import com.jay.glossy.ui.component.metrolistlyrics.LyricsUtils.lyricsSeekPositionForOffset
+import com.jay.glossy.shared.ui.components.lyrics.LyricsUtils.lyricsPositionForOffset
+import com.jay.glossy.shared.ui.components.lyrics.LyricsUtils.lyricsSeekPositionForOffset
 import com.jay.glossy.shared.model.AgentInfo
 import com.jay.glossy.shared.model.LyricsEntry
-import com.jay.glossy.ui.component.metrolistlyrics.LyricsTranslationProgress
+import com.jay.glossy.shared.ui.components.lyrics.LyricsTranslationProgress
 import com.jay.glossy.shared.model.MlxMeta
-import com.jay.glossy.ui.component.metrolistlyrics.words.LocalLyricsAnimationVisible
-import com.jay.glossy.ui.component.metrolistlyrics.words.LyricsAnimationStyle
-import com.jay.glossy.ui.component.metrolistlyrics.words.withLyricsMotion
+import com.jay.glossy.shared.ui.components.lyrics.words.LocalLyricsAnimationVisible
+import com.jay.glossy.shared.ui.components.lyrics.words.LyricsAnimationStyle
+import com.jay.glossy.shared.ui.components.lyrics.words.withLyricsMotion
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -137,7 +135,7 @@ private const val LYRICS_ANCHOR_RATIO = 0.5f
 private const val MAX_PRE_CENTER_STAGGER_LINES = 4
 private const val LYRICS_TEXT_MEASURER_CACHE_SIZE = 384
 private const val PENDING_SEEK_TIMEOUT_MS = 650L
-internal val LocalCompactPlayerLyrics = staticCompositionLocalOf { false }
+val LocalCompactPlayerLyrics = staticCompositionLocalOf { false }
 private val LYRICS_ITEM_GAP_DP = 16.dp
 private val LYRICS_FADE_TOP_DP = 130.dp
 private val LYRICS_FADE_BOTTOM_DP = 160.dp
@@ -224,7 +222,7 @@ private data class ReflowSnapshot(
     val reflowSignal: Long,
 )
 
-internal suspend fun animateLyricsItemAppearance(
+suspend fun animateLyricsItemAppearance(
     alpha: Animatable<Float, AnimationVector1D>,
     manualScrolling: Flow<Boolean>,
 ) {
@@ -241,7 +239,7 @@ internal suspend fun animateLyricsItemAppearance(
 }
 
 @Composable
-internal fun resolveLyricsTextColor(textColor: Color): Color =
+fun resolveLyricsTextColor(textColor: Color): Color =
     if (Settings.shared.lyricsNeutralColor) {
         if (textColor.luminance() > 0.5f) Color.White else Color.Black
     } else {
@@ -1710,7 +1708,7 @@ fun LyricsView(
                 shape = RoundedCornerShape(24.dp),
             ) {
                 Icon(
-                    painter = painterResource(R.drawable.sync),
+                    imageVector = LyricsSyncIcon,
                     contentDescription = null,
                     modifier = Modifier.size(20.dp),
                 )

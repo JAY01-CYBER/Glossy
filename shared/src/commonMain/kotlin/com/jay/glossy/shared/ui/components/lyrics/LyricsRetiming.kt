@@ -5,7 +5,7 @@
  * Some UI stuff inside of this file are using YouLyPlus code under MIT code
  */
 
-package com.jay.glossy.ui.component.metrolistlyrics
+package com.jay.glossy.shared.ui.components.lyrics
 
 import com.jay.glossy.shared.model.LyricsEntry
 import com.jay.glossy.shared.model.WordTimestamp
@@ -13,24 +13,24 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToLong
 
-internal const val SCROLL_LOOK_AHEAD_MIN_MS = 350L
-internal const val SCROLL_LOOK_AHEAD_MAX_MS = 500L
-internal const val SCROLL_ANIMATION_MAX_DURATION_MS = 450L
-internal const val SCROLL_DELAY_INCREMENT_RATIO = 0.1f
-internal const val HIGHLIGHT_LOOK_AHEAD_MS = 190L
+const val SCROLL_LOOK_AHEAD_MIN_MS = 350L
+const val SCROLL_LOOK_AHEAD_MAX_MS = 500L
+const val SCROLL_ANIMATION_MAX_DURATION_MS = 450L
+const val SCROLL_DELAY_INCREMENT_RATIO = 0.1f
+const val HIGHLIGHT_LOOK_AHEAD_MS = 190L
 
-internal const val SCROLL_LEAD_GAP_MIN_MS = 200L
-internal const val SCROLL_LEAD_GAP_MAX_MS = 750L
-internal const val SCROLL_LEAD_MIN_MS = 150L
-internal const val SCROLL_LEAD_MAX_MS = 750L
-internal const val PRE_CENTER_STAGGER_LEAD_MS = 160L
-internal const val SPRING_GAP_MIN_MS = 0L
-internal const val SPRING_GAP_MAX_MS = 2500L
-internal const val SPRING_ZETA_TIGHT_GAP = 0.85f
-internal const val SPRING_ZETA_WIDE_GAP = 0.73f
-internal const val SPRING_ZETA_DEFAULT = 0.78f
-internal const val DEFAULT_SUGGESTED_LINE_OFFSET_MS = -(500L + PRE_CENTER_STAGGER_LEAD_MS)
-internal const val DEFAULT_APPLE_SCROLL_DURATION_MS = 750L
+const val SCROLL_LEAD_GAP_MIN_MS = 200L
+const val SCROLL_LEAD_GAP_MAX_MS = 750L
+const val SCROLL_LEAD_MIN_MS = 150L
+const val SCROLL_LEAD_MAX_MS = 750L
+const val PRE_CENTER_STAGGER_LEAD_MS = 160L
+const val SPRING_GAP_MIN_MS = 0L
+const val SPRING_GAP_MAX_MS = 2500L
+const val SPRING_ZETA_TIGHT_GAP = 0.85f
+const val SPRING_ZETA_WIDE_GAP = 0.73f
+const val SPRING_ZETA_DEFAULT = 0.78f
+const val DEFAULT_SUGGESTED_LINE_OFFSET_MS = -(500L + PRE_CENTER_STAGGER_LEAD_MS)
+const val DEFAULT_APPLE_SCROLL_DURATION_MS = 750L
 private const val POST_LINE_HOLD_MS = 1000L
 private const val LAST_LINE_HOLD_MS = 800L
 private const val BACKWARD_SEEK_THRESHOLD_MS = 80L
@@ -39,14 +39,14 @@ private const val FORWARD_SEEK_THRESHOLD_MS = 1000L
 // Matches the engine's minimum overlap look-ahead; shorter overlaps are timing noise, not shared vocals.
 private const val LINE_OVERLAP_MIN_MS = 250L
 
-internal fun calculateScrollDuration(scrollLookAheadMs: Long): Long = minOf(SCROLL_ANIMATION_MAX_DURATION_MS, scrollLookAheadMs)
+fun calculateScrollDuration(scrollLookAheadMs: Long): Long = minOf(SCROLL_ANIMATION_MAX_DURATION_MS, scrollLookAheadMs)
 
-internal fun calculateScrollDelayIncrement(scrollDurationMs: Long): Float = scrollDurationMs * SCROLL_DELAY_INCREMENT_RATIO
+fun calculateScrollDelayIncrement(scrollDurationMs: Long): Float = scrollDurationMs * SCROLL_DELAY_INCREMENT_RATIO
 
-internal fun calculateAppleScrollDuration(appleScrollDurationMs: Long): Long =
+fun calculateAppleScrollDuration(appleScrollDurationMs: Long): Long =
     (appleScrollDurationMs * 0.65f).roundToLong().coerceIn(SCROLL_LOOK_AHEAD_MIN_MS, SCROLL_LOOK_AHEAD_MAX_MS)
 
-internal fun resolveDynamicSpringZeta(scrollGapT: Float?): Float {
+fun resolveDynamicSpringZeta(scrollGapT: Float?): Float {
     val rawZeta =
         if (scrollGapT != null) {
             SPRING_ZETA_TIGHT_GAP + (SPRING_ZETA_WIDE_GAP - SPRING_ZETA_TIGHT_GAP) * scrollGapT.coerceIn(0f, 1f)
@@ -56,7 +56,7 @@ internal fun resolveDynamicSpringZeta(scrollGapT: Float?): Float {
     return (kotlin.math.round(rawZeta.coerceIn(0.3f, 0.97f) * 50f) / 50f)
 }
 
-internal class LyricsTimelineItem(
+class LyricsTimelineItem(
     val listIndex: Int,
     val lineIndex: Int,
     val afterLineIndex: Int,
@@ -81,7 +81,7 @@ internal class LyricsTimelineItem(
     }
 }
 
-internal data class LyricsSyncSnapshot(
+data class LyricsSyncSnapshot(
     val playbackListIndex: Int,
     val primaryLineIndex: Int,
     val lastActiveGroupEndListIndex: Int,
@@ -103,7 +103,7 @@ private fun LyricsEntry.timelineStartMs(): Long {
     return if (wordsStartMs != Long.MAX_VALUE) min(time, wordsStartMs) else time
 }
 
-internal fun buildLyricsTimelineItems(
+fun buildLyricsTimelineItems(
     processedItems: List<LyricsListItem>,
     lyrics: List<LyricsEntry>,
 ): List<LyricsTimelineItem> {
@@ -229,7 +229,7 @@ internal fun buildLyricsTimelineItems(
     return out
 }
 
-internal fun buildLineLyricsDeadlines(
+fun buildLineLyricsDeadlines(
     items: List<LyricsTimelineItem>,
     lyrics: List<LyricsEntry>,
 ): List<Long> =
@@ -265,7 +265,7 @@ internal fun buildLineLyricsDeadlines(
         }
     }.sorted()
 
-internal class LyricsSyncEngine(
+class LyricsSyncEngine(
     private val items: List<LyricsTimelineItem>,
     private val firstLineListIndex: Int,
     private val activeByRealTiming: Boolean = false,

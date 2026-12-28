@@ -3,7 +3,7 @@
  * Licensed under GPL-3.0 | See git history for contributors
  */
 
-package com.jay.glossy.ui.component.metrolistlyrics
+package com.jay.glossy.shared.ui.components.lyrics
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
@@ -29,7 +29,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.unit.dp
-import com.jay.glossy.ui.component.metrolistlyrics.words.withLyricsMotion
+import com.jay.glossy.shared.ui.components.lyrics.words.withLyricsMotion
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -43,10 +43,10 @@ private const val GAP_ENDED_MS = 800
 private const val GAP_CLOSE_MS = 850L
 private const val PROGRESS_SEMANTICS_STEPS = 100
 
-internal val IntervalIndicatorHeight = 72.dp
+val IntervalIndicatorHeight = 72.dp
 
 @Composable
-internal fun IntervalIndicator(
+fun IntervalIndicator(
     gapStartMs: Long,
     gapEndMs: Long,
     currentPositionMs: () -> Long,

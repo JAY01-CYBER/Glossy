@@ -3,7 +3,7 @@
  * Licensed under GPL-3.0 | See git history for contributors
  */
 
-package com.jay.glossy.ui.component.metrolistlyrics.words
+package com.jay.glossy.shared.ui.components.lyrics.words
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationVector1D
@@ -54,7 +54,7 @@ import com.jay.glossy.shared.model.WordTimestamp
 import kotlin.math.abs
 import kotlin.math.round
 
-internal data class RomanizedWordCluster(
+data class RomanizedWordCluster(
     val wordIndex: Int,
     val startIndex: Int,
     val endIndex: Int,
@@ -82,7 +82,7 @@ internal data class RomanizedWordCluster(
 )
 
 @Composable
-internal fun rememberFormattedMainText(
+fun rememberFormattedMainText(
     mainText: String,
     words: List<WordTimestamp>,
     romanizedWords: List<WordTimestamp>?,
@@ -342,7 +342,7 @@ fun measureSyllableRomanizationWidth(
     return totalWidth
 }
 
-internal fun alignSyllablesForFormatting(
+fun alignSyllablesForFormatting(
     words: List<WordTimestamp>,
     mainText: String,
 ): List<AlignedSyllable> {
@@ -438,7 +438,7 @@ private fun findSafeBreakOffset(
 }
 
 @Composable
-internal fun rememberRomanClusters(
+fun rememberRomanClusters(
     showSyllableRomanization: Boolean,
     alignedSyllables: List<AlignedSyllable>,
     romanizedWords: List<WordTimestamp>?,
@@ -485,7 +485,7 @@ internal fun rememberRomanClusters(
     }
 }
 
-internal class WordLineMetrics(
+class WordLineMetrics(
     textLayoutResult: TextLayoutResult,
 ) {
     val lineCount: Int = textLayoutResult.lineCount
@@ -509,13 +509,13 @@ internal class WordLineMetrics(
     val lineBottoms: FloatArray = FloatArray(lineCount) { i -> textLayoutResult.getLineBottom(i) }
 }
 
-internal class CharPositionMaps(
+class CharPositionMaps(
     val charXMap: FloatArray,
     val romanStartShift: FloatArray,
 )
 
 @Composable
-internal fun rememberCharXMap(
+fun rememberCharXMap(
     mainText: String,
     textLayoutResult: TextLayoutResult,
     lineCount: Int,
@@ -556,7 +556,7 @@ internal fun rememberCharXMap(
     }
 
 /** Text layout and per-character positions shared by the word-synced lyric renderers. */
-internal class WordLineLayout(
+class WordLineLayout(
     val formattedMainText: String,
     val textLayoutResult: TextLayoutResult,
     val metrics: WordLineMetrics,
@@ -569,7 +569,7 @@ internal class WordLineLayout(
 )
 
 @Composable
-internal fun rememberWordLineLayout(
+fun rememberWordLineLayout(
     mainText: String,
     words: List<WordTimestamp>,
     romanizedWords: List<WordTimestamp>?,
@@ -658,7 +658,7 @@ internal fun rememberWordLineLayout(
     )
 }
 
-internal fun buildCharXMap(
+fun buildCharXMap(
     mainText: String,
     textLayoutResult: TextLayoutResult,
     lineIsRtl: BooleanArray,
@@ -680,7 +680,7 @@ internal fun buildCharXMap(
         }
     }
 
-internal fun buildRomanStartShift(
+fun buildRomanStartShift(
     mainText: String,
     charXMap: FloatArray,
     textLayoutResult: TextLayoutResult,
@@ -742,7 +742,7 @@ internal fun buildRomanStartShift(
     return shiftByWordIndex
 }
 
-internal fun calculateGapShift(
+fun calculateGapShift(
     syllableIndex: Int,
     romanStartShift: FloatArray,
 ): Float {
@@ -750,7 +750,7 @@ internal fun calculateGapShift(
     return romanStartShift[syllableIndex]
 }
 
-internal fun buildRomanizedWordClusters(
+fun buildRomanizedWordClusters(
     alignedSyllables: List<AlignedSyllable>,
     romanizedWords: List<WordTimestamp>?,
     romanizedText: String?,
@@ -809,7 +809,7 @@ internal fun buildRomanizedWordClusters(
     return result
 }
 
-internal fun romanizedSyllableText(
+fun romanizedSyllableText(
     word: WordTimestamp,
     hasMainTrailingSpace: Boolean = false,
 ): String {
@@ -819,7 +819,7 @@ internal fun romanizedSyllableText(
     return trimmedEnd + if (word.hasTrailingSpace || hasMainTrailingSpace || hadTrailingSpace) " " else ""
 }
 
-internal fun String.normalizeForComparison(): String {
+fun String.normalizeForComparison(): String {
     val sb = StringBuilder(length)
     var lastWasSpace = true
     for (i in indices) {
@@ -841,7 +841,7 @@ internal fun String.normalizeForComparison(): String {
     return sb.toString()
 }
 
-internal fun isSameLyricsText(
+fun isSameLyricsText(
     a: String?,
     b: String?,
 ): Boolean {
@@ -849,7 +849,7 @@ internal fun isSameLyricsText(
     return a.normalizeForComparison() == b.normalizeForComparison()
 }
 
-internal fun groupRomanClustersByLine(
+fun groupRomanClustersByLine(
     romanClusters: List<RomanizedWordCluster>,
     lineCount: Int,
 ): Array<List<RomanizedWordCluster>> {
@@ -858,7 +858,7 @@ internal fun groupRomanClustersByLine(
     return Array(lineCount) { li -> sorted.filter { it.lineIdx == li } }
 }
 
-internal class RomanLineStatics(
+class RomanLineStatics(
     val clusters: List<RomanizedWordCluster>,
     val drawX: FloatArray,
     val mainStart: FloatArray,
@@ -876,12 +876,12 @@ internal class RomanLineStatics(
     val wipe = WipeResult()
 }
 
-internal class RomanStatics(
+class RomanStatics(
     val lines: Array<RomanLineStatics?>,
     val extraPaddingPx: Float,
 )
 
-internal fun buildRomanStatics(
+fun buildRomanStatics(
     romanLines: Array<List<RomanizedWordCluster>>,
     charXMap: FloatArray,
     mainText: String,
@@ -1005,7 +1005,7 @@ internal fun buildRomanStatics(
     return RomanStatics(lines, extraPaddingPx)
 }
 
-internal fun RomanLineStatics.romanizedWipePosition(mainX: Float): Float {
+fun RomanLineStatics.romanizedWipePosition(mainX: Float): Float {
     if (mainX <= firstMainStart) return mainX - firstMainStart
     if (mainX >= lastMainEnd) return lastRomEnd + (mainX - lastMainEnd)
     for (i in mainStart.indices) {
@@ -1026,7 +1026,7 @@ internal fun RomanLineStatics.romanizedWipePosition(mainX: Float): Float {
     return mainX - firstMainStart
 }
 
-internal fun DrawScope.drawRomanizedWordClusters(
+fun DrawScope.drawRomanizedWordClusters(
     romanStatics: RomanStatics,
     isActiveLine: Boolean,
     activeSylIdx: Int,
@@ -1145,11 +1145,11 @@ internal fun DrawScope.drawRomanizedWordClusters(
     }
 }
 
-internal object FixedMotionDurationScale : MotionDurationScale {
+object FixedMotionDurationScale : MotionDurationScale {
     override val scaleFactor: Float get() = 1f
 }
 
-internal val LyricsClearShadow = Shadow(color = Color.Transparent, offset = Offset.Zero, blurRadius = 0f)
+val LyricsClearShadow = Shadow(color = Color.Transparent, offset = Offset.Zero, blurRadius = 0f)
 
 private val joiningLayerPaint by lazy { Paint() }
 
@@ -1173,7 +1173,7 @@ private fun needsOverlapSafeDraw(
     color: Color?,
 ): Boolean = vc.isJoiningScript && color != null && color.alpha > 0f && color.alpha < OPAQUE_EPS
 
-internal fun DrawScope.drawClusterText(
+fun DrawScope.drawClusterText(
     vc: VisualCluster,
     topLeft: Offset,
     brush: Brush,
@@ -1200,7 +1200,7 @@ internal fun DrawScope.drawClusterText(
     }
 }
 
-internal fun DrawScope.drawClusterBandText(
+fun DrawScope.drawClusterBandText(
     vc: VisualCluster,
     topLeft: Offset,
     bandBrush: Brush,
@@ -1234,7 +1234,7 @@ internal fun DrawScope.drawClusterBandText(
     }
 }
 
-internal fun DrawScope.drawWipeText(
+fun DrawScope.drawWipeText(
     vc: VisualCluster,
     topLeft: Offset,
     isRtlLine: Boolean,
@@ -1309,7 +1309,7 @@ internal fun DrawScope.drawWipeText(
     }
 }
 
-internal class LyricAnimationState {
+class LyricAnimationState {
     val globalX = Animatable(0f)
     val colorState = Animatable(0f)
     val simpleState = Animatable(0f)
@@ -1325,7 +1325,7 @@ internal class LyricAnimationState {
     fun growAnimFor(index: Int): Animatable<Float, AnimationVector1D> = growAnimations.getOrPut(index) { Animatable(0f) }
 }
 
-internal fun finishingLineIndex(
+fun finishingLineIndex(
     curGX: Float,
     lineStarts: FloatArray,
     lineWidths: FloatArray,
@@ -1339,7 +1339,7 @@ internal fun finishingLineIndex(
     return (lineCount - 1).coerceAtLeast(0)
 }
 
-internal fun finishingSylProgress(
+fun finishingSylProgress(
     curGX: Float,
     wipeLineIdx: Int,
     lineStarts: FloatArray,
@@ -1354,12 +1354,12 @@ internal fun finishingSylProgress(
     return initProg + (1f - initProg) * t
 }
 
-internal fun packElevationKey(
+fun packElevationKey(
     isHeavy: Boolean,
     value: Long,
 ): Long = (value shl 1) or (if (isHeavy) 1L else 0L)
 
-internal class VisualCluster(
+class VisualCluster(
     val start: Int,
     val end: Int,
     var lineIdx: Int = 0,
@@ -1381,7 +1381,7 @@ internal class VisualCluster(
     var lastSyllableIndex: Int = syllableIndex,
 )
 
-internal class ClusterMeta(
+class ClusterMeta(
     val start: Int,
     val end: Int,
     val lineIdx: Int,
@@ -1402,24 +1402,24 @@ internal class ClusterMeta(
     var charTranslateYPeak: Float = 0f
 }
 
-internal data class ActiveSylInfo(
+data class ActiveSylInfo(
     val index: Int,
     val lineIdx: Int,
     val isLastOfLine: Boolean,
 )
 
-internal data class AlignedSyllable(
+data class AlignedSyllable(
     val syllable: WordTimestamp,
     val startOffset: Int,
     val endOffset: Int,
 )
 
-internal class SyllableBounds(
+class SyllableBounds(
     val startX: FloatArray,
     val endX: FloatArray,
 )
 
-internal fun buildSyllableBounds(
+fun buildSyllableBounds(
     alignedSyllables: List<AlignedSyllable>,
     charXMap: FloatArray,
     textLayoutResult: TextLayoutResult,
@@ -1453,7 +1453,7 @@ internal fun buildSyllableBounds(
     return SyllableBounds(startX, endX)
 }
 
-internal class ReconstructedWord(
+class ReconstructedWord(
     val startIndex: Int,
     val endIndex: Int,
     val wordStartTimeMs: Long,
@@ -1462,7 +1462,7 @@ internal class ReconstructedWord(
     val syllables: List<AlignedSyllable>,
 )
 
-internal fun reconstructWords(
+fun reconstructWords(
     alignedSyllables: List<AlignedSyllable>,
     formattedMainText: String,
 ): List<ReconstructedWord> {
@@ -1507,7 +1507,7 @@ internal fun reconstructWords(
     return result
 }
 
-internal fun buildInitialClusterMetas(
+fun buildInitialClusterMetas(
     formattedMainText: String,
     textLayoutResult: TextLayoutResult,
     lineIsRtl: BooleanArray,
@@ -1553,7 +1553,7 @@ internal fun buildInitialClusterMetas(
     return metaList
 }
 
-internal fun metasInRange(
+fun metasInRange(
     metaList: List<ClusterMeta>,
     startIdx: Int,
     endIdx: Int,
@@ -1570,7 +1570,7 @@ internal fun metasInRange(
     return metaList.subList(metaLowerBound(startIdx), metaLowerBound(endIdx))
 }
 
-internal fun buildVisualClusters(
+fun buildVisualClusters(
     metaList: List<ClusterMeta>,
     alignedSyllables: List<AlignedSyllable>,
     formattedMainText: String,
@@ -1754,7 +1754,7 @@ internal fun buildVisualClusters(
 }
 
 @Composable
-internal fun rememberActiveSyllableIdxState(
+fun rememberActiveSyllableIdxState(
     alignedSyllables: List<AlignedSyllable>,
     currentPositionProvider: () -> Long,
 ): State<Int> =
@@ -1779,7 +1779,7 @@ internal fun rememberActiveSyllableIdxState(
     }
 
 @Composable
-internal fun rememberActiveSylInfoState(
+fun rememberActiveSylInfoState(
     activeSylIdxState: State<Int>,
     alignedSyllables: List<AlignedSyllable>,
     textLayoutResult: TextLayoutResult,
@@ -1831,7 +1831,7 @@ internal fun rememberActiveSylInfoState(
     }
 
 @Composable
-internal fun rememberActiveSylProgressState(
+fun rememberActiveSylProgressState(
     activeSylIdxState: State<Int>,
     alignedSyllables: List<AlignedSyllable>,
     currentPositionProvider: () -> Long,
@@ -1851,7 +1851,7 @@ internal fun rememberActiveSylProgressState(
         }
     }
 
-internal fun syllableWipePosition(
+fun syllableWipePosition(
     positionMs: Long,
     startMs: Long,
     endMs: Long,
@@ -1864,7 +1864,7 @@ internal fun syllableWipePosition(
 }
 
 @Composable
-internal fun rememberWiperPosition(
+fun rememberWiperPosition(
     animState: LyricAnimationState,
     isActiveLine: Boolean,
     alignedSyllables: List<AlignedSyllable>,
@@ -1955,7 +1955,7 @@ internal fun rememberWiperPosition(
 }
 
 @Composable
-internal fun LaunchLineColorAnimations(
+fun LaunchLineColorAnimations(
     animState: LyricAnimationState,
     isActiveLine: Boolean,
     lineStartTime: Long,
@@ -2002,7 +2002,7 @@ internal fun LaunchLineColorAnimations(
     }
 }
 
-internal fun Modifier.lyricsWordCanvasLayout(
+fun Modifier.lyricsWordCanvasLayout(
     mainText: String,
     textLayoutResult: TextLayoutResult,
     lineCount: Int,
@@ -2041,12 +2041,12 @@ internal fun Modifier.lyricsWordCanvasLayout(
             }
         }
 
-internal fun Char.Companion.toCodePoint(
+fun Char.Companion.toCodePoint(
     high: Char,
     low: Char,
 ): Int = ((high.code - 0xD800) shl 10) + (low.code - 0xDC00) + 0x10000
 
-internal fun String.codePointAt(index: Int): Int {
+fun String.codePointAt(index: Int): Int {
     if (index >= length) return 0
     val high = this[index]
     if (high.isHighSurrogate() && index + 1 < length) {
@@ -2058,7 +2058,7 @@ internal fun String.codePointAt(index: Int): Int {
     return high.code
 }
 
-internal fun isArabic(text: String): Boolean {
+fun isArabic(text: String): Boolean {
     var i = 0
     while (i < text.length) {
         val cp = text.codePointAt(i)
@@ -2070,7 +2070,7 @@ internal fun isArabic(text: String): Boolean {
     return false
 }
 
-internal fun isJoiningScript(text: String): Boolean =
+fun isJoiningScript(text: String): Boolean =
     isArabic(text) ||
         text.any {
             it.category == CharCategory.NON_SPACING_MARK ||
@@ -2079,7 +2079,7 @@ internal fun isJoiningScript(text: String): Boolean =
                 it == '\u200D' || it == '\u200C'
         }
 
-internal fun Char.isBidiOrInvisible(): Boolean =
+fun Char.isBidiOrInvisible(): Boolean =
     when (this) {
         '\u200E', '\u200F', '\u202A', '\u202B', '\u202C', '\u202D', '\u202E',
         '\u2066', '\u2067', '\u2068', '\u2069', '\uFEFF',
@@ -2088,7 +2088,7 @@ internal fun Char.isBidiOrInvisible(): Boolean =
         else -> false
     }
 
-internal fun String.stripBidiControls(): String = filterNot { it.isBidiOrInvisible() }
+fun String.stripBidiControls(): String = filterNot { it.isBidiOrInvisible() }
 
 fun isRtlText(text: String): Boolean {
     var i = 0
@@ -2102,7 +2102,7 @@ fun isRtlText(text: String): Boolean {
     return false
 }
 
-internal class ClusterStatics(
+class ClusterStatics(
     val baseX: FloatArray,
     val baseY: FloatArray,
     val isRtlLine: BooleanArray,
@@ -2114,7 +2114,7 @@ internal class ClusterStatics(
     val pivotY: FloatArray,
 )
 
-internal fun buildClusterStatics(
+fun buildClusterStatics(
     clusters: List<VisualCluster>,
     romanStartShift: FloatArray,
     lineExtraHeight: Float,

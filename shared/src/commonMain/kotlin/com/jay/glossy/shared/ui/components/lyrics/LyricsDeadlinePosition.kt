@@ -3,7 +3,7 @@
  * Licensed under GPL-3.0 | See git history for contributors
  */
 
-package com.jay.glossy.ui.component.metrolistlyrics
+package com.jay.glossy.shared.ui.components.lyrics
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -15,7 +15,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.withFrameNanos
 import com.jay.glossy.shared.model.LyricsEntry
-import com.jay.glossy.ui.component.metrolistlyrics.words.LyricsAnimationStyle
+import com.jay.glossy.shared.ui.components.lyrics.words.LyricsAnimationStyle
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -26,12 +26,12 @@ import kotlin.time.TimeSource
 private const val DEADLINE_FRAME_SYNC_WINDOW_MS = 48L
 private const val DEADLINE_IDLE_POLL_MS = 100L
 
-internal data class LyricsDeadlinePosition(
+data class LyricsDeadlinePosition(
     val positionMs: Long,
     val seekGeneration: Int = 0,
 )
 
-internal class LyricsPlaybackAnchor(
+class LyricsPlaybackAnchor(
     var positionMs: Long,
     var isPlaying: Boolean,
     var playbackSpeed: Float,
@@ -41,7 +41,7 @@ internal class LyricsPlaybackAnchor(
     var needsReseed = false
 }
 
-internal fun nextLyricsDeadlineIndex(
+fun nextLyricsDeadlineIndex(
     deadlines: List<Long>,
     positionMs: Long,
 ): Int {
@@ -49,7 +49,7 @@ internal fun nextLyricsDeadlineIndex(
     return if (index >= 0) index + 1 else -index - 1
 }
 
-internal fun nextLyricsDeadlineDelay(
+fun nextLyricsDeadlineDelay(
     deadlines: List<Long>,
     positionMs: Long,
     playbackSpeed: Float,
@@ -179,7 +179,7 @@ private suspend fun collectDeadlineLyricsPositions(
 }
 
 @Composable
-internal fun rememberDeadlineLyricsPositionState(
+fun rememberDeadlineLyricsPositionState(
     positionFlow: StateFlow<Long>,
     deadlines: List<Long>,
     isPlaying: Boolean,
@@ -269,7 +269,7 @@ internal fun rememberDeadlineLyricsPositionState(
     return position
 }
 
-internal fun buildCaptionLyricsDeadlines(
+fun buildCaptionLyricsDeadlines(
     lyrics: List<LyricsEntry>,
     finalLineDurationMs: Long?,
 ): List<Long> =

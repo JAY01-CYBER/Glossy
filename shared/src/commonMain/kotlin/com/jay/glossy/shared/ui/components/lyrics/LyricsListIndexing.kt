@@ -3,7 +3,7 @@
  * Licensed under GPL-3.0 | See git history for contributors
  */
 
-package com.jay.glossy.ui.component.metrolistlyrics
+package com.jay.glossy.shared.ui.components.lyrics
 
 import com.jay.glossy.shared.model.LyricsEntry
 import com.jay.glossy.shared.model.WordTimestamp
@@ -26,9 +26,9 @@ sealed interface LyricsListItem {
     ) : LyricsListItem
 }
 
-internal const val LYRICS_GAP_MIN_MS = 7000L
-internal const val LYRICS_GAP_START_LAG_MS = 310L
-internal const val LYRICS_GAP_END_LEAD_MS = 800L
+const val LYRICS_GAP_MIN_MS = 7000L
+const val LYRICS_GAP_START_LAG_MS = 310L
+const val LYRICS_GAP_END_LEAD_MS = 800L
 
 private fun WordTimestamp.asBackground() = copy(isBackground = true)
 
@@ -41,13 +41,13 @@ private fun List<WordTimestamp>.withBackgroundPhraseBoundary(): List<WordTimesta
     }
 }
 
-internal fun List<WordTimestamp>.backgroundText(): String? =
+fun List<WordTimestamp>.backgroundText(): String? =
     filter(WordTimestamp::isBackground)
         .joinToString("") { it.text + if (it.hasTrailingSpace) " " else "" }
         .trim()
         .takeIf(String::isNotBlank)
 
-internal fun normalizeBackgroundText(text: String): String =
+fun normalizeBackgroundText(text: String): String =
     text
         .trim()
         .removeSurrounding("(", ")")
@@ -55,7 +55,7 @@ internal fun normalizeBackgroundText(text: String): String =
         .replace(WHITESPACE_REGEX, " ")
         .lowercase()
 
-internal fun combineBackgroundText(parts: List<String?>): String =
+fun combineBackgroundText(parts: List<String?>): String =
     parts
         .filterNotNull()
         .map(String::trim)
@@ -78,7 +78,7 @@ private fun textBackgroundWord(
         )
     }
 
-internal fun mergeBackgroundLyricsEntries(lyrics: List<LyricsEntry>): List<LyricsEntry> {
+fun mergeBackgroundLyricsEntries(lyrics: List<LyricsEntry>): List<LyricsEntry> {
     if (lyrics.none(LyricsEntry::isBackground)) return lyrics
     val displayLines = lyrics.toMutableList()
     lyrics.forEachIndexed { index, background ->
@@ -343,7 +343,7 @@ internal fun mergeBackgroundLyricsEntries(lyrics: List<LyricsEntry>): List<Lyric
     return displayLines
 }
 
-internal fun buildLyricsListItems(
+fun buildLyricsListItems(
     lyrics: List<LyricsEntry>,
     provider: String? = null,
     songwriters: List<String> = emptyList(),

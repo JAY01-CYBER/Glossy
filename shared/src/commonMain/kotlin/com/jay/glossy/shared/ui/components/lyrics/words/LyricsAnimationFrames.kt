@@ -1,4 +1,4 @@
-package com.jay.glossy.ui.component.metrolistlyrics.words
+package com.jay.glossy.shared.ui.components.lyrics.words
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.MonotonicFrameClock
@@ -7,10 +7,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.withFrameNanos
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
-import com.jay.glossy.ui.component.metrolistlyrics.LocalVisualWorkActive
-import com.jay.glossy.ui.component.metrolistlyrics.playbackAnimationDelayMillis
-import com.jay.glossy.ui.component.metrolistlyrics.playbackAnimationOrigin
-import com.jay.glossy.ui.component.metrolistlyrics.pacesLyricsFrames
+import com.jay.glossy.shared.ui.components.lyrics.LocalVisualWorkActive
+import com.jay.glossy.shared.ui.components.lyrics.playbackAnimationDelayMillis
+import com.jay.glossy.shared.ui.components.lyrics.playbackAnimationOrigin
+import com.jay.glossy.shared.ui.components.lyrics.pacesLyricsFrames
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
@@ -20,10 +20,10 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.withContext
 
-internal val LocalLyricsAnimationVisible = compositionLocalOf { true }
+val LocalLyricsAnimationVisible = compositionLocalOf { true }
 
 @Composable
-internal fun rememberLyricsAnimationVisibility(): Flow<Boolean> {
+fun rememberLyricsAnimationVisibility(): Flow<Boolean> {
     val visible = LocalLyricsAnimationVisible.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val windowVisible = LocalVisualWorkActive.current
@@ -34,7 +34,7 @@ internal fun rememberLyricsAnimationVisibility(): Flow<Boolean> {
     }
 }
 
-internal suspend fun animateLyricsFrames(
+suspend fun animateLyricsFrames(
     visibility: Flow<Boolean>,
     shouldAnimate: () -> Boolean = { true },
     onFrame: (Long) -> Unit,
@@ -63,7 +63,7 @@ private class PacedLyricsFrameClock(
     }
 }
 
-internal suspend fun <T> withLyricsMotion(block: suspend CoroutineScope.() -> T): T {
+suspend fun <T> withLyricsMotion(block: suspend CoroutineScope.() -> T): T {
     val clock = currentCoroutineContext()[MonotonicFrameClock]
     val context =
         if (pacesLyricsFrames && clock != null && clock !is PacedLyricsFrameClock) {
