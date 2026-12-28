@@ -93,8 +93,9 @@ object Shazam {
         println("$TAG: $message")
     }
 
-    private fun logW(message: String) {
-        println("$TAG: WARN $message")
+    private fun logW(message: String, throwable: Throwable? = null) {
+        val detail = throwable?.stackTraceToString()?.let { "\n$it" } ?: ""
+        println("$TAG: WARN $message$detail")
     }
 
     /**
@@ -199,7 +200,7 @@ object Shazam {
                     val result = executeRequest(request.signature, request.sampleDurationMs)
                     request.completeWith(result)
                 } catch (e: Exception) {
-                    logW("Request #${request.id} failed in queue processor: ${e.message}")
+                    logW("Request #${request.id} failed in queue processor", e)
                     request.completeWith(Result.failure(e))
                 } finally {
                     activeRequests.update { it - 1 }
@@ -234,7 +235,7 @@ object Shazam {
                 return Result.success(result)
             } catch (e: Exception) {
                 lastException = e
-                logW("Request failed on attempt ${attempt + 1}/$MAX_RETRIES: ${e.message}")
+                logW("Request failed on attempt ${attempt + 1}/$MAX_RETRIES", e)
 
                 if (e.message?.contains("429") == true ||
                     e.message?.contains("Too many requests", ignoreCase = true) == true

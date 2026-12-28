@@ -16,12 +16,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.jay.glossy.shared.SharedPlatform
+import glossy.shared.generated.resources.Res
+import glossy.shared.generated.resources.glossy_app_name
 import com.jay.glossy.ui.component.SeaGlassPanel
 import com.jay.glossy.ui.theme.GlossyColors
 import com.jay.glossy.ui.theme.GlossyPalette
 import com.jay.glossy.ui.theme.LocalGlossyColors
 import com.jay.glossy.ui.theme.glossyDarkColorScheme
 import com.jay.glossy.ui.theme.glossTypography
+import org.jetbrains.compose.resources.stringResource
 
 @Composable
 fun GlossyApp() {
@@ -49,7 +52,7 @@ fun GlossyApp() {
                             horizontalAlignment = Alignment.CenterHorizontally,
                         ) {
                             Text(
-                                text = "Glossy",
+                                text = stringResource(Res.string.glossy_app_name),
                                 style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.SemiBold),
                                 color = GlossyPalette.TextPrimary,
                             )

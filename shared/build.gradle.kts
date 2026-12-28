@@ -13,7 +13,11 @@ kotlin {
 
     androidLibrary {
         namespace = "com.jay.glossy.shared"
-        compileSdk = 37
+        compileSdk {
+            version = release(37) {
+                minorApiLevel = 2
+            }
+        }
         minSdk = 26
         androidResources.enable = true
     }
