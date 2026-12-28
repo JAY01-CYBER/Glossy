@@ -31,6 +31,10 @@ import com.jay.glossy.LocalPlayerConnection
 import com.jay.glossy.R
 import com.jay.glossy.constants.DarkModeKey
 import com.jay.glossy.constants.EnableLyricsTranslationKey
+import com.jay.glossy.constants.TranslateModeKey
+import com.jay.glossy.constants.OpenRouterApiKey
+import com.jay.glossy.constants.DeeplApiKey
+import com.jay.glossy.constants.AiProviderKey
 import com.jay.glossy.constants.GlobalLyricsOffsetMsKey
 import com.jay.glossy.constants.LyricsActiveByRealTimingKey
 import com.jay.glossy.constants.LyricsAlwaysShowBackgroundLinesKey
@@ -114,6 +118,10 @@ fun MetrolistLyricsHost(
     val (progressiveBlur, _) = rememberPreference(LyricsProgressiveBlurKey, false)
     val (plusLighter, _) = rememberPreference(LyricsPlusLighterKey, true)
     val (enableTranslation, _) = rememberPreference(EnableLyricsTranslationKey, false)
+    val (aiProvider, _) = rememberPreference(AiProviderKey, "OpenRouter")
+    val (openRouterApiKey, _) = rememberPreference(OpenRouterApiKey, "")
+    val (deeplApiKey, _) = rememberPreference(DeeplApiKey, "")
+    val (translateMode, _) = rememberPreference(TranslateModeKey, "Literal")
     val (romanizeList, _) = rememberPreference(LyricsRomanizeList, "")
     val (romanizeAsMain, _) = rememberPreference(LyricsRomanizeAsMainKey, false)
     val (romanizeCyrillicByLine, _) = rememberPreference(LyricsRomanizeCyrillicByLineKey, false)
@@ -152,6 +160,8 @@ fun MetrolistLyricsHost(
         Settings.shared.respectAgentPositioning = respectAgentPositioning
         Settings.shared.lyricsShowTranslations = enableTranslation
         Settings.shared.lyricsAiTranslationEnabled = enableTranslation
+        Settings.shared.hasLyricsAiCredentials = if (aiProvider == "DeepL") deeplApiKey.isNotBlank() else openRouterApiKey.isNotBlank()
+        Settings.shared.lyricsAiTranslationMode = translateMode
         Settings.shared.isLyricsRomanizationActive = romanizeList.isNotBlank() && (currentSong?.song?.romanizeLyrics ?: true)
         Settings.shared.lyricsRomanizeAsMain = romanizeAsMain
         Settings.shared.lyricsShowOriginalLyrics = showOriginalLyrics

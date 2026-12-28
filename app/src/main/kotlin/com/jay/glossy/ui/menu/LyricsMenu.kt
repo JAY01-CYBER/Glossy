@@ -76,6 +76,18 @@ import com.jay.glossy.db.entities.SongEntity
 import com.jay.glossy.shared.lyrics.MlxParser
 import com.jay.glossy.shared.ui.components.lyrics.LyricsSearchDialog
 import com.jay.glossy.shared.ui.components.lyrics.LyricsEditorScreen
+import com.jay.glossy.shared.ui.components.lyrics.Settings as SharedLyricsSettings
+import com.jay.glossy.shared.ui.components.lyrics.LyricsTranslationOutcome
+import com.jay.glossy.shared.ui.components.lyrics.LyricsTranslationIcon
+import com.jay.glossy.shared.ui.components.lyrics.LyricsTranslationControl
+import com.jay.glossy.shared.model.LyricsEntry
+import com.jay.glossy.shared.lyrics.LyricsTranslationFailure
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.alpha
+import androidx.compose.runtime.SideEffect
 import com.jay.glossy.shared.ui.components.lyrics.LyricsProviderDialog
 import com.jay.glossy.shared.ui.components.lyrics.SharedLyricsSearchResult
 import com.jay.glossy.db.entities.lyricsClockOffset
@@ -136,6 +148,44 @@ fun LyricsMenu(
     // Observe the authoritative translation-active state from the singleton; this persists
     // correctly across menu open/close cycles and avoids the lyricsProvider() race condition.
     val hasTranslations by LyricsTranslationHelper.hasActiveTranslations.collectAsStateWithLifecycle()
+    val translationStatus by LyricsTranslationHelper.status.collectAsStateWithLifecycle()
+    val isTranslating = translationStatus is LyricsTranslationHelper.TranslationStatus.Translating
+    val translationOutcome = when (translationStatus) {
+        is LyricsTranslationHelper.TranslationStatus.Success -> LyricsTranslationOutcome.Succeeded
+        is LyricsTranslationHelper.TranslationStatus.Error -> LyricsTranslationOutcome.Failed(LyricsTranslationFailure.UNKNOWN)
+        else -> LyricsTranslationOutcome.None
+    }
+    SideEffect {
+        SharedLyricsSettings.shared.hasLyricsAiCredentials = hasApiKey
+        SharedLyricsSettings.shared.lyricsAiTranslationEnabled = hasApiKey
+        SharedLyricsSettings.shared.lyricsShowTranslations = hasTranslations || isTranslating
+        SharedLyricsSettings.shared.lyricsAiTranslationMode = translateMode
+    }
+    val translationEntries = remember(hasTranslations) {
+        if (hasTranslations) listOf(LyricsEntry(time = 0L, text = " ", translatedText = " ")) else emptyList()
+    }
+    val translation = LyricsTranslationControl(
+        lyrics = translationEntries,
+        isTranslating = isTranslating,
+        outcome = translationOutcome,
+        onTranslate = { enabled, retranslate ->
+            if (retranslate) {
+                lyricsProvider()?.let { lyrics ->
+                    val clearedLyrics = LyricsTranslationHelper.clearTranslations(lyrics)
+                    database.query { upsert(clearedLyrics) }
+                }
+                LyricsTranslationHelper.triggerManualTranslation()
+            } else if (enabled) {
+                LyricsTranslationHelper.triggerManualTranslation()
+            } else {
+                lyricsProvider()?.let { lyrics ->
+                    val clearedLyrics = LyricsTranslationHelper.clearTranslations(lyrics)
+                    database.query { upsert(clearedLyrics) }
+                    LyricsTranslationHelper.triggerClearTranslations()
+                }
+            }
+        },
+    )
 
     var showEditDialog by rememberSaveable {
         mutableStateOf(false)
@@ -419,63 +469,60 @@ fun LyricsMenu(
                         add(
                             Material3MenuItemData(
                                 title = { Text(stringResource(R.string.ai_lyrics_translation)) },
-                                icon = {
-                                    Icon(
-                                        painter = painterResource(R.drawable.translate),
-                                        contentDescription = null,
+                                description = {
+                                    Text(
+                                        text = translation.status,
+                                        color = if (translation.failed) MaterialTheme.colorScheme.error else Color.Unspecified,
+                                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                                     )
                                 },
+                                icon = { LyricsTranslationIcon(translation.translating) },
                                 onClick = {
-                                    if (hasTranslations) {
-                                        // Remove translations
-                                        lyricsProvider()?.let { lyrics ->
-                                            val clearedLyrics = LyricsTranslationHelper.clearTranslations(lyrics)
-                                            database.query {
-                                                upsert(clearedLyrics)
-                                            }
-                                            // Resets hasActiveTranslations and clears in-memory translations
-                                            LyricsTranslationHelper.triggerClearTranslations()
-                                        }
-                                    } else {
-                                        // Trigger translation
-                                        LyricsTranslationHelper.triggerManualTranslation()
+                                    if (!translation.needsSetup) {
+                                        translation.setChecked(!translation.checked)
                                     }
                                 },
                                 trailingContent = {
-                                    Switch(
-                                        checked = hasTranslations,
-                                        onCheckedChange = { newCheckedState ->
-                                            if (newCheckedState) {
-                                                // Enable translations – hasActiveTranslations updates when done
-                                                LyricsTranslationHelper.triggerManualTranslation()
-                                            } else {
-                                                // Disable translations – triggerClearTranslations resets hasActiveTranslations
-                                                lyricsProvider()?.let { lyrics ->
-                                                    val clearedLyrics = LyricsTranslationHelper.clearTranslations(lyrics)
-                                                    database.query {
-                                                        upsert(clearedLyrics)
-                                                    }
-                                                    LyricsTranslationHelper.triggerClearTranslations()
-                                                }
+                                    if (!translation.needsSetup) {
+                                        Switch(
+                                            checked = translation.checked,
+                                            onCheckedChange = { translation.setChecked(it) },
+                                            thumbContent = {
+                                                Icon(
+                                                    painter = painterResource(
+                                                        id = if (translation.checked) R.drawable.check else R.drawable.close
+                                                    ),
+                                                    contentDescription = null,
+                                                    modifier = Modifier.size(SwitchDefaults.IconSize)
+                                                )
                                             }
-                                        },
-                                        thumbContent = {
-                                            Icon(
-                                                painter = painterResource(
-                                                    id = if (hasTranslations) R.drawable.check else R.drawable.close
-                                                ),
-                                                contentDescription = null,
-                                                modifier = Modifier.size(SwitchDefaults.IconSize)
-                                            )
-                                        },
-                                        colors = SwitchDefaults.colors(
-                                            uncheckedThumbColor = MaterialTheme.colorScheme.primaryContainer,
-                                            checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
-                                            checkedTrackColor = MaterialTheme.colorScheme.primary
                                         )
-                                    )
+                                    }
                                 }
-                            )
+                            ),
+                            if (translation.offersRetranslation) {
+                                val rowAlpha = if (translation.translating) Modifier.alpha(0.38f) else Modifier
+                                Material3MenuItemData(
+                                    title = { Text("Retranslate lyrics", modifier = rowAlpha) },
+                                    description = {
+                                        Text(
+                                            text = translation.retranslationStatus,
+                                            color = if (translation.retranslationFailed) MaterialTheme.colorScheme.error else Color.Unspecified,
+                                            modifier = rowAlpha,
+                                        )
+                                    },
+                                    icon = {
+                                        Icon(
+                                            painter = painterResource(R.drawable.cached),
+                                            contentDescription = null,
+                                            modifier = rowAlpha,
+                                        )
+                                    },
+                                    onClick = { if (!translation.translating) translation.retranslate() },
+                                )
+                            } else {
+                                null
+                            }
                         )
                     }
                     
