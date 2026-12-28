@@ -686,3 +686,17 @@ object MusicVideoLyricsRetimer {
     const val SCORE_PRECISE_CONFIDENCE = 0.85f
     const val SCORE_MEDIUM_CONFIDENCE = 0.25f
 }
+
+
+internal fun lyricsTimingKind(entries: List<LyricsEntry>): LyricsTimingKind {
+    if (entries.any { entry -> entry.words.orEmpty().any { !it.isLineTimed && it.endTime > it.startTime } }) {
+        return LyricsTimingKind.WORD_SYNCED
+    }
+    val lines = entries.filter { it.text.isNotBlank() || !it.backgroundText.isNullOrBlank() || !it.words.isNullOrEmpty() }
+    val hasLineTiming =
+        if (lines.size == 1) {
+            lines.single().let { it.time > 0L || (it.endTime ?: 0L) > 0L }
+        } else {
+            lines.any { it.time != lines.first().time }
+        }
+    return if (hasLineTiming) LyricsTimingKind.LINE_SYNCED else LyricsTimingKind.UNSYNCED

@@ -1,6 +1,5 @@
 package com.jay.glossy.shared.musicvideo
 
-import com.jay.glossy.shared.model.SongItem
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -199,3 +198,6 @@ private fun findStringValue(
             null
         }
     }
+
+
+internal data class SongItem(val id: String)
