@@ -5,6 +5,9 @@
 
 package com.jay.glossy.ui.component.metrolistlyrics
 
+
+import com.jay.glossy.shared.ui.components.lyrics.*
+import com.jay.glossy.shared.ui.components.lyrics.words.*
 import android.content.Intent
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.fillMaxSize
