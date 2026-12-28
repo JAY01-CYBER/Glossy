@@ -35,3 +35,10 @@ actual fun rememberLyricsPresentationLeadProvider(
     active: Boolean,
     continuous: Boolean,
 ): LyricsPresentationLeadProvider = ZeroLyricsPresentationLeadProvider
+
+actual class LyricsLock actual constructor()
+
+actual fun <T> withLyricsLock(
+    lock: LyricsLock,
+    block: () -> T,
+): T = kotlin.synchronized(lock, block)

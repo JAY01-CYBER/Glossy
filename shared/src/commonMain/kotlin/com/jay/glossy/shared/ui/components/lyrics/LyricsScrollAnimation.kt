@@ -20,8 +20,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.layout.onPlaced
 import com.jay.glossy.shared.ui.components.lyrics.words.withLyricsMotion
-import kotlinx.atomicfu.locks.SynchronizedObject
-import kotlinx.atomicfu.locks.synchronized
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.awaitCancellation
@@ -47,7 +45,7 @@ private const val MIN_FLIP_DISTANCE_PX = 0.5f
 private const val SHIFT_RING = 32
 
 private val springCache = LinkedHashMap<Long, LyPlusSpring>(64)
-private val springCacheLock = SynchronizedObject()
+private val springCacheLock = LyricsLock()
 
 fun lyPlusSpringFor(
     durationMs: Long,
@@ -57,19 +55,21 @@ fun lyPlusSpringFor(
     val clampedZeta = (kotlin.math.round(zeta.coerceIn(0.3f, 0.97f) * 50f) / 50f)
     val zetaKey = (clampedZeta * 100f).roundToInt()
     val cacheKey = (durKey.toLong() shl 16) or (zetaKey.toLong() and 0xFFFFL)
-    synchronized(springCacheLock) {
-        springCache.remove(cacheKey)?.let {
-            springCache[cacheKey] = it
-            return it
-        }
-        if (springCache.size >= 64) {
-            val eldest = springCache.entries.iterator()
-            if (eldest.hasNext()) {
-                val _ = eldest.next()
-                eldest.remove()
+    return withLyricsLock(springCacheLock) {
+        val cached = springCache.remove(cacheKey)
+        if (cached != null) {
+            springCache[cacheKey] = cached
+            cached
+        } else {
+            if (springCache.size >= 64) {
+                val eldest = springCache.entries.iterator()
+                if (eldest.hasNext()) {
+                    eldest.next()
+                    eldest.remove()
+                }
             }
+            LyPlusSpring(durKey.toFloat(), clampedZeta).also { springCache[cacheKey] = it }
         }
-        return LyPlusSpring(durKey.toFloat(), clampedZeta).also { springCache[cacheKey] = it }
     }
 }
 

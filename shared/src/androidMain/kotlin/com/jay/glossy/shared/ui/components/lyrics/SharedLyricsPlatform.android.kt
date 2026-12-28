@@ -271,3 +271,10 @@ private class AndroidLyricsPresentationLeadProvider(
         private const val FRAME_SPAN_SMOOTHING_DIVISOR = 8L
     }
 }
+
+actual class LyricsLock actual constructor()
+
+actual fun <T> withLyricsLock(
+    lock: LyricsLock,
+    block: () -> T,
+): T = kotlin.synchronized(lock, block)

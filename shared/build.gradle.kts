@@ -11,9 +11,13 @@ val innerTubeXVersion = providers.gradleProperty("innerTubeXVersion").get()
 kotlin {
     jvmToolchain(21)
 
-    androidLibrary {
+    android {
         namespace = "com.jay.glossy.shared"
-        compileSdk = 37
+        compileSdk {
+                version = release(37) {
+                    minorApiLevel = 2
+                }
+        }
         minSdk = 26
     }
 

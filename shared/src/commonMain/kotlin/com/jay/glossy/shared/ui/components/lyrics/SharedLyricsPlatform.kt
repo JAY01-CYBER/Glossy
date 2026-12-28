@@ -69,3 +69,10 @@ val LyricsSyncIcon: ImageVector by lazy {
         }
     }.build()
 }
+
+expect class LyricsLock()
+
+expect fun <T> withLyricsLock(
+    lock: LyricsLock,
+    block: () -> T,
+): T
