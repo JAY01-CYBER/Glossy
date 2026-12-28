@@ -200,4 +200,4 @@ private fun findStringValue(
     }
 
 
-internal data class SongItem(val id: String)
+data class SongItem(val id: String)

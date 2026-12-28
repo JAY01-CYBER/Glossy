@@ -700,3 +700,4 @@ internal fun lyricsTimingKind(entries: List<LyricsEntry>): LyricsTimingKind {
             lines.any { it.time != lines.first().time }
         }
     return if (hasLineTiming) LyricsTimingKind.LINE_SYNCED else LyricsTimingKind.UNSYNCED
+}
