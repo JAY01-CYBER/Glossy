@@ -54,6 +54,8 @@ import com.jay.glossy.constants.EnableBetterLyricsKey
 import com.jay.glossy.constants.EnableBiniLyricsKey
 import com.jay.glossy.constants.EnableKugouKey
 import com.jay.glossy.constants.EnableLimusicKey
+import com.jay.glossy.constants.EnableLyprioKey
+import com.jay.glossy.lyrics.LyprioLyricsProvider
 import com.jay.glossy.constants.EnableLrcLibKey
 import com.jay.glossy.constants.EnableLrcredKey
 import com.jay.glossy.constants.EnableLyricsPlus
@@ -87,6 +89,7 @@ fun LyricsSourcesSettingsScreen(
     val (enableBini, onEnableBini) = rememberPreference(EnableBiniLyricsKey, true)
     val (enableSimpMusic, onEnableSimpMusic) = rememberPreference(EnableSimpMusicKey, true)
     val (enableLimusic, onEnableLimusic) = rememberPreference(EnableLimusicKey, true)
+    val (enableLyprio, onEnableLyprio) = rememberPreference(EnableLyprioKey, true)
     val (enableLrcred, onEnableLrcred) = rememberPreference(EnableLrcredKey, true)
     val (enableBetterLyrics, onEnableBetterLyrics) = rememberPreference(EnableBetterLyricsKey, true)
     val (enableLrcLib, onEnableLrcLib) = rememberPreference(EnableLrcLibKey, true)
@@ -114,6 +117,7 @@ fun LyricsSourcesSettingsScreen(
         "BiniLyrics" to (enableBini to onEnableBini),
         "SimpMusic" to (enableSimpMusic to onEnableSimpMusic),
         "Limusic" to (enableLimusic to onEnableLimusic),
+        "Lyprio" to (enableLyprio to onEnableLyprio),
         "Lrcred" to (enableLrcred to onEnableLrcred),
         "BetterLyrics" to (enableBetterLyrics to onEnableBetterLyrics),
         "LrcLib" to (enableLrcLib to onEnableLrcLib),
@@ -127,6 +131,11 @@ fun LyricsSourcesSettingsScreen(
 
     val descriptions = remember {
         mapOf(
+            "Lyprio" to if (LyprioLyricsProvider.isConfigured) {
+                "Multi-source MLX word-synced lyrics (Lyprio)"
+            } else {
+                "Requires LYPRIO_BASE_URL & LYPRIO_HMAC_KEY build secrets"
+            },
             "BetterLyrics" to "Word-synced TTML / MLX lyrics",
             "Paxsenix" to "Apple Music syllable-synced lyrics",
             "LrcLib" to "Community synced & YAML word-synced lyrics",

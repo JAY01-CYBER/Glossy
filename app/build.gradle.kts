@@ -180,6 +180,21 @@ android {
                 .replace("\"", "\\\"")
         buildConfigField("String", "LOSSLESS_SOURCE_URL", "\"$losslessSourceUrl\"")
 
+        val lyprioBaseUrl =
+            (localProperties.getProperty("LYPRIO_BASE_URL") ?: System.getenv("LYPRIO_BASE_URL"))
+                .orEmpty()
+                .trim()
+                .replace("\\", "\\\\")
+                .replace("\"", "\\\"")
+        val lyprioHmacKey =
+            (localProperties.getProperty("LYPRIO_HMAC_KEY") ?: System.getenv("LYPRIO_HMAC_KEY"))
+                .orEmpty()
+                .trim()
+                .replace("\\", "\\\\")
+                .replace("\"", "\\\"")
+        buildConfigField("String", "LYPRIO_BASE_URL", "\"$lyprioBaseUrl\"")
+        buildConfigField("String", "LYPRIO_HMAC_KEY", "\"$lyprioHmacKey\"")
+
         buildConfigField("String", "ARCHITECTURE", "\"universal\"")
         buildConfigField("Long", "DISCORD_APP_ID", "1447278780795064401L")
 

@@ -60,11 +60,16 @@ private const val PROVIDER_NONE = ""
  * was even asked.
  */
 private const val SPOTIFY_PROVIDER_TIMEOUT_MS = 6000L
+private const val LYPRIO_PROVIDER_TIMEOUT_MS = 10000L
 
 /** The leash one provider's lookup runs on. See [SPOTIFY_PROVIDER_TIMEOUT_MS]. */
 private val LyricsProvider.lookupBudgetMs: Long
     get() =
-        if (this is SpotifyLyricsProvider) SPOTIFY_PROVIDER_TIMEOUT_MS else PER_PROVIDER_TIMEOUT_MS
+        when (this) {
+            is LyprioLyricsProvider -> LYPRIO_PROVIDER_TIMEOUT_MS
+            is SpotifyLyricsProvider -> SPOTIFY_PROVIDER_TIMEOUT_MS
+            else -> PER_PROVIDER_TIMEOUT_MS
+        }
 
 /**
  * How long a plain-text answer is held back while the other racing providers get

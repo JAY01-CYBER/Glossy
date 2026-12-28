@@ -49,4 +49,23 @@ object SharedLyricsEngine {
     val paxsenix: PaxsenixLyricsProvider by lazy { PaxsenixLyricsProvider(httpClient) }
     val youtube: YouTubeLyricsProvider by lazy { YouTubeLyricsProvider(youtubeLyricsApi) }
     val youtubeSubtitle: YouTubeSubtitleLyricsProvider by lazy { YouTubeSubtitleLyricsProvider(youtubeLyricsApi) }
+
+    private var lyprioProvider: LyprioLyricsProvider? = null
+
+    val lyprio: LyprioLyricsProvider?
+        get() = lyprioProvider
+
+    fun configureLyprio(
+        baseUrl: String,
+        signingKeyBase64: String,
+        allowInsecureHttp: Boolean = false,
+    ) {
+        lyprioProvider =
+            LyprioLyricsProvider.createOrNull(
+                httpClient = httpClient,
+                baseUrl = baseUrl,
+                signingKeyBase64 = signingKeyBase64,
+                allowInsecureHttp = allowInsecureHttp,
+            )
+    }
 }
