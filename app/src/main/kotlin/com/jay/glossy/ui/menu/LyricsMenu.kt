@@ -149,10 +149,11 @@ fun LyricsMenu(
     // correctly across menu open/close cycles and avoids the lyricsProvider() race condition.
     val hasTranslations by LyricsTranslationHelper.hasActiveTranslations.collectAsStateWithLifecycle()
     val translationStatus by LyricsTranslationHelper.status.collectAsStateWithLifecycle()
+    val lastFailure by LyricsTranslationHelper.lastFailure.collectAsStateWithLifecycle()
     val isTranslating = translationStatus is LyricsTranslationHelper.TranslationStatus.Translating
     val translationOutcome = when (translationStatus) {
         is LyricsTranslationHelper.TranslationStatus.Success -> LyricsTranslationOutcome.Succeeded
-        is LyricsTranslationHelper.TranslationStatus.Error -> LyricsTranslationOutcome.Failed(LyricsTranslationFailure.REQUEST_FAILED)
+        is LyricsTranslationHelper.TranslationStatus.Error -> LyricsTranslationOutcome.Failed(lastFailure ?: LyricsTranslationFailure.REQUEST_FAILED)
         else -> LyricsTranslationOutcome.None
     }
     SideEffect {

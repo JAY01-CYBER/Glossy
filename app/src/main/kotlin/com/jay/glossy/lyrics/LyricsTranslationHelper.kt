@@ -33,9 +33,22 @@ import java.util.concurrent.ConcurrentHashMap
 /**
  * A helper class that provides AI-powered translation for lyrics.
  */
+import com.jay.glossy.shared.lyrics.LyricsTranslationClient
+
+import com.jay.glossy.shared.lyrics.LyricsTranslationFailure
+
+import com.jay.glossy.shared.lyrics.lyricsTranslationFailure
+
+import kotlinx.coroutines.CancellationException
+
+import kotlinx.coroutines.flow.firstOrNull
+
 object LyricsTranslationHelper {
     private val _status = MutableStateFlow<TranslationStatus>(TranslationStatus.Idle)
     val status: StateFlow<TranslationStatus> = _status.asStateFlow()
+    private val kmpClient = LyricsTranslationClient()
+    private val _lastFailure = MutableStateFlow<LyricsTranslationFailure?>(null)
+    val lastFailure: StateFlow<LyricsTranslationFailure?> = _lastFailure.asStateFlow()
 
     private val _hasActiveTranslations = MutableStateFlow(false)
     val hasActiveTranslations: StateFlow<Boolean> = _hasActiveTranslations.asStateFlow()
@@ -216,288 +229,63 @@ object LyricsTranslationHelper {
         songId: String = "",
         database: MusicDatabase? = null,
         systemPrompt: String = "",
-        translationMode: String = "translate",  // "translate", "translate_and_romanise", "romanise_only"
+        translationMode: String = "translate",
     ) {
         translationJob?.cancel()
+        _lastFailure.value = null
         _status.value = TranslationStatus.Translating
 
-        // Clear existing translations to indicate re-translation
         lyrics.forEach { it.translatedTextFlow.value = null }
 
         translationJob =
             scope.launch(Dispatchers.IO) {
                 try {
-                    // Validate inputs
-                    val effectiveApiKey = if (provider == "DeepL") deeplApiKey else apiKey
-                    if (effectiveApiKey.isBlank()) {
-                        _status.value = TranslationStatus.Error(context.getString(com.jay.glossy.R.string.ai_error_api_key_required))
-                        return@launch
-                    }
-
-                    if (lyrics.isEmpty()) {
-                        _status.value = TranslationStatus.Error(context.getString(com.jay.glossy.R.string.ai_error_no_lyrics))
-                        return@launch
-                    }
-
-                    // Filter out empty lines and keep track of their indices
-                    val nonEmptyEntries =
-                        lyrics.mapIndexedNotNull { index, entry ->
-                            if (entry.text.isNotBlank()) index to entry else null
+                    val effectiveMode =
+                        when (translationMode) {
+                            "romanise_only" -> "Romanized"
+                            else -> mode
                         }
-
-                    if (nonEmptyEntries.isEmpty()) {
-                        _status.value = TranslationStatus.Error(context.getString(com.jay.glossy.R.string.ai_error_lyrics_empty))
-                        return@launch
-                    }
-
-                    // Create text from non-empty lines only
-                    val fullText = nonEmptyEntries.joinToString("\n") { it.second.text }
-
-                    // Check cache first
-                    val cacheKey = getCacheKey(fullText, mode, targetLanguage)
-                    val cachedTranslations = translationCache[cacheKey]
-                    if (cachedTranslations != null && cachedTranslations.size >= nonEmptyEntries.size) {
-                        // Use cached translations
-                        nonEmptyEntries.forEachIndexed { idx, (originalIndex, _) ->
-                            if (idx < cachedTranslations.size) {
-                                lyrics[originalIndex].translatedTextFlow.value = cachedTranslations[idx]
-                            }
-                        }
-                        _hasActiveTranslations.value = true
-                        _status.value = TranslationStatus.Success
-
-                        // Persist cached translations to DB so loadTranslationsFromDatabase can't
-                        // overwrite them with a stale empty entity (e.g. after an untranslate race).
-                        if (songId.isNotBlank() && database != null) {
-                            try {
-                                val currentLyrics = database.lyrics(songId).first()
-                                if (currentLyrics != null && currentLyrics.translatedLyrics.isNullOrBlank()) {
-                                    database.query {
-                                        upsert(
-                                            currentLyrics.copy(
-                                                translatedLyrics = cachedTranslations.joinToString("\n"),
-                                                translationLanguage = targetLanguage,
-                                                translationMode = mode,
-                                            ),
-                                        )
-                                    }
-                                    _translationSaved.tryEmit(Unit)
-                                }
-                            } catch (e: Exception) {
-                                Timber.e(e, "Failed to persist cached translations to database")
-                            }
-                        }
-
-                        delay(3000)
-                        if (_status.value is TranslationStatus.Success && isCompositionActive) {
-                            _status.value = TranslationStatus.Idle
-                        }
-                        return@launch
-                    }
-
-                    // Validate language for all modes
-                    if (targetLanguage.isBlank()) {
-                        _status.value = TranslationStatus.Error(context.getString(com.jay.glossy.R.string.ai_error_language_required))
-                        return@launch
-                    }
-
-                    // Convert language code to full language name for better AI understanding
-                    val fullLanguageName =
-                        LanguageCodeToName[targetLanguage]
-                            ?: try {
-                                Locale.forLanguageTag(targetLanguage).displayLanguage.takeIf { it.isNotBlank() && it != targetLanguage }
-                            } catch (e: Exception) {
-                                null
-                            }
-                            ?: targetLanguage
-
-                    // Determine if we need romanisation based on target language script
-                    val needsRomanisation = LanguageToScript.containsKey(targetLanguage)
-
+                    val lines = lyrics.map { it.text }
                     val result =
-                        if (provider == "DeepL") {
-                            Timber.d("Using DeepL for translation")
-                            // DeepL only supports translation mode
-                            DeepLService.translate(
-                                text = fullText,
-                                targetLanguage = targetLanguage,
-                                apiKey = deeplApiKey,
-                                formality = deeplFormality,
-                            )
-                        } else if (provider == "Mistral") {
-                            Timber.d("Using Mistral for translation")
-                            // Use Mistral API directly
-                            MistralService.translate(
-                                text = fullText,
-                                targetLanguage = fullLanguageName,
-                                apiKey = apiKey,
-                                model = model,
-                                mode = mode,
-                                customSystemPrompt = systemPrompt,
-                            )
-                        } else if (useStreaming && provider != "Custom") {
-                            Timber.d("Using streaming for translation with provider: $provider")
-                            // Use streaming for supported providers
-                            var translatedLines: List<String>? = null
-                            var hasError = false
-                            var errorMessage = ""
-                            val contentAccumulator = StringBuilder()
+                        kmpClient.translateLyricsLines(
+                            lines = lines,
+                            provider = provider,
+                            targetLanguage = targetLanguage,
+                            mode = effectiveMode,
+                            apiKey = apiKey,
+                            baseUrl = baseUrl,
+                            model = model,
+                            systemPrompt = systemPrompt,
+                            deepLApiKey = deeplApiKey,
+                            deepLFormality = deeplFormality,
+                        ).getOrThrow()
 
-                            OpenRouterStreamingService
-                                .streamTranslation(
-                                    text = fullText,
-                                    targetLanguage = fullLanguageName,
-                                    apiKey = apiKey,
-                                    baseUrl = baseUrl,
-                                    model = model,
-                                    mode = mode,
-                                    customSystemPrompt = systemPrompt,
-                                ).collect { chunk ->
-                                    Timber.v("Received streaming chunk: $chunk")
-                                    when (chunk) {
-                                        is OpenRouterStreamingService.StreamChunk.Content -> {
-                                            // Accumulate content for progressive parsing
-                                            contentAccumulator.append(chunk.text)
-
-                                            // Try to parse partial content and update UI progressively
-                                            val partialContent = contentAccumulator.toString()
-                                            val partialResult = tryParsePartialTranslation(partialContent, nonEmptyEntries.size)
-                                            if (partialResult.isNotEmpty()) {
-                                                // Update lyrics with partial translations as they become available
-                                                partialResult.forEachIndexed { idx, translation ->
-                                                    if (idx < nonEmptyEntries.size && translation.isNotBlank()) {
-                                                        val originalIndex = nonEmptyEntries[idx].first
-                                                        lyrics[originalIndex].translatedTextFlow.value = translation
-                                                    }
-                                                }
-                                                _status.value = TranslationStatus.Translating
-                                            }
-                                        }
-
-                                        is OpenRouterStreamingService.StreamChunk.Complete -> {
-                                            Timber.d("Streaming complete with ${chunk.translatedLines.size} lines")
-                                            translatedLines = chunk.translatedLines
-                                        }
-
-                                        is OpenRouterStreamingService.StreamChunk.Error -> {
-                                            Timber.e("Streaming error: ${chunk.message}")
-                                            hasError = true
-                                            errorMessage = chunk.message
-                                        }
-                                    }
-                                }
-
-                            Timber.d("Streaming collection complete. hasError=$hasError, translatedLines=${translatedLines?.size}")
-                            if (hasError) {
-                                Result.failure(Exception(errorMessage))
-                            } else if (translatedLines != null) {
-                                Result.success(translatedLines)
-                            } else {
-                                Result.failure(Exception("No translation received"))
-                            }
-                        } else {
-                            Timber.d("Using non-streaming for translation")
-                            // Use non-streaming for Custom provider or when streaming is disabled
-                            OpenRouterService.translate(
-                                text = fullText,
-                                targetLanguage = fullLanguageName,
-                                apiKey = apiKey,
-                                baseUrl = baseUrl,
-                                model = model,
-                                mode = mode,
-                                customSystemPrompt = systemPrompt,
-                            )
-                        }
-
-                    result
-                        .onSuccess { translatedLines ->
-                            // Check if composition is still active before updating state
-                            if (!isCompositionActive) {
-                                return@onSuccess
-                            }
-
-                            // Apply translation mode: translate, translate+romanise, or romanise_only
-                            val finalTranslatedLines = applyTranslationMode(
-                                translatedLines = translatedLines,
-                                targetLanguage = targetLanguage,
-                                mode = translationMode,
-                                originalLines = nonEmptyEntries.map { it.second.text }
-                            )
-
-                            // Cache the translations
-                            val cacheKey = getCacheKey(fullText, mode, targetLanguage)
-                            translationCache[cacheKey] = finalTranslatedLines
-
-                            // Save to database if songId is provided
-                            if (songId.isNotBlank() && database != null) {
-                                try {
-                                    val currentLyrics = database.lyrics(songId).first()
-                                    if (currentLyrics != null) {
-                                        database.query {
-                                            upsert(
-                                                currentLyrics.copy(
-                                                    translatedLyrics = finalTranslatedLines.joinToString("\n"),
-                                                    translationLanguage = targetLanguage,
-                                                    translationMode = translationMode,
-                                                ),
-                                            )
-                                        }
-                                        // Signal that translations have been saved
-                                        _translationSaved.tryEmit(Unit)
-                                    }
-                                } catch (e: Exception) {
-                                    Timber.e(e, "Failed to save translated lyrics to database")
-                                }
-                            }
-
-                            // Map translations back to original non-empty entries only
-                            val expectedCount = nonEmptyEntries.size
-
-                            when {
-                                finalTranslatedLines.size >= expectedCount -> {
-                                    // Perfect match or more - map to non-empty entries
-                                    nonEmptyEntries.forEachIndexed { idx, (originalIndex, _) ->
-                                        lyrics[originalIndex].translatedTextFlow.value = finalTranslatedLines[idx]
-                                    }
-                                    _hasActiveTranslations.value = true
-                                    _status.value = TranslationStatus.Success
-                                }
-
-                                finalTranslatedLines.size < expectedCount -> {
-                                    // Fewer translations than expected - map what we have
-                                    finalTranslatedLines.forEachIndexed { idx, translation ->
-                                        if (idx < nonEmptyEntries.size) {
-                                            val originalIndex = nonEmptyEntries[idx].first
-                                            lyrics[originalIndex].translatedTextFlow.value = translation
-                                        }
-                                    }
-                                    _hasActiveTranslations.value = true
-                                    _status.value = TranslationStatus.Success
-                                }
-                            }
-
-                            // Auto-hide success message after 3 seconds
-                            delay(3000)
-                            if (_status.value is TranslationStatus.Success && isCompositionActive) {
-                                _status.value = TranslationStatus.Idle
-                            }
-                        }
-                        .onFailure { error ->
-                            if (!isCompositionActive) {
-                                return@onFailure
-                            }
-
-                            val errorMessage = error.message ?: context.getString(com.jay.glossy.R.string.ai_error_unknown)
-
-                            // Show error in UI
-                            _status.value = TranslationStatus.Error(errorMessage)
-                        }
-                } catch (e: Exception) {
-                    // Ignore cancellation exceptions or if composition is no longer active
-                    if (e !is kotlinx.coroutines.CancellationException && isCompositionActive) {
-                        val errorMessage = e.message ?: context.getString(com.jay.glossy.R.string.ai_error_translation_failed)
-                        _status.value = TranslationStatus.Error(errorMessage)
+                    val outputLines = result.translatedLines ?: result.romanizedLines ?: emptyList()
+                    lyrics.forEachIndexed { index, entry ->
+                        val translated = outputLines.getOrNull(index)?.takeIf { it.isNotBlank() }
+                        entry.translatedTextFlow.value = translated
                     }
+
+                    val hasAny = outputLines.any { it.isNotBlank() }
+                    _hasActiveTranslations.value = hasAny
+
+                    if (hasAny && songId.isNotBlank() && database != null) {
+                        val existing = database.lyrics(songId).firstOrNull()
+                        if (existing != null) {
+                            database.query {
+                                upsert(existing.copy(translatedLyrics = outputLines.joinToString("\n")))
+                            }
+                        }
+                    }
+
+                    _lastFailure.value = null
+                    _status.value = TranslationStatus.Success
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Throwable) {
+                    val failure = e.lyricsTranslationFailure()
+                    _lastFailure.value = failure
+                    _status.value = TranslationStatus.Error(failure.toUserMessage())
                 }
             }
     }
