@@ -14,6 +14,7 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -222,20 +223,22 @@ fun MetrolistLyricsHost(
         }
     }
 
-    // Smooth StateFlow + direct ExoPlayer positionReader for Metrolist Choreographer sync
+    // Stable 120Hz direct ExoPlayer clock reader (1:1 with Metrolist viewModel::currentPositionMs)
     val songId = mediaMetadata?.id ?: currentSong?.id
-    val positionFlow = remember(songId) {
-        MutableStateFlow(sliderPositionProvider() ?: playerConnection.player.currentPosition)
+    val latestSliderProvider by rememberUpdatedState(sliderPositionProvider)
+    val latestOnUserInteract by rememberUpdatedState(onUserInteract)
+    val positionReader = remember(playerConnection) {
+        { latestSliderProvider() ?: playerConnection.player.currentPosition }
     }
-    val positionReader = remember(playerConnection, sliderPositionProvider) {
-        { sliderPositionProvider() ?: playerConnection.player.currentPosition }
+    val positionFlow = remember(songId) {
+        MutableStateFlow(positionReader())
     }
 
     LaunchedEffect(songId, isPlaying, showLyrics) {
         if (!showLyrics) return@LaunchedEffect
         while (isActive) {
             positionFlow.value = positionReader()
-            delay(if (isPlaying) 100L else 250L)
+            delay(if (isPlaying) 250L else 500L)
         }
     }
 
@@ -245,25 +248,32 @@ fun MetrolistLyricsHost(
     val providerLabel = lyricsEntity?.provider?.takeIf { it.isNotBlank() && it != "Unknown" }
     val noLyricsLabel = stringResource(R.string.lyrics_not_found)
 
+    val onSeekAction = remember(playerConnection) {
+        { targetMs: Long, _: PlaybackSeekSource ->
+            playerConnection.seekTo(targetMs)
+            latestOnUserInteract()
+        }
+    }
+    val providedByFormatter = remember { { provider: String -> "Lyrics provided by $provider" } }
+    val lines = remember(doc) { doc?.lines.orEmpty() }
+    val songwriters = remember(doc) { doc?.song?.songwriters.orEmpty() }
+    val agents = remember(doc) { doc?.agents.orEmpty() }
+
     LyricsView(
         noLyricsText = noLyricsLabel,
         autoScrollText = "Sync",
-        lyricsProvidedBy = { provider -> "Lyrics provided by $provider" },
-        lyrics = doc?.lines.orEmpty(),
-        songwriters = doc?.song?.songwriters.orEmpty(),
-        agents = doc?.agents.orEmpty(),
+        lyricsProvidedBy = providedByFormatter,
+        lyrics = lines,
+        songwriters = songwriters,
+        agents = agents,
         provider = providerLabel,
         lyricsMeta = doc?.meta,
-        currentPosition = positionFlow.value,
         currentPositionFlow = positionFlow,
         positionReader = positionReader,
         playbackSpeed = playbackSpeed,
         timingOffsetMs = songOffsetMs,
         isPlaying = isPlaying,
-        onSeek = { targetMs, _ ->
-            playerConnection.seekTo(targetMs)
-            onUserInteract()
-        },
+        onSeek = onSeekAction,
         modifier = modifier,
         isLoading = isLoading,
         onShareSelection = { selectedText ->

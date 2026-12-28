@@ -407,6 +407,8 @@ fun BottomSheetPlayer(
     }
 
     var sliderPosition by remember { mutableStateOf<Long?>(null) }
+    val currentLyricsSliderPosition by rememberUpdatedState(sliderPosition)
+    val lyricsSliderPositionProvider = remember { { currentLyricsSliderPosition } }
     var lastManualSeekTime by remember { mutableLongStateOf(0L) }
     var gradientColors by remember { mutableStateOf<List<Color>>(emptyList()) }
     val gradientColorsCache = remember { mutableMapOf<String, List<Color>>() }
@@ -1697,7 +1699,7 @@ fun BottomSheetPlayer(
                                     InlineLyricsView(
                                         mediaMetadata = mediaMetadata,
                                         showLyrics = showLyrics,
-                                        positionProvider = { effectivePosition },
+                                        positionProvider = lyricsSliderPositionProvider,
                                     )
                                 } else {
                                         Thumbnail(
@@ -1788,7 +1790,7 @@ fun BottomSheetPlayer(
                                     InlineLyricsView(
                                         mediaMetadata = mediaMetadata,
                                         showLyrics = showLyrics,
-                                        positionProvider = { effectivePosition },
+                                        positionProvider = lyricsSliderPositionProvider,
                                     )
                                 } else {
                                         Thumbnail(
@@ -1884,7 +1886,7 @@ fun BottomSheetPlayer(
 fun InlineLyricsView(
     mediaMetadata: MediaMetadata?,
     showLyrics: Boolean,
-    positionProvider: () -> Long,
+    positionProvider: () -> Long?,
 ) {
     val playerConnection = LocalPlayerConnection.current ?: return
     val currentLyrics by playerConnection.currentLyrics.collectAsStateWithLifecycle(initialValue = null)
@@ -1997,18 +1999,11 @@ fun InlineLyricsView(
                     )
                 }
                 LyricsUiState.LOADED -> {
-                    ProvideTextStyle(
-                        value = MaterialTheme.typography.bodyMedium.copy(
-                            fontSize = 14.sp,
-                            textAlign = TextAlign.Center,
-                        ),
-                    ) {
-                        Lyrics(
-                            sliderPositionProvider = positionProvider,
-                            modifier = Modifier.padding(horizontal = 24.dp),
-                            showLyrics = showLyrics,
-                        )
-                    }
+                    Lyrics(
+                        sliderPositionProvider = positionProvider,
+                        modifier = Modifier.fillMaxSize(),
+                        showLyrics = showLyrics,
+                    )
                 }
             }
         }
