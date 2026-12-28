@@ -68,6 +68,7 @@ import com.jay.glossy.db.entities.LyricsEntity
 import com.jay.glossy.db.entities.SongEntity
 import com.jay.glossy.shared.lyrics.MlxParser
 import com.jay.glossy.ui.component.metrolistlyrics.LyricsSearchDialog
+import com.jay.glossy.ui.component.metrolistlyrics.LyricsEditorScreen
 import com.jay.glossy.ui.component.metrolistlyrics.LyricsProviderDialog
 import com.jay.glossy.db.entities.lyricsClockOffset
 import com.jay.glossy.lyrics.LyricsTranslationHelper
@@ -131,23 +132,28 @@ fun LyricsMenu(
     }
 
     if (showEditDialog) {
-        TextFieldDialog(
-            onDismiss = { showEditDialog = false },
-            icon = { Icon(painter = painterResource(R.drawable.edit), contentDescription = null) },
-            title = { Text(text = mediaMetadataProvider().title) },
-            initialTextFieldValue = TextFieldValue(lyricsProvider()?.lyrics.orEmpty()),
-            singleLine = false,
-            onDone = {
+        val currentMeta = mediaMetadataProvider()
+        LyricsEditorScreen(
+            songId = currentMeta.id,
+            songTitle = currentMeta.title,
+            rawLyrics = lyricsProvider()?.lyrics.orEmpty(),
+            onSave = { editedJson ->
                 database.query {
                     upsert(
                         LyricsEntity(
-                            id = mediaMetadataProvider().id,
-                            lyrics = it,
-                            provider = lyricsProvider()?.provider ?: "Manual",
+                            id = currentMeta.id,
+                            lyrics = editedJson,
+                            provider = "Manual",
                         ),
                     )
                 }
             },
+            onRevert = {
+                showEditDialog = false
+                onDismiss()
+                viewModel.refetchLyrics(currentMeta, lyricsProvider())
+            },
+            onDismiss = { showEditDialog = false },
         )
     }
 
