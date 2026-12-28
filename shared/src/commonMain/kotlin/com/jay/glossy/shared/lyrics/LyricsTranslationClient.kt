@@ -5,9 +5,6 @@
 
 package com.jay.glossy.shared.lyrics
 
-import com.jay.glossy.shared.lyrics.romanizer.LyricsRomanizer
-import com.jay.glossy.shared.youtube.playback.PlaybackEventKind
-import com.jay.glossy.shared.youtube.playback.PlaybackEventLog
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.timeout
 import io.ktor.client.request.HttpRequestBuilder
@@ -43,7 +40,6 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.putJsonObject
-import meow.nyx.glyphmind.LanguageDetector
 import kotlin.random.Random
 import kotlin.time.Clock
 
