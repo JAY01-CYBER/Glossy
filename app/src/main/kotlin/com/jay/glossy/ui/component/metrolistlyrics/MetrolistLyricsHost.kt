@@ -7,6 +7,8 @@ package com.jay.glossy.ui.component.metrolistlyrics
 
 import android.content.Intent
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.Box
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -265,43 +267,71 @@ fun MetrolistLyricsHost(
     val songwriters = remember(doc) { doc?.song?.songwriters.orEmpty() }
     val agents = remember(doc) { doc?.agents.orEmpty() }
 
-    LyricsView(
-        noLyricsText = noLyricsLabel,
-        autoScrollText = "Sync",
-        lyricsProvidedBy = providedByFormatter,
-        lyrics = lines,
-        songwriters = songwriters,
-        agents = agents,
-        provider = providerLabel,
-        lyricsMeta = doc?.meta,
-        currentPositionFlow = positionFlow,
-        positionReader = positionReader,
-        playbackSpeed = playbackSpeed,
-        timingOffsetMs = songOffsetMs,
-        isPlaying = isPlaying,
-        onSeek = onSeekAction,
-        modifier = modifier,
-        isLoading = isLoading,
-        onShareSelection = { selectedText ->
-            val header = buildString {
-                mediaMetadata?.title?.let { append(it) }
-                val artists = mediaMetadata?.artists?.joinToString(", ") { it.name }.orEmpty()
-                if (artists.isNotBlank()) {
-                    if (isNotEmpty()) append(" - ")
-                    append(artists)
+    var shareSelectionText by remember(songId) { mutableStateOf<String?>(null) }
+    val artworkUrl = mediaMetadata?.thumbnailUrl
+
+    Box(modifier = modifier) {
+        if (isArtworkBackground) {
+            LyricsContrastScrim(
+                backgroundColors = listOf(Color.Black),
+                artworkUrl = artworkUrl,
+                artworkScrimAlpha = 0.3f,
+                isLiquid = true,
+                visible = showLyrics,
+                foregroundColor = baseTextColor,
+            )
+        }
+
+        LyricsView(
+            noLyricsText = noLyricsLabel,
+            autoScrollText = "Sync",
+            lyricsProvidedBy = providedByFormatter,
+            lyrics = lines,
+            songwriters = songwriters,
+            agents = agents,
+            provider = providerLabel,
+            lyricsMeta = doc?.meta,
+            currentPositionFlow = positionFlow,
+            positionReader = positionReader,
+            playbackSpeed = playbackSpeed,
+            timingOffsetMs = songOffsetMs,
+            isPlaying = isPlaying,
+            onSeek = onSeekAction,
+            modifier = Modifier.fillMaxSize(),
+            isLoading = isLoading,
+            onShareSelection = { selectedText ->
+                shareSelectionText = selectedText
+            },
+            textColor = baseTextColor,
+            songId = songId,
+            isBuffering = playbackState == Player.STATE_BUFFERING,
+            isVisible = showLyrics,
+            isLiquidBackground = isArtworkBackground,
+        )
+    }
+
+    shareSelectionText?.let { selectedText ->
+        val shareTitle = mediaMetadata?.title.orEmpty()
+        val shareArtist = mediaMetadata?.artists?.joinToString(", ") { it.name }.orEmpty()
+        val shareSongId = songId.orEmpty()
+        LyricsShareDialog(
+            text = selectedText,
+            songId = shareSongId,
+            title = shareTitle,
+            artist = shareArtist,
+            artworkUrl = artworkUrl,
+            isLocal = shareSongId.startsWith("LOCAL_"),
+            onExport = { image ->
+                exportLyricsImageToShareSheet(context, image, shareTitle)
+            },
+            onShareText = { body ->
+                val intent = Intent(Intent.ACTION_SEND).apply {
+                    type = "text/plain"
+                    putExtra(Intent.EXTRA_TEXT, body)
                 }
-            }
-            val shareBody = if (header.isNotBlank()) "$selectedText\n\n— $header" else selectedText
-            val intent = Intent(Intent.ACTION_SEND).apply {
-                type = "text/plain"
-                putExtra(Intent.EXTRA_TEXT, shareBody)
-            }
-            context.startActivity(Intent.createChooser(intent, "Share lyrics"))
-        },
-        textColor = baseTextColor,
-        songId = songId,
-        isBuffering = playbackState == Player.STATE_BUFFERING,
-        isVisible = showLyrics,
-        isLiquidBackground = isArtworkBackground,
-    )
+                context.startActivity(Intent.createChooser(intent, "Share lyrics"))
+            },
+            onDismiss = { shareSelectionText = null },
+        )
+    }
 }
