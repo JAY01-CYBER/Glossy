@@ -111,6 +111,9 @@ fun zoomedLyricsTextSize(
 
 @Stable
 class MetrolistLyricsSettingsState {
+    var hasLyricsAiCredentials: Boolean by mutableStateOf(false)
+    var lyricsAiTranslationMode: String by mutableStateOf("Translation")
+
     var playbackSpeed by mutableFloatStateOf(1f)
     var globalLyricsOffsetMs by mutableIntStateOf(0)
     var lyricsAnimationStyle by mutableStateOf("Apple")

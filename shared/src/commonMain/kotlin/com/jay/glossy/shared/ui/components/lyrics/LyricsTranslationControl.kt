@@ -34,7 +34,7 @@ class LyricsTranslationControl(
     private val settings: MetrolistLyricsSettingsState = Settings.shared,
     private val onTranslate: (enabled: Boolean, retranslate: Boolean) -> Unit,
 ) {
-    private val hasTranslation = lyrics.any { !it.translatedTextFlow.value.isNullOrBlank() }
+    private val hasTranslation = lyrics.any { it.hasTranslation }
     private val aiReady = settings.lyricsAiTranslationEnabled && settings.hasLyricsAiCredentials
     private val shown = settings.lyricsShowTranslations
     private val failureMessage =
@@ -45,7 +45,7 @@ class LyricsTranslationControl(
     val needsSetup: Boolean = !aiReady && !hasTranslation && !isTranslating
 
     private val hasAiRomanization =
-        settings.lyricsAiTranslationMode == "Romanized" && lyrics.any { !it.romanizedTextFlow.value.isNullOrBlank() }
+        settings.lyricsAiTranslationMode == "Romanized" && lyrics.any { !it.romanizedText.isNullOrBlank() }
     val offersRetranslation: Boolean = aiReady && ((shown && hasTranslation) || hasAiRomanization)
     val failed: Boolean = failureMessage != null && !hasTranslation
     val retranslationFailed: Boolean = failureMessage != null && hasTranslation
