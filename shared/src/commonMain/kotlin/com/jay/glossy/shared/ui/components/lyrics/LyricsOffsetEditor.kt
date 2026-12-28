@@ -3,11 +3,9 @@
  * Licensed under GPL-3.0 | See git history for contributors
  */
 
-package com.jay.glossy.ui.component.metrolistlyrics
+package com.jay.glossy.shared.ui.components.lyrics
 
 
-import com.jay.glossy.shared.ui.components.lyrics.*
-import com.jay.glossy.shared.ui.components.lyrics.words.*
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -38,15 +36,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import com.jay.glossy.R
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -61,7 +56,7 @@ fun LyricsOffsetEditor(
     onDone: (() -> Unit)?,
     modifier: Modifier = Modifier,
     contentColor: Color = MaterialTheme.colorScheme.onSurface,
-    title: String = stringResource(R.string.lyrics_offset),
+    title: String = "Lyrics offset",
     sliderColors: SliderColors =
         SliderDefaults.colors(
             thumbColor = contentColor,
@@ -113,7 +108,7 @@ fun LyricsOffsetEditor(
                 enabled = offsetMs != 0,
             ) {
                 Icon(
-                    painter = painterResource(R.drawable.replay),
+                    imageVector = SharedLyricsIcons.Replay,
                     contentDescription = "Reset",
                     tint = contentColor.copy(alpha = if (offsetMs != 0) 1f else 0.38f),
                 )
@@ -128,7 +123,7 @@ fun LyricsOffsetEditor(
                     colors = buttonColors,
                 ) {
                     Icon(
-                        painter = painterResource(R.drawable.check),
+                        imageVector = SharedLyricsIcons.Check,
                         contentDescription = "Done",
                     )
                 }
@@ -146,7 +141,7 @@ fun LyricsOffsetEditor(
                 modifier = Modifier.size(56.dp),
             ) {
                 Icon(
-                    painter = painterResource(R.drawable.remove),
+                    imageVector = SharedLyricsIcons.Remove,
                     contentDescription = "Decrease offset by $OFFSET_STEP_MS ms",
                 )
             }
@@ -220,7 +215,7 @@ fun LyricsOffsetEditor(
                 modifier = Modifier.size(56.dp),
             ) {
                 Icon(
-                    painter = painterResource(R.drawable.add),
+                    imageVector = SharedLyricsIcons.Add,
                     contentDescription = "Increase offset by $OFFSET_STEP_MS ms",
                 )
             }

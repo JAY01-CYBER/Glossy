@@ -181,4 +181,34 @@ object SharedLyricsIcons {
             close()
         }
     }
+
+    val Add: ImageVector by lazy {
+        simpleIcon("Add") {
+            moveTo(19f, 13f)
+            horizontalLineToRelative(-6f)
+            verticalLineToRelative(6f)
+            horizontalLineToRelative(-2f)
+            verticalLineToRelative(-6f)
+            horizontalLineTo(5f)
+            verticalLineToRelative(-2f)
+            horizontalLineToRelative(6f)
+            verticalLineTo(5f)
+            horizontalLineToRelative(2f)
+            verticalLineToRelative(6f)
+            horizontalLineToRelative(6f)
+            verticalLineToRelative(2f)
+            close()
+        }
+    }
+
+    val Remove: ImageVector by lazy {
+        simpleIcon("Remove") {
+            moveTo(19f, 13f)
+            horizontalLineTo(5f)
+            verticalLineToRelative(-2f)
+            horizontalLineToRelative(14f)
+            verticalLineToRelative(2f)
+            close()
+        }
+    }
 }
