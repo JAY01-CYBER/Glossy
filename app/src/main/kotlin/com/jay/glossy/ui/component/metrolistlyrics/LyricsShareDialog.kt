@@ -148,14 +148,11 @@ fun LyricsShareDialog(
         buildString {
             append(text)
             if (title.isNotBlank() || artist.isNotBlank()) {
-                append("
-
-— ")
+                append("\n\n— ")
                 append(listOf(title, artist).filter(String::isNotBlank).joinToString(" - "))
             }
             if (!shareUrl.isNullOrBlank()) {
-                append("
-")
+                append("\n")
                 append(shareUrl)
             }
         }
