@@ -342,7 +342,7 @@ constructor(
         }
 
         try {
-            val preferWordSynced = context.dataStore[PreferWordSyncedLyricsKey] ?: true
+            val preferWordSynced = context.dataStore.data.first()[PreferWordSyncedLyricsKey] ?: true
             // Rank here is the provider's position in the user's priority list.
             val rank = providers.withIndex().associate { (index, provider) -> provider.name to index }
             var bestWordSynced: Pair<Int, LyricsWithProvider>? = null
