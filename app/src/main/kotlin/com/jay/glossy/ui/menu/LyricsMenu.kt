@@ -66,6 +66,8 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.jay.glossy.LocalDatabase
 import com.jay.glossy.db.entities.LyricsEntity
 import com.jay.glossy.db.entities.SongEntity
+import com.jay.glossy.shared.lyrics.MlxParser
+import com.jay.glossy.db.entities.lyricsClockOffset
 import com.jay.glossy.lyrics.LyricsTranslationHelper
 import com.jay.glossy.lyrics.LyricsUtils
 import com.jay.glossy.lyrics.lyricsTextLooksSynced
@@ -371,7 +373,7 @@ fun LyricsMenu(
     var showRomanization by rememberSaveable { mutableStateOf(false) }
     var isChecked by remember { mutableStateOf(songProvider()?.romanizeLyrics ?: true) }
 
-    var lyricsOffset by rememberSaveable { mutableIntStateOf(songProvider()?.lyricsOffset ?: 0) }
+    var lyricsOffset by rememberSaveable { mutableIntStateOf(songProvider()?.lyricsClockOffset ?: 0) }
 
     // Sync isChecked with song changes
     LaunchedEffect(songProvider()) {
@@ -379,7 +381,7 @@ fun LyricsMenu(
     }
 
     LaunchedEffect(songProvider()) {
-        lyricsOffset = songProvider()?.lyricsOffset ?: 0
+        lyricsOffset = songProvider()?.lyricsClockOffset ?: 0
     }
 
     val configuration = LocalConfiguration.current
@@ -452,8 +454,15 @@ fun LyricsMenu(
                             text = stringResource(R.string.copy),
                             onClick = {
                                 lyricsProvider()?.lyrics?.let { lyrics ->
+                                    val parsed =
+                                        runCatching { MlxParser.parse(lyrics).lines }
+                                            .getOrNull()
+                                            ?.mapNotNull { it.text.trim().takeIf(String::isNotBlank) }
+                                            .orEmpty()
                                     val plainLyrics =
-                                        if (lyricsTextLooksSynced(lyrics)) {
+                                        if (parsed.isNotEmpty()) {
+                                            parsed.joinToString("\n")
+                                        } else if (lyricsTextLooksSynced(lyrics)) {
                                             LyricsUtils.parseLyrics(lyrics)
                                                 .joinToString("\n") { it.text }
                                         } else {
