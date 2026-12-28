@@ -10,7 +10,6 @@ import java.util.Locale
 
 object LyricsProviderRegistry {
     private val providerMap = mapOf(
-        "Lyprio" to LyprioLyricsProvider,
         "Spotify" to SpotifyLyricsProvider,
         "BetterLyrics" to BetterLyricsProvider,
         "Paxsenix" to PaxsenixLyricsProvider,
@@ -72,7 +71,6 @@ object LyricsProviderRegistry {
      * already provide.
      */
     fun getDefaultProviderOrder(): List<String> = listOf(
-        "Lyprio",
         "Lrcred",
         "LrcLib",
         "BetterLyrics",
