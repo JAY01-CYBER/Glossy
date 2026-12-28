@@ -3,44 +3,71 @@
  * Licensed under GPL-3.0 | See git history for contributors
  */
 
-package com.jay.glossy.ui.component.metrolistlyrics
+package com.jay.glossy.shared.ui.components.lyrics
 
 
-import com.jay.glossy.shared.ui.components.lyrics.*
-import com.jay.glossy.shared.ui.components.lyrics.words.*
-import android.graphics.Bitmap
-import android.graphics.Color as AndroidColor
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.text.style.TextAlign
-import androidx.palette.graphics.Palette
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
-internal fun lyricsArtworkPalette(pixels: IntArray): List<Color> {
-    if (pixels.isEmpty()) return emptyList()
-    val side = kotlin.math.sqrt(pixels.size.toDouble()).toInt().coerceAtLeast(1)
-    val bmp = Bitmap.createBitmap(pixels, side, side, Bitmap.Config.ARGB_8888)
-    return try {
-        val hsv = FloatArray(3)
-        Palette
-            .from(bmp)
-            .maximumColorCount(16)
-            .generate()
-            .swatches
-            .sortedByDescending { it.population }
-            .map { Color(it.rgb) }
-            .filter { color ->
-                AndroidColor.colorToHSV(color.toArgb(), hsv)
-                hsv[1] > 0.2f
-            }
-            .take(5)
-    } finally {
-        bmp.recycle()
-    }
+fun rgbToHsv(argb: Int): FloatArray {
+    val r = ((argb ushr 16) and 0xFF) / 255f
+    val g = ((argb ushr 8) and 0xFF) / 255f
+    val b = (argb and 0xFF) / 255f
+    val max = maxOf(r, g, b)
+    val min = minOf(r, g, b)
+    val delta = max - min
+    val h =
+        when {
+            delta == 0f -> 0f
+            max == r -> 60f * (((g - b) / delta) % 6f)
+            max == g -> 60f * (((b - r) / delta) + 2f)
+            else -> 60f * (((r - g) / delta) + 4f)
+        }.let { if (it < 0f) it + 360f else it }
+    val s = if (max == 0f) 0f else delta / max
+    return floatArrayOf(h, s, max)
 }
 
-internal fun blurLyricsArtwork(
+fun hsvToColor(h: Float, s: Float, v: Float): Color {
+    val hue = ((h % 360f) + 360f) % 360f
+    val c = v * s
+    val x = c * (1f - kotlin.math.abs((hue / 60f) % 2f - 1f))
+    val m = v - c
+    val (r, g, b) =
+        when {
+            hue < 60f -> Triple(c, x, 0f)
+            hue < 120f -> Triple(x, c, 0f)
+            hue < 180f -> Triple(0f, c, x)
+            hue < 240f -> Triple(0f, x, c)
+            hue < 300f -> Triple(x, 0f, c)
+            else -> Triple(c, 0f, x)
+        }
+    return Color((r + m).coerceIn(0f, 1f), (g + m).coerceIn(0f, 1f), (b + m).coerceIn(0f, 1f), 1f)
+}
+
+fun lyricsArtworkPalette(pixels: IntArray): List<Color> {
+    if (pixels.isEmpty()) return emptyList()
+    val buckets = HashMap<Int, Int>()
+    for (pixel in pixels) {
+        val alpha = (pixel ushr 24) and 0xFF
+        if (alpha < 128) continue
+        val hsv = rgbToHsv(pixel)
+        if (hsv[1] <= 0.2f || hsv[2] < 0.12f) continue
+        val r = (pixel ushr 16) and 0xE0
+        val g = (pixel ushr 8) and 0xE0
+        val b = pixel and 0xE0
+        val key = (0xFF shl 24) or (r shl 16) or (g shl 8) or b
+        buckets[key] = (buckets[key] ?: 0) + 1
+    }
+    return buckets.entries
+        .sortedByDescending { it.value }
+        .take(5)
+        .map { Color(it.key) }
+}
+
+fun blurLyricsArtwork(
     pixels: IntArray,
     width: Int,
     height: Int,
@@ -72,7 +99,7 @@ internal fun blurLyricsArtwork(
     return source
 }
 
-internal data class LyricsImageLayout(
+data class LyricsImageLayout(
     val contentScale: Float,
     val story: Boolean = false,
 ) {
@@ -101,17 +128,17 @@ internal data class LyricsImageLayout(
     val lyricsHeight = footerTop - 10f * contentScale - lyricsTop
 }
 
-internal fun lyricsImageLayout(
+fun lyricsImageLayout(
     contentScale: Float,
     story: Boolean = false,
 ): LyricsImageLayout = LyricsImageLayout(contentScale.coerceIn(0.6f, 1.35f), story)
 
-internal data class LyricsTextFit(
+data class LyricsTextFit(
     val fontSize: Float,
     val drawScale: Float,
 )
 
-internal fun fitLyricsImageText(
+fun fitLyricsImageText(
     height: Float,
     textScale: Float,
     maxFontSize: Float = 50f,
@@ -142,7 +169,7 @@ private data class StoredLyricsImageStyle(
     val contentScale: Float,
 )
 
-internal fun LyricsImageStyle.encodeForStorage(): String =
+fun LyricsImageStyle.encodeForStorage(): String =
     Json.encodeToString(
         StoredLyricsImageStyle.serializer(),
         StoredLyricsImageStyle(
@@ -155,7 +182,7 @@ internal fun LyricsImageStyle.encodeForStorage(): String =
         ),
     )
 
-internal fun decodeLyricsImageStyle(
+fun decodeLyricsImageStyle(
     stored: String,
     alignment: TextAlign,
 ): LyricsImageStyle =

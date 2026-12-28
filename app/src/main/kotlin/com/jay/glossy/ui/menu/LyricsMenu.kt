@@ -65,6 +65,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import com.jay.glossy.LocalDatabase
+import com.jay.glossy.LocalPlayerConnection
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
@@ -73,9 +74,10 @@ import coil3.compose.AsyncImage
 import com.jay.glossy.db.entities.LyricsEntity
 import com.jay.glossy.db.entities.SongEntity
 import com.jay.glossy.shared.lyrics.MlxParser
-import com.jay.glossy.ui.component.metrolistlyrics.LyricsSearchDialog
-import com.jay.glossy.ui.component.metrolistlyrics.LyricsEditorScreen
-import com.jay.glossy.ui.component.metrolistlyrics.LyricsProviderDialog
+import com.jay.glossy.shared.ui.components.lyrics.LyricsSearchDialog
+import com.jay.glossy.shared.ui.components.lyrics.LyricsEditorScreen
+import com.jay.glossy.shared.ui.components.lyrics.LyricsProviderDialog
+import com.jay.glossy.shared.ui.components.lyrics.SharedLyricsSearchResult
 import com.jay.glossy.db.entities.lyricsClockOffset
 import com.jay.glossy.lyrics.LyricsTranslationHelper
 import com.jay.glossy.lyrics.LyricsUtils
@@ -115,6 +117,7 @@ fun LyricsMenu(
 ) {
     val context = LocalContext.current
     val database = LocalDatabase.current
+    val playerConnection = LocalPlayerConnection.current
     val navController = LocalNavController.current
     
     val openRouterApiKey by rememberPreference(OpenRouterApiKey, "")
@@ -144,6 +147,12 @@ fun LyricsMenu(
             songId = currentMeta.id,
             songTitle = currentMeta.title,
             rawLyrics = lyricsProvider()?.lyrics.orEmpty(),
+            currentPositionMs = { playerConnection?.player?.currentPosition ?: 0L },
+            onCopyToClipboard = { json ->
+                val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                clipboard.setPrimaryClip(ClipData.newPlainText("MLX Lyrics", json))
+                Toast.makeText(context, R.string.copied_to_clipboard, Toast.LENGTH_SHORT).show()
+            },
             onSave = { editedJson ->
                 database.query {
                     upsert(
@@ -225,7 +234,7 @@ fun LyricsMenu(
         val isLoading by viewModel.isLoading.collectAsStateWithLifecycle()
 
         LyricsProviderDialog(
-            results = results,
+            results = results.map { SharedLyricsSearchResult(it.providerName, it.lyrics) },
             isLoading = isLoading,
             fallbackTitle = lastSearchTitle,
             fallbackArtist = lastSearchArtist,

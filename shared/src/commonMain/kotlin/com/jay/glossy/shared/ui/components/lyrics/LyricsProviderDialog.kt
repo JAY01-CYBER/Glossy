@@ -3,11 +3,8 @@
  * Licensed under GPL-3.0 | See git history for contributors
  */
 
-package com.jay.glossy.ui.component.metrolistlyrics
+package com.jay.glossy.shared.ui.components.lyrics
 
-
-import com.jay.glossy.shared.ui.components.lyrics.*
-import com.jay.glossy.shared.ui.components.lyrics.words.*
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
@@ -44,22 +41,24 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
-import com.jay.glossy.R
-import com.jay.glossy.lyrics.LyricsResult
 import com.jay.glossy.shared.lyrics.MlxParser
 import com.jay.glossy.shared.model.LyricsTimingKind
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
+data class SharedLyricsSearchResult(
+    val providerName: String,
+    val lyrics: String,
+)
+
 private data class ParsedProviderResult(
-    val result: LyricsResult,
+    val result: SharedLyricsSearchResult,
     val groupKey: String,
     val displayTitle: String,
     val durationMs: Long?,
@@ -73,7 +72,7 @@ private data class ProviderGroup(
 )
 
 private fun parseProviderResult(
-    result: LyricsResult,
+    result: SharedLyricsSearchResult,
     fallbackTitle: String,
     fallbackArtist: String,
 ): ParsedProviderResult {
@@ -81,21 +80,13 @@ private fun parseProviderResult(
     val doc = runCatching { MlxParser.parse(result.lyrics) }.getOrNull()
     val lines = doc?.lines.orEmpty()
     val timingKind =
-        if (lines.isNotEmpty()) {
-            lyricsTimingKind(lines)
-        } else {
-            LyricsTimingKind.UNSYNCED
-        }
+        if (lines.isNotEmpty()) lyricsTimingKind(lines) else LyricsTimingKind.UNSYNCED
     val previewLines =
         lines
             .mapNotNull { it.text.trim().takeIf(String::isNotBlank) }
             .take(40)
     val preview =
-        if (previewLines.isNotEmpty()) {
-            previewLines.joinToString("\n")
-        } else {
-            result.lyrics.trim()
-        }
+        if (previewLines.isNotEmpty()) previewLines.joinToString("\n") else result.lyrics.trim()
     val header =
         listOfNotNull(
             doc?.song?.title?.takeIf(String::isNotBlank) ?: fallbackTitle.takeIf(String::isNotBlank),
@@ -124,7 +115,7 @@ private fun formatProviderDurationMs(durationMs: Long): String {
     val totalSeconds = (durationMs / 1000L).coerceAtLeast(0L)
     val minutes = totalSeconds / 60L
     val seconds = totalSeconds % 60L
-    return "%d:%02d".format(minutes, seconds)
+    return "$minutes:${seconds.toString().padStart(2, '0')}"
 }
 
 private fun groupedShape(index: Int, count: Int): RoundedCornerShape =
@@ -137,14 +128,14 @@ private fun groupedShape(index: Int, count: Int): RoundedCornerShape =
 
 @Composable
 fun LyricsProviderDialog(
-    results: List<LyricsResult>,
+    results: List<SharedLyricsSearchResult>,
     isLoading: Boolean,
     fallbackTitle: String,
     fallbackArtist: String,
     noResultsText: String,
     onCancel: () -> Unit,
     onDismiss: () -> Unit,
-    onSelect: (LyricsResult) -> Unit,
+    onSelect: (SharedLyricsSearchResult) -> Unit,
 ) {
     DisposableEffect(Unit) { onDispose { onCancel() } }
 
@@ -186,7 +177,7 @@ fun LyricsProviderDialog(
                 )
                 IconButton(onClick = dismiss) {
                     Icon(
-                        painter = painterResource(R.drawable.close),
+                        imageVector = SharedLyricsIcons.Close,
                         contentDescription = "Close",
                     )
                 }
@@ -229,11 +220,7 @@ fun LyricsProviderDialog(
                                 }
                                 .joinToString(" · ") { timingKindLabel(it) }
                         val subtitle =
-                            if (group.results.size > 1) {
-                                "$timingSummary · ${group.results.size} versions"
-                            } else {
-                                timingSummary
-                            }
+                            if (group.results.size > 1) "$timingSummary · ${group.results.size} versions" else timingSummary
 
                         Surface(
                             shape = groupedShape(index, groups.size),
@@ -384,7 +371,7 @@ private fun ExpandButton(
         modifier = Modifier.semantics { stateDescription = state },
     ) {
         Icon(
-            painter = painterResource(if (expanded) R.drawable.expand_less else R.drawable.expand_more),
+            imageVector = if (expanded) SharedLyricsIcons.ExpandLess else SharedLyricsIcons.ExpandMore,
             contentDescription = if (expanded) "Collapse" else "Expand",
         )
     }

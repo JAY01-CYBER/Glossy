@@ -3,12 +3,9 @@
  * Licensed under GPL-3.0 | See git history for contributors
  */
 
-package com.jay.glossy.ui.component.metrolistlyrics
+package com.jay.glossy.shared.ui.components.lyrics
 
 
-import com.jay.glossy.shared.ui.components.lyrics.*
-import com.jay.glossy.shared.ui.components.lyrics.words.*
-import android.graphics.Color as AndroidColor
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.RoundRect
@@ -45,9 +42,9 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.sp
 
-internal enum class LyricsImageBackground { SOLID, BLUR, GRADIENT }
+enum class LyricsImageBackground { SOLID, BLUR, GRADIENT }
 
-internal data class LyricsImageStyle(
+data class LyricsImageStyle(
     val background: LyricsImageBackground = LyricsImageBackground.SOLID,
     val backgroundColor: Color = Color(0xFF242424),
     val textColor: Color = Color.White,
@@ -58,11 +55,10 @@ internal data class LyricsImageStyle(
 )
 
 private fun lyricsGradientColors(baseColor: Color): List<Color> {
-    val hsv = FloatArray(3)
-    AndroidColor.colorToHSV(baseColor.toArgb(), hsv)
-    val top = Color(AndroidColor.HSVToColor(floatArrayOf(hsv[0], (hsv[1] * 0.9f).coerceIn(0.2f, 0.85f), (hsv[2] * 0.55f).coerceIn(0.18f, 0.45f))))
-    val mid = Color(AndroidColor.HSVToColor(floatArrayOf((hsv[0] + 12f) % 360f, (hsv[1] * 0.85f).coerceIn(0.18f, 0.8f), (hsv[2] * 0.32f).coerceIn(0.10f, 0.28f))))
-    val bottom = Color(AndroidColor.HSVToColor(floatArrayOf((hsv[0] + 24f) % 360f, (hsv[1] * 0.75f).coerceIn(0.12f, 0.7f), (hsv[2] * 0.16f).coerceIn(0.06f, 0.16f))))
+    val hsv = rgbToHsv(baseColor.toArgb())
+    val top = hsvToColor(hsv[0], (hsv[1] * 0.9f).coerceIn(0.2f, 0.85f), (hsv[2] * 0.55f).coerceIn(0.16f, 0.46f))
+    val mid = hsvToColor((hsv[0] + 12f) % 360f, (hsv[1] * 0.85f).coerceIn(0.18f, 0.78f), (hsv[2] * 0.36f).coerceIn(0.11f, 0.34f))
+    val bottom = hsvToColor((hsv[0] + 24f) % 360f, (hsv[1] * 0.75f).coerceIn(0.12f, 0.65f), (hsv[2] * 0.22f).coerceIn(0.06f, 0.22f))
     return listOf(top, mid, bottom)
 }
 
@@ -82,7 +78,7 @@ private fun DrawScope.drawCover(
     )
 }
 
-internal fun prepareLyricsArtwork(image: ImageBitmap): Pair<List<Color>, ImageBitmap> {
+fun prepareLyricsArtwork(image: ImageBitmap): Pair<List<Color>, ImageBitmap> {
     val sample = ImageBitmap(64, 64)
     CanvasDrawScope().draw(Density(1f), LayoutDirection.Ltr, Canvas(sample), Size(64f, 64f)) {
         drawRect(Color.Black)
@@ -100,7 +96,7 @@ internal fun prepareLyricsArtwork(image: ImageBitmap): Pair<List<Color>, ImageBi
     return palette to sample
 }
 
-internal fun renderLyricsImage(
+fun renderLyricsImage(
     lyrics: String,
     title: String,
     artist: String,

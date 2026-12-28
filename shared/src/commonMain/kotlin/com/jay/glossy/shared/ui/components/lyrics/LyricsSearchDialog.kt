@@ -3,11 +3,8 @@
  * Licensed under GPL-3.0 | See git history for contributors
  */
 
-package com.jay.glossy.ui.component.metrolistlyrics
+package com.jay.glossy.shared.ui.components.lyrics
 
-
-import com.jay.glossy.shared.ui.components.lyrics.*
-import com.jay.glossy.shared.ui.components.lyrics.words.*
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -32,11 +29,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
-import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
-import com.jay.glossy.R
 
 @Composable
 fun LyricsSearchDialog(
@@ -45,6 +39,12 @@ fun LyricsSearchDialog(
     onDismiss: () -> Unit,
     onSearch: (title: String, artist: String) -> Unit,
     onSearchOnline: ((query: String) -> Unit)? = null,
+    dialogTitle: String = "Search lyrics",
+    songTitleLabel: String = "Song title",
+    songArtistLabel: String = "Artist",
+    cancelLabel: String = "Cancel",
+    onlineLabel: String = "Online",
+    searchLabel: String = "Search",
 ) {
     var title by remember(initialTitle) { mutableStateOf(initialTitle) }
     var artist by remember(initialArtist) { mutableStateOf(initialArtist) }
@@ -68,11 +68,11 @@ fun LyricsSearchDialog(
         onDismissRequest = onDismiss,
         icon = {
             Icon(
-                painter = painterResource(R.drawable.search),
+                imageVector = SharedLyricsIcons.Search,
                 contentDescription = null,
             )
         },
-        title = { Text(stringResource(R.string.search_lyrics)) },
+        title = { Text(dialogTitle) },
         text = {
             Column(
                 modifier = Modifier
@@ -84,13 +84,13 @@ fun LyricsSearchDialog(
                 OutlinedTextField(
                     value = title,
                     onValueChange = { title = it },
-                    label = { Text(stringResource(R.string.song_title)) },
+                    label = { Text(songTitleLabel) },
                     singleLine = true,
                     trailingIcon = {
                         if (title.isNotEmpty()) {
                             IconButton(onClick = { title = "" }) {
                                 Icon(
-                                    painter = painterResource(R.drawable.close),
+                                    imageVector = SharedLyricsIcons.Close,
                                     contentDescription = "Clear",
                                 )
                             }
@@ -104,13 +104,13 @@ fun LyricsSearchDialog(
                 OutlinedTextField(
                     value = artist,
                     onValueChange = { artist = it },
-                    label = { Text(stringResource(R.string.song_artists)) },
+                    label = { Text(songArtistLabel) },
                     singleLine = true,
                     trailingIcon = {
                         if (artist.isNotEmpty()) {
                             IconButton(onClick = { artist = "" }) {
                                 Icon(
-                                    painter = painterResource(R.drawable.close),
+                                    imageVector = SharedLyricsIcons.Close,
                                     contentDescription = "Clear",
                                 )
                             }
@@ -128,7 +128,7 @@ fun LyricsSearchDialog(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 OutlinedButton(onClick = onDismiss) {
-                    Text(stringResource(android.R.string.cancel), maxLines = 1)
+                    Text(cancelLabel, maxLines = 1)
                 }
                 if (onSearchOnline != null && !onlineQuery.isNullOrBlank()) {
                     OutlinedButton(
@@ -138,14 +138,14 @@ fun LyricsSearchDialog(
                             onSearchOnline(onlineQuery)
                         },
                     ) {
-                        Text("Online", maxLines = 1)
+                        Text(onlineLabel, maxLines = 1)
                     }
                 }
                 Button(
                     enabled = title.isNotBlank(),
                     onClick = submitSearch,
                 ) {
-                    Text(stringResource(R.string.search), maxLines = 1)
+                    Text(searchLabel, maxLines = 1)
                 }
             }
         },

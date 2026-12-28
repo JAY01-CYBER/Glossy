@@ -5,15 +5,8 @@
 
 @file:OptIn(ExperimentalMaterial3Api::class)
 
-package com.jay.glossy.ui.component.metrolistlyrics
+package com.jay.glossy.shared.ui.components.lyrics
 
-
-import com.jay.glossy.shared.ui.components.lyrics.*
-import com.jay.glossy.shared.ui.components.lyrics.words.*
-import android.content.ClipData
-import android.content.ClipboardManager
-import android.content.Context
-import android.widget.Toast
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -54,9 +47,6 @@ import androidx.compose.ui.input.key.isShiftPressed
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.buildAnnotatedString
@@ -70,8 +60,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import com.jay.glossy.LocalPlayerConnection
-import com.jay.glossy.R
 import com.jay.glossy.shared.lyrics.LyricsEditor
 
 @Composable
@@ -79,12 +67,12 @@ fun LyricsEditorScreen(
     songId: String,
     songTitle: String,
     rawLyrics: String,
+    currentPositionMs: () -> Long,
+    onCopyToClipboard: (String) -> Unit,
     onSave: (String) -> Unit,
     onRevert: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    val context = LocalContext.current
-    val playerConnection = LocalPlayerConnection.current
     val editor = remember(songId) {
         runCatching { LyricsEditor(rawLyrics) }
             .getOrElse { LyricsEditor("").apply { edit(rawLyrics, 0) } }
@@ -202,10 +190,7 @@ fun LyricsEditorScreen(
                     },
                     navigationIcon = {
                         IconButton(onClick = ::saveAndClose) {
-                            Icon(
-                                painter = painterResource(R.drawable.arrow_back),
-                                contentDescription = "Back",
-                            )
+                            Icon(imageVector = SharedLyricsIcons.ArrowBack, contentDescription = "Back")
                         }
                     },
                     actions = {
@@ -218,10 +203,7 @@ fun LyricsEditorScreen(
                             },
                             enabled = current.isValid,
                         ) {
-                            Icon(
-                                painter = painterResource(R.drawable.check),
-                                contentDescription = "Save",
-                            )
+                            Icon(imageVector = SharedLyricsIcons.Check, contentDescription = "Save")
                         }
                     },
                 )
@@ -238,36 +220,27 @@ fun LyricsEditorScreen(
                     ) { Text("+0.5s") }
                     Spacer(Modifier.weight(1f))
                     IconButton(onClick = { applyAction { editor.deleteLines() } }) {
-                        Icon(
-                            painter = painterResource(R.drawable.delete),
-                            contentDescription = "Delete line",
-                        )
+                        Icon(imageVector = SharedLyricsIcons.Delete, contentDescription = "Delete line")
                     }
                     IconButton(
                         onClick = { applyAction { editor.undo() } },
                         enabled = editor.canUndo,
                     ) {
-                        Icon(
-                            painter = painterResource(R.drawable.replay),
-                            contentDescription = "Undo",
-                        )
+                        Icon(imageVector = SharedLyricsIcons.Replay, contentDescription = "Undo")
                     }
                     IconButton(
                         onClick = { applyAction { editor.redo() } },
                         enabled = editor.canRedo,
                     ) {
                         Icon(
-                            painter = painterResource(R.drawable.replay),
+                            imageVector = SharedLyricsIcons.Replay,
                             contentDescription = "Redo",
                             modifier = Modifier.graphicsLayer { scaleX = -1f },
                         )
                     }
                     Box {
                         IconButton(onClick = { moreExpanded = true }) {
-                            Icon(
-                                painter = painterResource(R.drawable.more_vert),
-                                contentDescription = "More options",
-                            )
+                            Icon(imageVector = SharedLyricsIcons.MoreVert, contentDescription = "More options")
                         }
                         DropdownMenu(
                             expanded = moreExpanded,
@@ -293,8 +266,7 @@ fun LyricsEditorScreen(
                                 text = { Text("Sync line to current time") },
                                 onClick = {
                                     moreExpanded = false
-                                    val posMs = playerConnection?.player?.currentPosition ?: 0L
-                                    applyAction { editor.timestamp(posMs) }
+                                    applyAction { editor.timestamp(currentPositionMs()) }
                                 },
                             )
                             DropdownMenuItem(
@@ -426,9 +398,7 @@ fun LyricsEditorScreen(
                 ) { Text("Import") }
             },
             dismissButton = {
-                TextButton(onClick = { showImportDialog = false }) {
-                    Text(stringResource(android.R.string.cancel))
-                }
+                TextButton(onClick = { showImportDialog = false }) { Text("Cancel") }
             },
         )
     }
@@ -449,17 +419,13 @@ fun LyricsEditorScreen(
             confirmButton = {
                 TextButton(
                     onClick = {
-                        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                        clipboard.setPrimaryClip(ClipData.newPlainText("MLX Lyrics", current.json))
-                        Toast.makeText(context, R.string.copied_to_clipboard, Toast.LENGTH_SHORT).show()
+                        onCopyToClipboard(current.json)
                         showExportDialog = false
                     },
-                ) { Text(stringResource(R.string.copy)) }
+                ) { Text("Copy") }
             },
             dismissButton = {
-                TextButton(onClick = { showExportDialog = false }) {
-                    Text(stringResource(android.R.string.cancel))
-                }
+                TextButton(onClick = { showExportDialog = false }) { Text("Cancel") }
             },
         )
     }
@@ -479,9 +445,7 @@ fun LyricsEditorScreen(
                 ) { Text("Revert") }
             },
             dismissButton = {
-                TextButton(onClick = { showRevertDialog = false }) {
-                    Text(stringResource(android.R.string.cancel))
-                }
+                TextButton(onClick = { showRevertDialog = false }) { Text("Cancel") }
             },
         )
     }
