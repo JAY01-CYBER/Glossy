@@ -27,6 +27,7 @@ dependencyResolutionManagement {
 rootProject.name = "Glossy"
 include(":app")
 include(":shared")
+include(":desktopApp")
 include(":baselineprofile")
 include(":canvas")
 include(":applecanvas")
