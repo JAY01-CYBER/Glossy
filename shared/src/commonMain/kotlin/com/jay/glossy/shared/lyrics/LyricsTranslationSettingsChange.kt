@@ -2,8 +2,7 @@ package com.jay.glossy.shared.lyrics
 
 import androidx.compose.runtime.snapshotFlow
 import com.jay.glossy.shared.model.LyricsEntry
-import com.jay.glossy.shared.model.LyricsTranslationProgress
-import com.jay.glossy.shared.settings.Settings
+import com.jay.glossy.shared.ui.components.lyrics.Settings
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.mapNotNull
@@ -68,3 +67,8 @@ fun lyricsTranslationSettingsChanges(): Flow<LyricsTranslationSettingsChange> =
                 }
             }
         }.mapNotNull { it?.change }
+
+
+data class LyricsTranslationProgress(
+    val isTranslating: Boolean = false,
+)
