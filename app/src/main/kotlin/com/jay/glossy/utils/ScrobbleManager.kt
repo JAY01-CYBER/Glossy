@@ -7,6 +7,7 @@ package com.jay.glossy.utils
 
 import com.jay.glossy.R
 
+import com.jay.glossy.shared.scrobble.ListenBrainz
 import com.metrolist.lastfm.LastFM
 import com.metrolist.models.MediaMetadata
 import kotlinx.coroutines.CoroutineScope
@@ -27,6 +28,7 @@ class ScrobbleManager(
     private var songStartedAt: Long = 0L
     private var songStarted = false
     var useNowPlaying = true
+    var listenBrainzToken: String? = null
 
     fun destroy() {
         scrobbleJob?.cancel()
@@ -44,6 +46,7 @@ class ScrobbleManager(
         if (useNowPlaying) {
             updateNowPlaying(metadata)
         }
+        updateListenBrainzNowPlaying(metadata)
     }
 
     fun onSongResume(metadata: MediaMetadata) {
@@ -109,6 +112,7 @@ class ScrobbleManager(
     }
 
     private fun scrobbleSong(metadata: MediaMetadata) {
+        val listenBrainz = listenBrainzToken?.takeIf { it.isNotBlank() }
         scope.launch {
             LastFM.scrobble(
                 artist = metadata.artists.joinToString { it.name },
@@ -117,6 +121,16 @@ class ScrobbleManager(
                 timestamp = songStartedAt,
                 album = metadata.album?.title,
             )
+            if (listenBrainz != null) {
+                ListenBrainz.scrobble(
+                    token = listenBrainz,
+                    artist = metadata.artists.joinToString { it.name },
+                    track = metadata.title,
+                    album = metadata.album?.title,
+                    durationMs = metadata.duration.takeIf { it > 0 }?.times(1000L),
+                    listenedAt = songStartedAt,
+                ).onFailure { reportException(it) }
+            }
         }
     }
 
@@ -128,6 +142,19 @@ class ScrobbleManager(
                 album = metadata.album?.title,
                 duration = metadata.duration
             )
+        }
+    }
+
+    private fun updateListenBrainzNowPlaying(metadata: MediaMetadata) {
+        val listenBrainz = listenBrainzToken?.takeIf { it.isNotBlank() } ?: return
+        scope.launch {
+            ListenBrainz.submitNowPlaying(
+                token = listenBrainz,
+                artist = metadata.artists.joinToString { it.name },
+                track = metadata.title,
+                album = metadata.album?.title,
+                durationMs = metadata.duration.takeIf { it > 0 }?.times(1000L),
+            ).onFailure { reportException(it) }
         }
     }
 

@@ -1,7 +1,11 @@
 package com.jay.glossy.ui.component
 
-import com.jay.glossy.R
-
+import glossy.shared.generated.resources.Res
+import glossy.shared.generated.resources.arrow_forward
+import glossy.shared.generated.resources.play
+import glossy.shared.generated.resources.play_all
+import org.jetbrains.compose.resources.painterResource
+import org.jetbrains.compose.resources.stringResource
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -33,8 +37,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -113,13 +115,13 @@ fun NavigationTitle(
                     modifier = Modifier.height(30.dp)
                 ) {
                     Icon(
-                        painter = painterResource(R.drawable.play),
+                        painter = painterResource(Res.drawable.play),
                         contentDescription = null,
                         modifier = Modifier.size(14.dp),
                     )
                     androidx.compose.foundation.layout.Spacer(modifier = Modifier.size(6.dp))
                     Text(
-                        text = stringResource(R.string.play_all),
+                        text = stringResource(Res.string.play_all),
                         style = MaterialTheme.typography.labelMedium,
                         fontWeight = FontWeight.SemiBold,
                     )
@@ -136,7 +138,7 @@ fun NavigationTitle(
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
-                        painter = painterResource(R.drawable.arrow_forward),
+                        painter = painterResource(Res.drawable.arrow_forward),
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.size(18.dp),

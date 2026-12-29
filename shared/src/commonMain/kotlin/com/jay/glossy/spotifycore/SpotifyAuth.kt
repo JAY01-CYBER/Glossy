@@ -1,29 +1,23 @@
 package com.jay.glossy.spotifycore
 
+import com.jay.glossy.spotifycore.models.SpotifyInternalToken
+import io.ktor.client.request.get
+import io.ktor.client.request.header
+import io.ktor.client.statement.bodyAsText
+import io.ktor.http.isSuccess
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
-import com.jay.glossy.spotifycore.models.SpotifyInternalToken
-import java.net.HttpURLConnection
-import java.net.URI
-import javax.crypto.Mac
-import javax.crypto.spec.SecretKeySpec
 import kotlin.math.floor
+import kotlin.time.TimeMark
+import kotlin.time.TimeSource
 
 /**
  * Handles Spotify authentication using the web player's internal token endpoint.
  * Uses sp_dc cookies (extracted from WebView login) to obtain access tokens
  * without requiring a Spotify Developer Client ID.
- *
- * Token acquisition requires a TOTP (Time-based One-Time Password) generated
- * from a shared secret that Spotify rotates periodically. The secret and its
- * version are fetched from a community-maintained GitHub Gist.
- *
- * Reference: https://github.com/sonic-liberation/spotube-plugin-spotify
  */
 object SpotifyAuth {
     private const val TOKEN_URL = "https://open.spotify.com/api/token"
@@ -50,7 +44,7 @@ object SpotifyAuth {
 
     private data class CachedNuance(
         val value: Nuance,
-        val fetchedAtNanos: Long,
+        val fetchedAt: TimeMark,
     )
 
     @Serializable
@@ -60,14 +54,10 @@ object SpotifyAuth {
 
     private val nuanceMutex = Mutex()
     private var cachedNuance: CachedNuance? = null
+    private val httpClient by lazy { createSpotifyHttpClient() }
 
     /**
      * Fetches an internal web-player access token using session cookies and TOTP.
-     *
-     * 1. Fetches the TOTP secret from the community Gist
-     * 2. Gets the server time from Spotify
-     * 3. Generates a 6-digit TOTP (SHA1, 30s interval)
-     * 4. Calls /api/token with the TOTP and sp_dc cookie
      */
     suspend fun fetchAccessToken(
         spDc: String,
@@ -96,11 +86,7 @@ object SpotifyAuth {
                     }
                 }
 
-            val body =
-                withContext(Dispatchers.IO) {
-                    httpGet(tokenUrl, mapOf("Cookie" to cookieHeader))
-                }
-
+            val body = httpGet(tokenUrl, mapOf("Cookie" to cookieHeader))
             val token = json.decodeFromString<SpotifyInternalToken>(body)
 
             if (token.isAnonymous || token.accessToken.isBlank()) {
@@ -118,33 +104,30 @@ object SpotifyAuth {
         }
 
     private suspend fun fetchNuance(): Nuance =
-        withContext(Dispatchers.IO) {
-            nuanceMutex.withLock {
-                val nowNanos = System.nanoTime()
-                val cached = cachedNuance
-                if (cached != null && nowNanos - cached.fetchedAtNanos < NUANCE_CACHE_TTL_NANOS) {
-                    return@withLock cached.value
-                }
+        nuanceMutex.withLock {
+            val cached = cachedNuance
+            if (cached != null && cached.fetchedAt.elapsedNow().inWholeNanoseconds < NUANCE_CACHE_TTL_NANOS) {
+                return@withLock cached.value
+            }
 
-                try {
-                    val nuances = json.decodeFromString<List<Nuance>>(httpGet(NUANCE_URL, emptyMap()))
-                    val latest =
-                        nuances
-                            .asSequence()
-                            .filter { it.v > 0 && it.s.isValidBase32Secret() }
-                            .maxByOrNull(Nuance::v)
-                            ?: throw IllegalStateException("No valid Spotify TOTP configuration was returned")
-                    cachedNuance = CachedNuance(value = latest, fetchedAtNanos = nowNanos)
-                    latest
-                } catch (error: CancellationException) {
-                    throw error
-                } catch (error: Throwable) {
-                    cached?.value ?: throw Spotify.SpotifyException(
-                        statusCode = 503,
-                        message = "Spotify authentication is temporarily unavailable. Please try again.",
-                        cause = error,
-                    )
-                }
+            try {
+                val nuances = json.decodeFromString<List<Nuance>>(httpGet(NUANCE_URL, emptyMap()))
+                val latest =
+                    nuances
+                        .asSequence()
+                        .filter { it.v > 0 && it.s.isValidBase32Secret() }
+                        .maxByOrNull(Nuance::v)
+                        ?: throw IllegalStateException("No valid Spotify TOTP configuration was returned")
+                cachedNuance = CachedNuance(value = latest, fetchedAt = TimeSource.Monotonic.markNow())
+                latest
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Throwable) {
+                cached?.value ?: throw Spotify.SpotifyException(
+                    statusCode = 503,
+                    message = "Spotify authentication is temporarily unavailable. Please try again.",
+                    cause = error,
+                )
             }
         }
 
@@ -154,23 +137,22 @@ object SpotifyAuth {
                 character == '=' || character.uppercaseChar() in "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567"
             }
 
-    private suspend fun fetchServerTime(): Long =
-        withContext(Dispatchers.IO) {
-            val body =
-                try {
-                    httpGet(SERVER_TIME_URL, emptyMap())
-                } catch (error: CancellationException) {
-                    throw error
-                } catch (error: Exception) {
-                    throw Spotify.SpotifyException(
-                        statusCode = 503,
-                        message = "Spotify authentication is temporarily unavailable. Please try again.",
-                        cause = error,
-                    )
-                }
-            val response = json.decodeFromString<ServerTimeResponse>(body)
-            response.serverTime
-        }
+    private suspend fun fetchServerTime(): Long {
+        val body =
+            try {
+                httpGet(SERVER_TIME_URL, emptyMap())
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                throw Spotify.SpotifyException(
+                    statusCode = 503,
+                    message = "Spotify authentication is temporarily unavailable. Please try again.",
+                    cause = error,
+                )
+            }
+        val response = json.decodeFromString<ServerTimeResponse>(body)
+        return response.serverTime
+    }
 
     /**
      * Generates a 6-digit TOTP using HMAC-SHA1 (RFC 6238).
@@ -192,9 +174,7 @@ object SpotifyAuth {
             value = value shr 8
         }
 
-        val mac = Mac.getInstance("HmacSHA1")
-        mac.init(SecretKeySpec(key, "HmacSHA1"))
-        val hash = mac.doFinal(timeBytes)
+        val hash = SpotifyCrypto.hmacSha1(key, timeBytes)
 
         val offset = hash[hash.size - 1].toInt() and 0x0F
         val code =
@@ -229,35 +209,25 @@ object SpotifyAuth {
         return output.toByteArray()
     }
 
-    private fun httpGet(
+    private suspend fun httpGet(
         urlString: String,
         extraHeaders: Map<String, String>,
     ): String {
-        val connection = URI.create(urlString).toURL().openConnection() as HttpURLConnection
-        try {
-            connection.requestMethod = "GET"
-            connection.instanceFollowRedirects = true
-            connection.connectTimeout = 15_000
-            connection.readTimeout = 15_000
-            connection.setRequestProperty("User-Agent", USER_AGENT)
-            connection.setRequestProperty("Accept", "application/json, text/plain, */*")
-            connection.setRequestProperty("Accept-Language", "en")
-            for ((key, value) in extraHeaders) {
-                connection.setRequestProperty(key, value)
+        val response =
+            httpClient.get(urlString) {
+                header("User-Agent", USER_AGENT)
+                header("Accept", "application/json, text/plain, */*")
+                header("Accept-Language", "en")
+                for ((key, value) in extraHeaders) {
+                    header(key, value)
+                }
             }
-
-            val responseCode = connection.responseCode
-            if (responseCode !in 200..299) {
-                connection.errorStream?.close()
-                throw Spotify.SpotifyException(
-                    responseCode,
-                    "Request failed with HTTP $responseCode",
-                )
-            }
-
-            return connection.inputStream.bufferedReader().use { it.readText() }
-        } finally {
-            connection.disconnect()
+        if (!response.status.isSuccess()) {
+            throw Spotify.SpotifyException(
+                response.status.value,
+                "Request failed with HTTP ${response.status.value}",
+            )
         }
+        return response.bodyAsText()
     }
 }

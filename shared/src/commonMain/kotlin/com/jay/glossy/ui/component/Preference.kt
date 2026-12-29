@@ -5,8 +5,10 @@
 
 package com.jay.glossy.ui.component
 
-import com.jay.glossy.R
-
+import glossy.shared.generated.resources.Res
+import glossy.shared.generated.resources.check
+import glossy.shared.generated.resources.close
+import org.jetbrains.compose.resources.painterResource
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -27,7 +29,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 
 @Composable
@@ -114,7 +115,7 @@ fun SwitchPreference(
                 thumbContent = {
                     Icon(
                         painter = painterResource(
-                            id = if (checked) R.drawable.check else R.drawable.close
+                            resource = if (checked) Res.drawable.check else Res.drawable.close
                         ),
                         contentDescription = null,
                         modifier = Modifier.size(SwitchDefaults.IconSize),

@@ -5,8 +5,9 @@
 
 package com.jay.glossy.ui.component
 
-import com.jay.glossy.R
-
+import glossy.shared.generated.resources.Res
+import glossy.shared.generated.resources.navigate_next
+import org.jetbrains.compose.resources.painterResource
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -34,7 +35,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+
+/**
+ * Vertical gap between a group's title and the rows it labels. Shared so every
+ * settings screen breathes the same way.
+ */
+val SectionTitleGap = 18.dp
 
 /**
  * A Material 3 Expressive style settings group component
@@ -42,28 +51,38 @@ import androidx.compose.ui.unit.dp
  * @param items List of settings items to display
  */
 @Composable
-fun IntegrationCard(
+fun Material3SettingsGroup(
     title: String? = null,
-    items: List<IntegrationCardItem>
+    items: List<Material3SettingsItem>,
+    useLowContrast: Boolean = false
 ) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
     ) {
-        // Section title
+        // Section title. The bottom inset is deliberately generous: it is what
+        // separates a section's name from the rows it labels, so the label does
+        // not read as the first row of the card.
         title?.let {
             Text(
                 text = it,
                 style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.SemiBold,
+                letterSpacing = 0.8.sp,
                 color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.padding(bottom = 8.dp, top = 8.dp)
+                modifier = Modifier.padding(
+                    start = 8.dp,
+                    end = 8.dp,
+                    top = 16.dp,
+                    bottom = SectionTitleGap,
+                )
             )
         }
 
         // Settings items
         Column(
             modifier = Modifier.fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(4.dp)
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             items.forEachIndexed { index, item ->
                 val shape = when {
@@ -79,11 +98,15 @@ fun IntegrationCard(
                         .animateContentSize(),
                     shape = shape,
                     colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f)
+                        containerColor = if (!useLowContrast) {
+                            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f)
+                        } else {
+                            MaterialTheme.colorScheme.surfaceContainerLow
+                        }
                     ),
                     elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
                 ) {
-                    IntegrationCardItemRow(item = item)
+                    Material3SettingsItemRow(item = item)
                 }
             }
         }
@@ -94,21 +117,24 @@ fun IntegrationCard(
  * Individual settings item row with Material 3 styling
  */
 @Composable
-private fun IntegrationCardItemRow(
-    item: IntegrationCardItem
+private fun Material3SettingsItemRow(
+    item: Material3SettingsItem
 ) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .clickable(
-                enabled = item.onClick != null,
+                enabled = item.enabled && item.onClick != null,
                 onClick = { item.onClick?.invoke() }
             )
             .padding(horizontal = 20.dp, vertical = 16.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        // Icon with background
-        item.icon?.let { icon ->
+        // Custom leading content or Icon with background
+        if (item.leadingContent != null) {
+            item.leadingContent.invoke()
+            Spacer(modifier = Modifier.width(16.dp))
+        } else if (item.icon != null) {
             Box(
                 modifier = Modifier
                     .size(40.dp)
@@ -129,9 +155,11 @@ private fun IntegrationCardItemRow(
                         }
                     ) {
                         Icon(
-                            painter = icon,
+                            painter = item.icon,
                             contentDescription = null,
-                            tint = if (item.isHighlighted)
+                            tint = if (!item.enabled)
+                                MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
+                            else if (item.isHighlighted)
                                 MaterialTheme.colorScheme.primary
                             else
                                 MaterialTheme.colorScheme.primary.copy(alpha = 0.9f),
@@ -140,9 +168,11 @@ private fun IntegrationCardItemRow(
                     }
                 } else {
                     Icon(
-                        painter = icon,
+                        painter = item.icon,
                         contentDescription = null,
-                        tint = if (item.isHighlighted)
+                        tint = if (!item.enabled)
+                            MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
+                        else if (item.isHighlighted)
                             MaterialTheme.colorScheme.primary
                         else
                             MaterialTheme.colorScheme.primary.copy(alpha = 0.9f),
@@ -159,7 +189,14 @@ private fun IntegrationCardItemRow(
             modifier = Modifier.weight(1f)
         ) {
             // Title content
-            ProvideTextStyle(MaterialTheme.typography.titleMedium) {
+            ProvideTextStyle(
+                MaterialTheme.typography.titleMedium.copy(
+                    color = if (!item.enabled) 
+                        MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
+                    else
+                        MaterialTheme.colorScheme.onSurface
+                )
+            ) {
                 item.title()
             }
 
@@ -168,7 +205,10 @@ private fun IntegrationCardItemRow(
                 Spacer(modifier = Modifier.height(2.dp))
                 ProvideTextStyle(
                     MaterialTheme.typography.bodyMedium.copy(
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = if (!item.enabled)
+                            MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
+                        else
+                            MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 ) {
                     desc()
@@ -181,18 +221,35 @@ private fun IntegrationCardItemRow(
             Spacer(modifier = Modifier.width(8.dp))
             trailing()
         }
+
+        // Affordance for rows that open something. Opt-in, because a row whose
+        // trailing slot already says everything (a switch, a value) does not
+        // need it.
+        if (item.showChevron) {
+            Spacer(modifier = Modifier.width(6.dp))
+            Icon(
+                painter = painterResource(Res.drawable.navigate_next),
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                modifier = Modifier.size(18.dp)
+            )
+        }
     }
 }
 
 /**
  * Data class for Material 3 settings item
  */
-data class IntegrationCardItem(
+data class Material3SettingsItem(
     val icon: Painter? = null,
+    val leadingContent: (@Composable () -> Unit)? = null,
     val title: @Composable () -> Unit,
     val description: (@Composable () -> Unit)? = null,
     val trailingContent: (@Composable () -> Unit)? = null,
     val showBadge: Boolean = false,
     val isHighlighted: Boolean = false,
+    val enabled: Boolean = true,
+    /** Draws a trailing chevron — set it on rows that navigate somewhere. */
+    val showChevron: Boolean = false,
     val onClick: (() -> Unit)? = null
 )

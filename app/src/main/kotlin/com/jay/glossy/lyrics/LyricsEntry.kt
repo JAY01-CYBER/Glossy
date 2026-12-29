@@ -5,8 +5,6 @@
 
 package com.jay.glossy.lyrics
 
-import com.jay.glossy.R
-
 import kotlinx.coroutines.flow.MutableStateFlow
 
 data class WordTimestamp(

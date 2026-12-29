@@ -582,8 +582,6 @@ private val CardThumbnailShape = RoundedCornerShape(20.dp)
  * The ghost-tile silhouette every list row shares: the same soft corner
  * language as the grid cards, a step tighter because it spans the whole row.
  */
-@PublishedApi
-internal val ListTileShape = RoundedCornerShape(16.dp)
 
 /**
  * Artwork corners inside a list row — tighter than the grid's 20 dp, so the
@@ -2347,64 +2345,6 @@ data class Quadruple<A, B, C, D>(
     val fourth: D
 )
 
-object Icon {
-    @Composable
-    fun Favorite() {
-        Icon(
-            painter = painterResource(R.drawable.favorite),
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.error,
-            modifier = Modifier
-                .size(16.dp)
-                .padding(end = 4.dp)
-        )
-    }
-
-    @Composable
-    fun Library() {
-        Icon(
-            painter = painterResource(R.drawable.library_add_check),
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.6f),
-            modifier = Modifier
-                .size(16.dp)
-                .padding(end = 4.dp)
-        )
-    }
-
-    @Composable
-    fun Download(state: Int?) {
-        when (state) {
-            STATE_COMPLETED -> Icon(
-                painter = painterResource(R.drawable.offline),
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.6f),
-                modifier = Modifier
-                    .size(16.dp)
-                    .padding(end = 4.dp)
-            )
-            STATE_QUEUED, STATE_DOWNLOADING -> CircularProgressIndicator(
-                strokeWidth = 2.dp,
-                modifier = Modifier
-                    .size(14.dp)
-                    .padding(end = 4.dp)
-            )
-            else -> { /* no icon */ }
-        }
-    }
-
-    @Composable
-    fun Explicit() {
-        Icon(
-            painter = painterResource(R.drawable.explicit),
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.6f),
-            modifier = Modifier
-                .size(16.dp)
-                .padding(end = 4.dp)
-        )
-    }
-}
 
 @Composable
 fun AppleMusicVisualizer(modifier: Modifier = Modifier, color: Color = Color.White) {
