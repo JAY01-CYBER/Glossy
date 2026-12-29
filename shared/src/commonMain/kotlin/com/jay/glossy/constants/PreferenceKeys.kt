@@ -5,7 +5,6 @@
 
 package com.jay.glossy.constants
 
-import com.jay.glossy.R
 
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.floatPreferencesKey
@@ -13,8 +12,6 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
-import java.time.LocalDateTime
-import java.time.ZoneOffset
 
 val EnableHighRefreshRateKey = booleanPreferencesKey("enableHighRefreshRate")
 val EnableLandscapeScalingKey = booleanPreferencesKey("enableLandscapeScaling")
@@ -885,38 +882,7 @@ enum class MyTopFilter {
     WEEK,
     MONTH,
     YEAR,
-    ;
 
-    fun toLocalDateTime(): LocalDateTime =
-        when (this) {
-            DAY -> {
-                LocalDateTime
-                    .now()
-                    .minusDays(1)
-            }
-
-            WEEK -> {
-                LocalDateTime
-                    .now()
-                    .minusWeeks(1)
-            }
-
-            MONTH -> {
-                LocalDateTime
-                    .now()
-                    .minusMonths(1)
-            }
-
-            YEAR -> {
-                LocalDateTime
-                    .now()
-                    .minusMonths(12)
-            }
-
-            ALL_TIME -> {
-                LocalDateTime.of(1970, 1, 1, 0, 0)
-            }
-        }
 }
 
 enum class QuickPicks {

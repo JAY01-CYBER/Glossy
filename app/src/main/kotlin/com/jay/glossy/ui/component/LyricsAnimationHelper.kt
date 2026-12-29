@@ -221,7 +221,7 @@ private fun applyNoneAnimation(
         withStyle(style = SpanStyle(color = wordColor)) {
             append(word.text)
         }
-        if (word.hasTrailingSpace && wordIndex < item.words.size - 1) append(" ")
+        if (word.hasTrailingSpace && wordIndex < (item.words?.size ?: 0) - 1) append(" ")
     }
 }
 
@@ -274,7 +274,7 @@ private fun applyFadeAnimation(
         withStyle(style = SpanStyle(color = wordColor, shadow = wordShadow)) {
             append(word.text)
         }
-        if (word.hasTrailingSpace && wordIndex < item.words.size - 1) append(" ")
+        if (word.hasTrailingSpace && wordIndex < (item.words?.size ?: 0) - 1) append(" ")
     }
 }
 
@@ -323,7 +323,7 @@ private fun applyGlowAnimation(
         withStyle(style = SpanStyle(color = wordColor, shadow = wordShadow)) {
             append(word.text)
         }
-        if (word.hasTrailingSpace && wordIndex < item.words.size - 1) append(" ")
+        if (word.hasTrailingSpace && wordIndex < (item.words?.size ?: 0) - 1) append(" ")
     }
 }
 
@@ -393,7 +393,7 @@ private fun applySlideAnimation(
                 append(word.text)
             }
         }
-        if (word.hasTrailingSpace && wordIndex < item.words.size - 1) append(" ")
+        if (word.hasTrailingSpace && wordIndex < (item.words?.size ?: 0) - 1) append(" ")
     }
 }
 
@@ -424,7 +424,7 @@ private fun applyKaraokeAnimation(
         withStyle(style = SpanStyle(color = wordColor)) {
             append(word.text)
         }
-        if (word.hasTrailingSpace && wordIndex < item.words.size - 1) append(" ")
+        if (word.hasTrailingSpace && wordIndex < (item.words?.size ?: 0) - 1) append(" ")
     }
 }
 
@@ -475,6 +475,6 @@ private fun applyAppleAnimation(
         withStyle(style = SpanStyle(color = wordColor, shadow = wordShadow)) {
             append(word.text)
         }
-        if (word.hasTrailingSpace && wordIndex < item.words.size - 1) append(" ")
+        if (word.hasTrailingSpace && wordIndex < (item.words?.size ?: 0) - 1) append(" ")
     }
 }
