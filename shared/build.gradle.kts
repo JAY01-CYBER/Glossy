@@ -14,14 +14,25 @@ kotlin {
     android {
         namespace = "com.jay.glossy.shared"
         compileSdk {
-                version = release(37) {
-                    minorApiLevel = 2
-                }
+            version = release(37) {
+                minorApiLevel = 2
+            }
         }
         minSdk = 26
+        androidResources.enable = true
     }
 
     jvm("desktop")
+
+    listOf(
+        iosArm64(),
+        iosSimulatorArm64(),
+    ).forEach { iosTarget ->
+        iosTarget.binaries.framework {
+            baseName = "Shared"
+            isStatic = true
+        }
+    }
 
     sourceSets {
         all {
@@ -29,7 +40,7 @@ kotlin {
         }
         commonMain.dependencies {
             api("com.github.MetrolistGroup.innertubex:innertubex:$innerTubeXVersion")
-                implementation(libs.kaml)
+            implementation(libs.kaml)
             api(libs.cmp.runtime)
             api(libs.cmp.foundation)
             api(libs.cmp.ui)
@@ -38,10 +49,12 @@ kotlin {
             implementation(libs.cmp.ui.backhandler)
             implementation(libs.cmp.lifecycle.runtime)
             api(libs.shimmer)
+            implementation(libs.compose.components.resources)
             implementation(libs.ktor.client.core)
             implementation(libs.ktor.client.content.negotiation)
             implementation(libs.ktor.serialization.json)
             implementation(libs.ktor.client.encoding)
+            implementation(libs.coroutines.core)
         }
         androidMain.dependencies {
             implementation(libs.ktor.client.okhttp)
@@ -49,6 +62,11 @@ kotlin {
         val desktopMain by getting {
             dependencies {
                 implementation(libs.ktor.client.okhttp)
+            }
+        }
+        matching { it.name == "iosMain" }.configureEach {
+            dependencies {
+                implementation(libs.ktor.client.darwin)
             }
         }
     }
