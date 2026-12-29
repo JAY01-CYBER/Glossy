@@ -5,8 +5,6 @@
 
 package com.jay.glossy.extensions
 
-import com.jay.glossy.R
-
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow

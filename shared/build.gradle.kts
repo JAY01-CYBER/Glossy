@@ -49,6 +49,7 @@ kotlin {
             implementation(libs.cmp.ui.backhandler)
             implementation(libs.cmp.lifecycle.runtime)
             api(libs.shimmer)
+            implementation(libs.coil)
             implementation(libs.compose.components.resources)
             implementation(libs.ktor.client.core)
             implementation(libs.ktor.client.content.negotiation)

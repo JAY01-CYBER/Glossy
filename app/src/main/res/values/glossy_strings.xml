@@ -301,4 +301,9 @@
     <string name="greeting_animation_import_unsupported">Unsupported format. Pick an MP4, GIF, MOV or WebM file.</string>
     <string name="greeting_animation_import_too_large">That file is over 10 MB. Pick a smaller clip.</string>
     <string name="greeting_animation_import_failed">The animation could not be copied into the app.</string>
+    <string name="listenbrainz_integration">ListenBrainz</string>
+    <string name="listenbrainz_description">Scrobble your plays to ListenBrainz</string>
+    <string name="listenbrainz_token">User token</string>
+    <string name="listenbrainz_saved">Token saved</string>
+    <string name="listenbrainz_invalid_token">Invalid token</string>
 </resources>

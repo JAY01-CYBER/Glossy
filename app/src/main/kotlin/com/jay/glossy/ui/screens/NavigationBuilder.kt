@@ -69,6 +69,7 @@ import com.jay.glossy.ui.screens.settings.AppFontSettingsScreen
 import com.jay.glossy.ui.screens.settings.integrations.DiscordSettings
 import com.jay.glossy.ui.screens.settings.integrations.IntegrationScreen
 import com.jay.glossy.ui.screens.settings.integrations.LastFMSettings
+import com.jay.glossy.ui.screens.settings.integrations.ListenBrainzSettingsScreen
 import com.jay.glossy.ui.screens.settings.integrations.ListenTogetherSettings
 import com.jay.glossy.spotify.SpotifyLoginScreen
 import com.jay.glossy.spotify.SpotifyTokenLoginScreen
@@ -496,6 +497,10 @@ fun NavGraphBuilder.navigationBuilder(
 
     composable("settings/integrations/lastfm") {
         LastFMSettings(navController)
+    }
+
+    composable("settings/integrations/listenbrainz") {
+        ListenBrainzSettingsScreen(navController)
     }
 
     composable("settings/integrations/spotify") {

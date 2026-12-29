@@ -153,11 +153,13 @@ import com.jay.glossy.discord.DiscordActivityBuilder
 import com.jay.glossy.discord.DiscordTemplateRenderer
 import com.jay.glossy.discord.PresenceStatus
 import com.jay.glossy.constants.EnableLastFMScrobblingKey
+import com.jay.glossy.constants.EnableListenBrainzKey
 import com.jay.glossy.constants.EnableSongCacheKey
 import com.jay.glossy.constants.HideExplicitKey
 import com.jay.glossy.constants.HideVideoSongsKey
 import com.jay.glossy.constants.HistoryDuration
 import com.jay.glossy.constants.LastFMUseNowPlaying
+import com.jay.glossy.constants.ListenBrainzTokenKey
 import com.jay.glossy.constants.MediaSessionConstants
 import com.jay.glossy.constants.MediaSessionConstants.CommandAddToTargetPlaylist
 import com.jay.glossy.constants.MediaSessionConstants.CommandToggleLike
@@ -1365,7 +1367,10 @@ class MusicService :
         }
 
         dataStore.data
-            .map { it[EnableLastFMScrobblingKey] ?: false }
+            .map { prefs ->
+                (prefs[EnableLastFMScrobblingKey] ?: false) ||
+                    ((prefs[EnableListenBrainzKey] ?: false) && !prefs[ListenBrainzTokenKey].isNullOrBlank())
+            }
             .debounce(300)
             .distinctUntilChanged()
             .collect(scope) { enabled ->
@@ -1382,6 +1387,13 @@ class MusicService :
                             scrobbleDelaySeconds = delaySeconds,
                         )
                     scrobbleManager?.useNowPlaying = dataStore.get(LastFMUseNowPlaying, false)
+                    val listenBrainzEnabled = dataStore.get(EnableListenBrainzKey, false)
+                    scrobbleManager?.listenBrainzToken =
+                        if (listenBrainzEnabled) {
+                            dataStore.get(ListenBrainzTokenKey, "").takeIf { it.isNotBlank() }
+                        } else {
+                            null
+                        }
                 } else if (!enabled && scrobbleManager != null) {
                     scrobbleManager?.destroy()
                     scrobbleManager = null
@@ -1393,6 +1405,16 @@ class MusicService :
             .distinctUntilChanged()
             .collectLatest(scope) {
                 scrobbleManager?.useNowPlaying = it
+            }
+
+        dataStore.data
+            .map { prefs ->
+                val listenBrainzEnabled = prefs[EnableListenBrainzKey] ?: false
+                prefs[ListenBrainzTokenKey]?.takeIf { listenBrainzEnabled && it.isNotBlank() }
+            }
+            .distinctUntilChanged()
+            .collectLatest(scope) {
+                scrobbleManager?.listenBrainzToken = it
             }
 
         dataStore.data

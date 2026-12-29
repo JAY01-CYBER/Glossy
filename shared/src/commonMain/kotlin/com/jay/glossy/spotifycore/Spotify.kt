@@ -2,7 +2,7 @@ package com.jay.glossy.spotifycore
 
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
-import io.ktor.client.engine.okhttp.OkHttp
+import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.client.plugins.defaultRequest
 import io.ktor.client.request.get
@@ -16,6 +16,7 @@ import io.ktor.http.HttpStatusCode
 import io.ktor.http.content.TextContent
 import io.ktor.serialization.kotlinx.json.json
 import kotlinx.coroutines.delay
+import kotlin.concurrent.Volatile
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonNull
@@ -70,7 +71,7 @@ object Spotify {
         }
 
     private val restClient by lazy {
-        HttpClient(OkHttp) {
+        createSpotifyHttpClient() {
             install(ContentNegotiation) {
                 json(json)
             }
@@ -86,13 +87,11 @@ object Spotify {
     }
 
     private val gqlClient by lazy {
-        HttpClient(OkHttp) {
-            engine {
-                config {
-                    connectTimeout(15, java.util.concurrent.TimeUnit.SECONDS)
-                    readTimeout(30, java.util.concurrent.TimeUnit.SECONDS)
-                    writeTimeout(15, java.util.concurrent.TimeUnit.SECONDS)
-                }
+        createSpotifyHttpClient() {
+            install(HttpTimeout) {
+                connectTimeoutMillis = 15_000
+                socketTimeoutMillis = 30_000
+                requestTimeoutMillis = 60_000
             }
             defaultRequest {
                 header("User-Agent", randomUserAgent())
@@ -1323,10 +1322,7 @@ object Spotify {
 
     suspend fun home(
         sectionItemsLimit: Int = 10,
-        timeZone: String =
-            java.util.TimeZone
-                .getDefault()
-                .id,
+        timeZone: String = platformTimeZoneId(),
     ): Result<com.jay.glossy.spotifycore.models.SpotifyHomeFeed> =
         runCatching {
             log("D", "spotifyHome: GQL home() request — timeZone=$timeZone limit=$sectionItemsLimit")

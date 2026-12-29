@@ -1,6 +1,6 @@
 package com.jay.glossy.spotifycore
 
-import java.util.concurrent.ConcurrentHashMap
+import kotlin.concurrent.Volatile
 
 /**
  * Thread-safe provider for Spotify GQL persisted-query hashes.
@@ -21,7 +21,8 @@ object SpotifyHashProvider {
         val source: HashSource = HashSource.HARDCODED,
     )
 
-    private val hashes = ConcurrentHashMap<String, GqlHashEntry>()
+    @Volatile
+    private var hashes: Map<String, GqlHashEntry> = emptyMap()
 
     init {
         loadHardcodedDefaults()
@@ -46,9 +47,10 @@ object SpotifyHashProvider {
                 "removeFromLibrary" to "7c5a69420e2bfae3da5cc4e14cbc8bb3f6090f80afc00ffc179177f19be3f33d",
                 "home" to "23e37f2e58d82d567f27080101d36609009d8c3676457b1086cb0acc55b72a5d",
             )
-        defaults.forEach { (op, hash) ->
-            hashes[op] = GqlHashEntry(hash = hash, source = HashSource.HARDCODED)
-        }
+        hashes =
+            defaults.mapValues { (_, hash) ->
+                GqlHashEntry(hash = hash, source = HashSource.HARDCODED)
+            }
     }
 
     /**
@@ -79,12 +81,13 @@ object SpotifyHashProvider {
     ): UpdateResult {
         var updated = 0
         var unchanged = 0
+        val next = hashes.toMutableMap()
         remoteHashes.forEach { (op, remote) ->
             val current = hashes[op]
             if (current != null) {
                 val hashChanged = current.hash != remote.hash
                 if (hashChanged) updated++ else unchanged++
-                hashes[op] =
+                next[op] =
                     GqlHashEntry(
                         hash = remote.hash,
                         previousHash = remote.previousHash,
@@ -92,6 +95,7 @@ object SpotifyHashProvider {
                     )
             }
         }
+        hashes = next
         return UpdateResult(updated = updated, unchanged = unchanged)
     }
 
@@ -100,7 +104,7 @@ object SpotifyHashProvider {
         val unchanged: Int,
     )
 
-    fun getAll(): Map<String, GqlHashEntry> = hashes.toMap()
+    fun getAll(): Map<String, GqlHashEntry> = hashes
 
     data class RemoteHashEntry(
         val hash: String,
