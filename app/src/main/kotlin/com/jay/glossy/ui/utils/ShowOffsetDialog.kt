@@ -19,7 +19,7 @@ import com.jay.glossy.LocalDatabase
 import com.jay.glossy.db.entities.SongEntity
 import com.jay.glossy.db.entities.lyricsClockOffset
 import com.jay.glossy.ui.component.LocalBottomSheetPageState
-import com.jay.glossy.ui.component.metrolistlyrics.LyricsOffsetEditor
+import com.jay.glossy.shared.ui.components.lyrics.LyricsOffsetEditor
 
 @Composable
 fun ShowOffsetDialog(

@@ -1,3 +1,5 @@
 <resources>
     <string name="glossy_app_name">Glossy</string>
+    <string name="show_more">Show more</string>
+    <string name="show_less">Show less</string>
 </resources>
