@@ -51,7 +51,7 @@ private val VEVO_SUFFIX = Regex("""\s*vevo\s*$""", RegexOption.IGNORE_CASE)
  * A form that lets two provider spellings of the same name meet: case,
  * diacritics, punctuation, ampersands and spacing are all ignored.
  */
-internal fun normalizeForComparison(value: String): String =
+fun normalizeForComparison(value: String): String =
     Normalizer
         .normalize(value, Normalizer.Form.NFD)
         .replace(DIACRITICS, "")
@@ -64,7 +64,7 @@ internal fun normalizeForComparison(value: String): String =
  * Strips the channel decorations YouTube adds to auto-generated artist pages
  * before comparing the name with MusicBrainz.
  */
-internal fun normalizeArtistName(value: String): String =
+fun normalizeArtistName(value: String): String =
     normalizeForComparison(
         value
             .replace(TOPIC_SUFFIX, "")

@@ -56,9 +56,12 @@ kotlin {
             implementation(libs.ktor.serialization.json)
             implementation(libs.ktor.client.encoding)
             implementation(libs.coroutines.core)
+            implementation(libs.datastore.preferences.core)
+            implementation(libs.okio)
         }
         androidMain.dependencies {
             implementation(libs.ktor.client.okhttp)
+            implementation(libs.media3)
         }
         val desktopMain by getting {
             dependencies {

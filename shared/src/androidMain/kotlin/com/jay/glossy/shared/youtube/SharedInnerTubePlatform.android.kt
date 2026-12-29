@@ -11,10 +11,10 @@ import io.ktor.client.HttpClient
 import io.ktor.client.engine.okhttp.OkHttp
 
 @Volatile
-private var sharedApplicationContext: Context? = null
+internal var sharedAndroidContext: Context? = null
 
 fun initSharedAndroid(context: Context) {
-    sharedApplicationContext = context.applicationContext
+    sharedAndroidContext = context.applicationContext
 }
 
 internal actual fun createInnerTubeHttpClient(): HttpClient =
@@ -23,7 +23,7 @@ internal actual fun createInnerTubeHttpClient(): HttpClient =
     }
 
 internal actual fun createPlatformTokenProvider(logger: InnerTubeLogger): TokenProvider? =
-    sharedApplicationContext?.let { ctx ->
+    sharedAndroidContext?.let { ctx ->
         WebViewTokenProvider(
             context = ctx,
             logger = logger,

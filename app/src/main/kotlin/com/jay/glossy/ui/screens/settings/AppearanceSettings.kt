@@ -2595,12 +2595,6 @@ fun AppearanceSettings(
     )
 }
 
-enum class DarkMode {
-    ON,
-    OFF,
-    AUTO,
-}
-
 enum class NavigationTab {
     HOME,
     SEARCH,

@@ -1076,7 +1076,7 @@ object LyricsUtils {
             // Determine this line's end time
             val lineEndMs: Long = if (!line.words.isNullOrEmpty()) {
                 // Use last word's endTime converted to ms
-                (line.words.last().endTime * 1000).toLong()
+                (line.words!!.last().endTime * 1000).toLong()
             } else {
                 // Fallback: next line's start time
                 if (index + 1 < lines.size) lines[index + 1].time else Long.MAX_VALUE

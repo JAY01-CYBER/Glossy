@@ -48,6 +48,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import okhttp3.Credentials
 import timber.log.Timber
+import com.jay.glossy.settings.GlossyDataStore
 import com.jay.glossy.shared.youtube.initSharedAndroid
 import java.io.File
 import java.io.IOException
@@ -85,6 +86,10 @@ class App :
         // Plant logging BEFORE cipher init so the synchronous config-store load
         // (bundled asset + cached overlay) is captured, not just the async remote refresh.
         Timber.plant(Timber.DebugTree())
+        GlossyDataStore.errorReporter = { error ->
+            Timber.e(error, "DataStore edit failed")
+            reportException(error)
+        }
 
         // Initialize cipher deobfuscator on background thread to keep app launch non-blocking
         applicationScope.launch(Dispatchers.IO) {

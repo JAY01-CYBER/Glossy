@@ -14,17 +14,6 @@ import java.text.Normalizer
 
 private val combiningDiacriticalMarksRegex = "\\p{Mn}+".toRegex()
 
-inline fun <reified T : Enum<T>> String?.toEnum(defaultValue: T): T =
-    if (this == null) {
-        defaultValue
-    } else {
-        try {
-            enumValueOf(this)
-        } catch (e: IllegalArgumentException) {
-            defaultValue
-        }
-    }
-
 fun String.toSQLiteQuery(): SimpleSQLiteQuery = SimpleSQLiteQuery(this)
 
 fun String.normalizeForSearch(): String =
