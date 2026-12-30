@@ -25,6 +25,7 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
 import androidx.palette.graphics.Palette
+import com.jay.glossy.ui.theme.forPalette
 import coil3.imageLoader
 import coil3.request.ImageRequest
 import coil3.request.allowHardware
@@ -98,7 +99,7 @@ fun rememberArtworkPalette(
                     .build()
                 val bitmap = context.imageLoader.execute(request).image?.toBitmap()
                     ?: return@runCatching null
-                val palette = Palette.from(bitmap)
+                val palette = Palette.from(bitmap.forPalette())
                     .maximumColorCount(8)
                     .resizeBitmapArea(100 * 100)
                     .generate()

@@ -105,6 +105,7 @@ import coil3.toBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 
 import androidx.palette.graphics.Palette
+import com.jay.glossy.ui.theme.forPalette
 import androidx.compose.ui.graphics.asAndroidBitmap
 
 import com.metrolist.innertube.models.PlaylistItem
@@ -578,7 +579,7 @@ private fun OnlinePlaylistHeader(
         val bm = imageBitmap
         if (bm != null && playlist.thumbnail != null && paletteGeneratedFor != playlist.thumbnail) {
             val palette = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
-                Palette.from(bm.asAndroidBitmap()).generate()
+                Palette.from(bm.asAndroidBitmap().forPalette()).generate()
             }
             paletteGeneratedFor = playlist.thumbnail
             onDominantColorExtracted(palette.toImmersiveBackground())

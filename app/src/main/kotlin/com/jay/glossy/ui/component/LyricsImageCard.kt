@@ -61,6 +61,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.toArgb
 import androidx.palette.graphics.Palette
+import com.jay.glossy.ui.theme.forPalette
 import coil3.ImageLoader
 import coil3.request.allowHardware
 import coil3.toBitmap
@@ -193,7 +194,7 @@ fun LyricsImageCard(
                     val result = loader.execute(req)
                     val bmp = result.image?.toBitmap()
                     if (bmp != null) {
-                        val palette = Palette.from(bmp).generate()
+                        val palette = Palette.from(bmp.forPalette()).generate()
                         val vibrant = palette.getVibrantColor(defaultBgColor.toArgb())
                         val muted = palette.getMutedColor(defaultBgColor.toArgb())
                         val darkVibrant = palette.getDarkVibrantColor(defaultBgColor.toArgb())

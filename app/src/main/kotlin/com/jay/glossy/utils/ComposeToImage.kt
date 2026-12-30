@@ -33,6 +33,7 @@ import androidx.core.graphics.drawable.toBitmap
 import androidx.core.graphics.withClip
 import androidx.core.graphics.withTranslation
 import androidx.palette.graphics.Palette
+import com.jay.glossy.ui.theme.forPalette
 import coil3.ImageLoader
 import coil3.request.ImageRequest
 import coil3.request.allowHardware
@@ -153,7 +154,7 @@ object ComposeToImage {
 
                 LyricsBackgroundStyle.GRADIENT -> {
                     if (coverArtBitmap != null) {
-                        val palette = Palette.from(coverArtBitmap).generate()
+                        val palette = Palette.from(coverArtBitmap.forPalette()).generate()
                         val vibrant = palette.getVibrantColor(bgColor)
                         val darkVibrant = palette.getDarkVibrantColor(bgColor)
 

@@ -213,6 +213,7 @@ import com.jay.glossy.ui.menu.PlayerMenu
 import com.jay.glossy.ui.player.applemusic.toHighRes
 import com.jay.glossy.ui.screens.settings.DarkMode
 import com.jay.glossy.ui.theme.PlayerColorExtractor
+import com.jay.glossy.ui.theme.forPalette
 import com.jay.glossy.ui.theme.PlayerSliderColors
 import com.jay.glossy.ui.utils.ShowMediaInfo
 import com.jay.glossy.ui.utils.ShowOffsetDialog
@@ -447,7 +448,7 @@ fun BottomSheetPlayer(
                         val bitmap = result.image?.toBitmap()
                         if (bitmap != null) {
                             val palette = withContext(Dispatchers.Default) {
-                                Palette.from(bitmap).maximumColorCount(8).resizeBitmapArea(100 * 100).generate()
+                                Palette.from(bitmap.forPalette()).maximumColorCount(8).resizeBitmapArea(100 * 100).generate()
                             }
                             val extractedColors = PlayerColorExtractor.extractGradientColors(palette = palette, fallbackColor = fallbackColor)
                             gradientColorsCache[currentMetadata.id] = extractedColors
