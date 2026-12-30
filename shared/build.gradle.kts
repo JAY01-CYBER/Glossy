@@ -66,11 +66,13 @@ kotlin {
         val desktopMain by getting {
             dependencies {
                 implementation(libs.ktor.client.okhttp)
+                implementation(libs.coil.network.ktor3)
             }
         }
         matching { it.name == "iosMain" }.configureEach {
             dependencies {
                 implementation(libs.ktor.client.darwin)
+                implementation(libs.coil.network.ktor3)
             }
         }
     }
