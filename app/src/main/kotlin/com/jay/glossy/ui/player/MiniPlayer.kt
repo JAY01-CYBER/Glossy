@@ -170,6 +170,7 @@ import com.jay.glossy.utils.rememberPreference
 import com.jay.glossy.ui.component.Icon as MIcon
 import androidx.compose.ui.draw.blur
 import com.jay.glossy.ui.theme.PlayerColorExtractor
+import com.jay.glossy.ui.theme.forPalette
 import com.jay.glossy.ui.component.BlurredArtworkBackdrop
 import com.jay.glossy.ui.component.GlossyIconAction
 import com.jay.glossy.ui.component.GlossyThumb
@@ -755,7 +756,7 @@ fun MiniPlayerColorExtractor(
                         val bitmap = result.image?.toBitmap()
                         if (bitmap != null) {
                             val palette = withContext(Dispatchers.Default) {
-                                Palette.from(bitmap)
+                                Palette.from(bitmap.forPalette())
                                     .maximumColorCount(8)
                                     .resizeBitmapArea(100 * 100)
                                     .generate()
@@ -1235,7 +1236,7 @@ private fun NewMiniPlayer(
                     val bitmap = result?.image?.toBitmap()
                     if (bitmap != null) {
                         val palette = withContext(Dispatchers.Default) {
-                            Palette.from(bitmap)
+                            Palette.from(bitmap.forPalette())
                                 .maximumColorCount(8)
                                 .resizeBitmapArea(100 * 100)
                                 .generate()

@@ -73,6 +73,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.graphics.drawable.toBitmap
 import androidx.palette.graphics.Palette
+import com.jay.glossy.ui.theme.forPalette
 import coil3.ImageLoader
 import coil3.request.ImageRequest
 import coil3.request.allowHardware
@@ -325,7 +326,7 @@ internal fun LyricsColorPickerDialog(
                     val res = ImageLoader(context).execute(ImageRequest.Builder(context).data(thumbnailUrl).allowHardware(false).build())
                     val bmp = res.image?.toBitmap()
                     if (bmp != null) {
-                        val swatches = Palette.from(bmp).generate().swatches.sortedByDescending { it.population }
+                        val swatches = Palette.from(bmp.forPalette()).generate().swatches.sortedByDescending { it.population }
                         pal.clear()
                         pal.addAll(swatches.map { Color(it.rgb) }.filter { 
                             val hsv = FloatArray(3)

@@ -136,7 +136,7 @@ val GlossyShapes = Shapes(
 )
 
 fun Bitmap.extractThemeColor(): Color {
-    val colorsToPopulation = Palette.from(this)
+    val colorsToPopulation = Palette.from(forPalette())
         .maximumColorCount(8)
         .generate()
         .swatches
@@ -146,7 +146,7 @@ fun Bitmap.extractThemeColor(): Color {
 }
 
 fun Bitmap.extractGradientColors(): List<Color> {
-    val extractedColors = Palette.from(this)
+    val extractedColors = Palette.from(forPalette())
         .maximumColorCount(64)
         .generate()
         .swatches

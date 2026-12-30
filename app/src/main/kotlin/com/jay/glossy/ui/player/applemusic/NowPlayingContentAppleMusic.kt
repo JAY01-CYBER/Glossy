@@ -54,6 +54,7 @@ import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.palette.graphics.Palette
+import com.jay.glossy.ui.theme.forPalette
 import coil3.compose.AsyncImage
 import coil3.imageLoader
 import coil3.request.ImageRequest
@@ -329,7 +330,7 @@ fun NowPlayingContentAppleMusic(
                 val result = runCatching { context.imageLoader.execute(request) }.getOrNull()
                 val bitmap = result?.image?.toBitmap()
                 if (bitmap != null) {
-                    val palette = Palette.from(bitmap).generate()
+                    val palette = Palette.from(bitmap.forPalette()).generate()
                     val dominant = palette.getVibrantColor(palette.getMutedColor(0xFF121212.toInt()))
                     withContext(Dispatchers.Main) {
                         extractedColor = Color(dominant)
