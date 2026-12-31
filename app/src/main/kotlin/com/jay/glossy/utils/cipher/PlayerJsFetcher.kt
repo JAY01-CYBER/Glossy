@@ -3,6 +3,7 @@ package com.jay.glossy.utils.cipher
 import com.jay.glossy.R
 
 import com.metrolist.innertube.YouTube
+import com.metrolist.innertube.proxy
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient

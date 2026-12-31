@@ -28,6 +28,7 @@ import com.metrolist.innertube.models.filterYoutubeShorts
 import com.metrolist.innertube.pages.ExplorePage
 import com.metrolist.innertube.pages.HomePage
 import com.metrolist.innertube.utils.completed
+import com.metrolist.innertube.utils.completedLibrary
 import com.jay.glossy.constants.AccountNameKey
 import com.jay.glossy.constants.DataSyncIdKey
 import com.jay.glossy.constants.HideExplicitKey
@@ -807,7 +808,7 @@ class HomeViewModel @Inject constructor(
 
     private suspend fun loadAccountPlaylists() {
         val hideYoutubeShorts = context.dataStore.get(HideYoutubeShortsKey, false)
-        YouTube.library("FEmusic_liked_playlists").completed().onSuccess {
+        YouTube.library("FEmusic_liked_playlists").completedLibrary().onSuccess {
             accountPlaylists.value = it.items.filterIsInstance<PlaylistItem>()
                 .filterOutNulls()
                 .filterNot { it.id == "SE" }

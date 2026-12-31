@@ -18,6 +18,7 @@ import androidx.lifecycle.viewModelScope
 import com.metrolist.innertube.YouTube
 import com.metrolist.innertube.models.ArtistItem
 import com.metrolist.innertube.utils.completed
+import com.metrolist.innertube.utils.completedLibrary
 import com.jay.glossy.constants.AlbumFilter
 import com.jay.glossy.constants.AlbumFilterKey
 import com.jay.glossy.constants.AlbumSortDescendingKey
@@ -540,7 +541,7 @@ constructor(
             }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     private suspend fun fetchSePlaylist() {
-        YouTube.library("FEmusic_liked_playlists").completed().onSuccess {
+        YouTube.library("FEmusic_liked_playlists").completedLibrary().onSuccess {
             _sePlaylist.value = it.items
                 .filterIsInstance<com.metrolist.innertube.models.PlaylistItem>()
                 .find { it.id == "SE" }

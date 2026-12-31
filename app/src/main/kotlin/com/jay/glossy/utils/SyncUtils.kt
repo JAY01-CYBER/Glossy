@@ -16,6 +16,7 @@ import com.metrolist.innertube.models.PlaylistItem
 import com.metrolist.innertube.models.PodcastItem
 import com.metrolist.innertube.models.SongItem
 import com.metrolist.innertube.utils.completed
+import com.metrolist.innertube.utils.completedLibrary
 import com.metrolist.innertube.utils.parseCookieString
 import com.metrolist.lastfm.LastFM
 import com.jay.glossy.constants.InnerTubeCookieKey
@@ -794,7 +795,7 @@ class SyncUtils @Inject constructor(
         updateState { copy(librarySongs = SyncStatus.Syncing, currentOperation = "Syncing library songs") }
 
         withRetry {
-            YouTube.library("FEmusic_liked_videos").completed()
+            YouTube.library("FEmusic_liked_videos").completedLibrary()
         }.onSuccess { result ->
             result.onSuccess { page ->
                 try {
@@ -853,7 +854,7 @@ class SyncUtils @Inject constructor(
 
         withRetry {
             // Uploaded songs are in Tab 1 ("Uploads"), not Tab 0 ("Library")
-            YouTube.library("FEmusic_library_privately_owned_tracks", tabIndex = 1).completed()
+            YouTube.library("FEmusic_library_privately_owned_tracks", tabIndex = 1).completedLibrary()
         }.onSuccess { result ->
             result.onSuccess { page ->
                 try {
@@ -916,7 +917,7 @@ class SyncUtils @Inject constructor(
         updateState { copy(likedAlbums = SyncStatus.Syncing, currentOperation = "Syncing liked albums") }
 
         withRetry {
-            YouTube.library("FEmusic_liked_albums").completed()
+            YouTube.library("FEmusic_liked_albums").completedLibrary()
         }.onSuccess { result ->
             result.onSuccess { page ->
                 try {
@@ -979,7 +980,7 @@ class SyncUtils @Inject constructor(
         updateState { copy(uploadedAlbums = SyncStatus.Syncing, currentOperation = "Syncing uploaded albums") }
 
         withRetry {
-            YouTube.library("FEmusic_library_privately_owned_releases").completed()
+            YouTube.library("FEmusic_library_privately_owned_releases").completedLibrary()
         }.onSuccess { result ->
             result.onSuccess { page ->
                 try {
@@ -1040,7 +1041,7 @@ class SyncUtils @Inject constructor(
         updateState { copy(artists = SyncStatus.Syncing, currentOperation = "Syncing artist subscriptions") }
 
         withRetry {
-            YouTube.library("FEmusic_library_corpus_artists").completed()
+            YouTube.library("FEmusic_library_corpus_artists").completedLibrary()
         }.onSuccess { result ->
             result.onSuccess { page ->
                 try {
@@ -1407,7 +1408,7 @@ class SyncUtils @Inject constructor(
         updateState { copy(playlists = SyncStatus.Syncing, currentOperation = "Syncing saved playlists") }
 
         withRetry {
-            YouTube.library("FEmusic_liked_playlists").completed()
+            YouTube.library("FEmusic_liked_playlists").completedLibrary()
         }.onSuccess { result ->
             result.onSuccess { page ->
                 try {

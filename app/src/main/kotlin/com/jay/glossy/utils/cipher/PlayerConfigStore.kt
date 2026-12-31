@@ -4,6 +4,7 @@ import com.jay.glossy.R
 
 import android.content.Context
 import com.metrolist.innertube.YouTube
+import com.metrolist.innertube.proxy
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
