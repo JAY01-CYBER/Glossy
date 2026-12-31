@@ -327,11 +327,15 @@ object DiscordRpcManager {
         currentActivityHadImages = !activity.largeImage.isNullOrEmpty() || !activity.smallImage.isNullOrEmpty()
 
         val buttons = buildList {
-            if (!activity.button1Label.isNullOrEmpty() && !activity.button1Url.isNullOrEmpty()) {
-                add(activity.button1Label to activity.button1Url)
+            val button1Label = activity.button1Label
+            val button1Url = activity.button1Url
+            if (!button1Label.isNullOrEmpty() && !button1Url.isNullOrEmpty()) {
+                add(button1Label to button1Url)
             }
-            if (!activity.button2Label.isNullOrEmpty() && !activity.button2Url.isNullOrEmpty()) {
-                add(activity.button2Label to activity.button2Url)
+            val button2Label = activity.button2Label
+            val button2Url = activity.button2Url
+            if (!button2Label.isNullOrEmpty() && !button2Url.isNullOrEmpty()) {
+                add(button2Label to button2Url)
             }
         }
         val payloadNoImages = DiscordPresence.buildActivity(

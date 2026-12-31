@@ -1494,18 +1494,19 @@ class ListenTogetherManager
             }
             lastAppliedRevision = maxOf(lastAppliedRevision, state.revision)
             Timber.tag(TAG).d("handleSyncState: playing=${state.isPlaying}, pos=${state.position}, track=${state.currentTrack?.id}")
-            if (!forceFullState && state.currentTrack != null && bufferingTrackId == state.currentTrack.id) {
+            val currentTrack = state.currentTrack
+            if (!forceFullState && currentTrack != null && bufferingTrackId == currentTrack.id) {
                 pendingSyncState = state
                 applyPendingSyncIfReady()
                 applyHostVolumeIfNeeded(state.volume)
                 return
             }
             val localTrackId = playerConnection?.player?.currentMediaItem?.mediaId
-            if (!forceFullState && state.currentTrack != null && localTrackId == state.currentTrack.id && bufferingTrackId == null) {
+            if (!forceFullState && currentTrack != null && localTrackId == currentTrack.id && bufferingTrackId == null) {
                 handlePlaybackSync(
                     PlaybackActionPayload(
                         action = if (state.isPlaying) PlaybackActions.PLAY else PlaybackActions.PAUSE,
-                        trackId = state.currentTrack.id,
+                        trackId = currentTrack.id,
                         position = state.position,
                         serverTime = state.lastUpdate,
                         revision = state.revision,
@@ -2146,7 +2147,7 @@ class ListenTogetherManager
                 id = id,
                 title = title,
                 artists = listOf(Artist(id = "", name = artist)),
-                album = if (album != null) Album(id = "", title = album) else null,
+                album = album?.let { Album(id = "", title = it) },
                 duration = (duration / 1000).toInt(),
                 thumbnailUrl = thumbnail,
                 suggestedBy = suggestedBy,

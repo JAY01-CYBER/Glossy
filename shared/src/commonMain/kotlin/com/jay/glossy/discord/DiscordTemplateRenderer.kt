@@ -1,8 +1,5 @@
 package com.jay.glossy.discord
 
-import com.jay.glossy.R
-
-import timber.log.Timber
 
 object DiscordTemplateRenderer {
     private const val TAG = "DiscordSvc"
@@ -19,7 +16,6 @@ object DiscordTemplateRenderer {
             .replace("{song.id}", songId)
             .replace("{artist.name}", artist)
             .replace("{album.name}", album ?: DiscordDefaults.UNKNOWN_ALBUM)
-        Timber.tag(TAG).v("render: template=%s -> result=%s", template, result)
         return result
     }
 

@@ -7,8 +7,6 @@
 
 package com.jay.glossy.ui.utils
 
-import com.jay.glossy.R
-
 /**
  * Hosts that serve YouTube *video stills* — the frames on a watch page rather
  * than a track's cover.

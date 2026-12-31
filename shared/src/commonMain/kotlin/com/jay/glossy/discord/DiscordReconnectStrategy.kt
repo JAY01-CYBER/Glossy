@@ -1,8 +1,5 @@
 package com.jay.glossy.discord
 
-import com.jay.glossy.R
-
-import timber.log.Timber
 
 sealed interface ReconnectAction {
     data class Resume(val sessionId: String, val seq: Int) : ReconnectAction
@@ -12,15 +9,13 @@ sealed interface ReconnectAction {
 }
 
 object DiscordReconnectStrategy {
-    private const val TAG = "DiscordSvc"
-
     fun decide(
         closeCode: Int,
         hadSession: Boolean,
         seq: Int,
         sessionId: String?,
     ): ReconnectAction {
-        val action = when (closeCode) {
+        return when (closeCode) {
             4000 -> if (hadSession && sessionId != null && seq > 0) {
                 ReconnectAction.Resume(sessionId, seq)
             } else {
@@ -35,10 +30,5 @@ object DiscordReconnectStrategy {
             4014 -> ReconnectAction.SurfaceFatal
             else -> ReconnectAction.ReIdentify
         }
-        Timber.tag(TAG).d(
-            "decide: closeCode=%d, hadSession=%s, seq=%d -> %s",
-            closeCode, hadSession, seq, action::class.simpleName,
-        )
-        return action
     }
 }

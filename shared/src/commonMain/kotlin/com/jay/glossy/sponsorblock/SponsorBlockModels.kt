@@ -48,20 +48,20 @@ data class SponsorBlockSegment(
     val endMs: Long,
 )
 
-internal data class SponsorBlockRawSegment(
+data class SponsorBlockRawSegment(
     val segment: List<Double>,
     val category: String,
     val actionType: String,
 )
 
 @Serializable
-internal data class SponsorBlockVideoResponse(
+data class SponsorBlockVideoResponse(
     @SerialName("videoID") val videoId: String,
     val segments: List<SponsorBlockSegmentResponse> = emptyList(),
 )
 
 @Serializable
-internal data class SponsorBlockSegmentResponse(
+data class SponsorBlockSegmentResponse(
     val segment: List<Double> = emptyList(),
     val category: String = "",
     val actionType: String = "",

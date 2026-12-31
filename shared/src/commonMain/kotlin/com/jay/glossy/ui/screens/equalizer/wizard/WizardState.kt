@@ -1,7 +1,5 @@
 package com.jay.glossy.ui.screens.equalizer.wizard
 
-import com.jay.glossy.R
-
 /**
  * UI State for Wizard Screen
  * Manages the two-step device setup flow

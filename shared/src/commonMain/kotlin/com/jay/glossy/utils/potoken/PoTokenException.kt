@@ -1,7 +1,5 @@
 package com.jay.glossy.utils.potoken
 
-import com.jay.glossy.R
-
 class PoTokenException(message: String) : Exception(message)
 
 // to be thrown if the WebView provided by the system is broken
