@@ -16,6 +16,7 @@ import com.metrolist.innertube.models.ArtistItem
 import com.metrolist.innertube.models.PlaylistItem
 import com.metrolist.innertube.models.filterYoutubeShorts
 import com.metrolist.innertube.utils.completed
+import com.metrolist.innertube.utils.completedLibrary
 import com.jay.glossy.constants.HideYoutubeShortsKey
 import com.jay.glossy.db.MusicDatabase
 import com.jay.glossy.db.entities.PodcastEntity
@@ -61,7 +62,7 @@ class AccountViewModel @Inject constructor(
 
     private suspend fun loadPlaylists() {
         val hideYoutubeShorts = context.dataStore.get(HideYoutubeShortsKey, false)
-        YouTube.library("FEmusic_liked_playlists").completed().onSuccess {
+        YouTube.library("FEmusic_liked_playlists").completedLibrary().onSuccess {
             val all = it.items.filterIsInstance<PlaylistItem>()
             // Extract SE playlist separately for Podcasts tab
             sePlaylist.value = all.find { it.id == "SE" }
@@ -76,12 +77,12 @@ class AccountViewModel @Inject constructor(
     init {
         viewModelScope.launch {
             loadPlaylists()
-            YouTube.library("FEmusic_liked_albums").completed().onSuccess {
+            YouTube.library("FEmusic_liked_albums").completedLibrary().onSuccess {
                 albums.value = it.items.filterIsInstance<AlbumItem>()
             }.onFailure {
                 reportException(it)
             }
-            YouTube.library("FEmusic_library_corpus_artists").completed().onSuccess {
+            YouTube.library("FEmusic_library_corpus_artists").completedLibrary().onSuccess {
                 artists.value = it.items.filterIsInstance<ArtistItem>().map { artist ->
                     artist.copy(
                         thumbnail = artist.thumbnail?.resize(544, 544)
