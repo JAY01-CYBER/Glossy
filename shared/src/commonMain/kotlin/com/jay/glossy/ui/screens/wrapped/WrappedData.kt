@@ -5,8 +5,6 @@
 
 package com.jay.glossy.ui.screens.wrapped
 
-import com.jay.glossy.R
-
 data class MessagePair(val range: LongRange, val tease: String, val reveal: String)
 
 object WrappedRepository {
@@ -46,7 +44,7 @@ object WrappedRepository {
             MessagePair(0L..Long.MAX_VALUE, "Looks like we lost count!", "But you definitely listened to **%d minutes** of music.")
         }
         return chosenMessage.copy(
-            reveal = chosenMessage.reveal.format(minutes)
+            reveal = chosenMessage.reveal.replace("%d", minutes.toString())
         )
     }
 }

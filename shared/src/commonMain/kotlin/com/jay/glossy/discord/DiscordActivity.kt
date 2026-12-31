@@ -1,7 +1,5 @@
 package com.jay.glossy.discord
 
-import com.jay.glossy.R
-
 data class DiscordActivity(
     val activityType: Int = 2,
     val name: String?,

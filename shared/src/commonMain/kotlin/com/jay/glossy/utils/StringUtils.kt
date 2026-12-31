@@ -5,8 +5,6 @@
 
 package com.jay.glossy.utils
 
-import com.jay.glossy.R
-
 fun makeTimeString(duration: Long?): String {
     if (duration == null || duration < 0) return ""
     var sec = duration / 1000
@@ -17,11 +15,13 @@ fun makeTimeString(duration: Long?): String {
     val minute = sec / 60
     sec %= 60
     return when {
-        day > 0 -> "%d:%02d:%02d:%02d".format(day, hour, minute, sec)
-        hour > 0 -> "%d:%02d:%02d".format(hour, minute, sec)
-        else -> "%d:%02d".format(minute, sec)
+        day > 0 -> "$day:${hour.pad2()}:${minute.pad2()}:${sec.pad2()}"
+        hour > 0 -> "$hour:${minute.pad2()}:${sec.pad2()}"
+        else -> "$minute:${sec.pad2()}"
     }
 }
+
+private fun Long.pad2(): String = toString().padStart(2, '0')
 
 fun joinByBullet(vararg str: String?) =
     str
