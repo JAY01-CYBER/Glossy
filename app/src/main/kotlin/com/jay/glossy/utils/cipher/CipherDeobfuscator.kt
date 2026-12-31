@@ -369,25 +369,27 @@ object CipherDeobfuscator {
             }
         }
 
-        if (analysis.sigInfo == null) {
+        val sigInfo = analysis.sigInfo
+        if (sigInfo == null) {
             Timber.tag(TAG).e("Could not extract signature function info from player JS")
             return null
         }
 
-        if (analysis.nFuncInfo == null) {
+        val nFuncInfo = analysis.nFuncInfo
+        if (nFuncInfo == null) {
             Timber.tag(TAG).w("Could not extract n-function info from player JS (will try brute-force)")
         }
 
         Timber.tag(TAG).d("Creating CipherWebView...")
-        Timber.tag(TAG).d("  sig: ${analysis.sigInfo.name} (constantArg=${analysis.sigInfo.constantArg}, hardcoded=${analysis.sigInfo.isHardcoded})")
-        Timber.tag(TAG).d("  nFunc: ${analysis.nFuncInfo?.name}[${analysis.nFuncInfo?.arrayIndex}] (hardcoded=${analysis.nFuncInfo?.isHardcoded})")
+        Timber.tag(TAG).d("  sig: ${sigInfo.name} (constantArg=${sigInfo.constantArg}, hardcoded=${sigInfo.isHardcoded})")
+        Timber.tag(TAG).d("  nFunc: ${nFuncInfo?.name}[${nFuncInfo?.arrayIndex}] (hardcoded=${nFuncInfo?.isHardcoded})")
 
         // Create WebView
         val webView = CipherWebView.create(
             context = appContext,
             playerJs = playerJs,
-            sigInfo = analysis.sigInfo,
-            nFuncInfo = analysis.nFuncInfo,
+            sigInfo = sigInfo,
+            nFuncInfo = nFuncInfo,
         )
 
         Timber.tag(TAG).d("CipherWebView created successfully")

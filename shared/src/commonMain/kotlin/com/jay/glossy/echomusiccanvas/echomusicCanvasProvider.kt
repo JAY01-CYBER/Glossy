@@ -1,16 +1,11 @@
 package com.jay.glossy.echomusiccanvas
 
 import com.jay.glossy.canvas.CanvasArtwork
-import io.ktor.client.HttpClient
+import com.jay.glossy.shared.lyrics.createLyricsHttpClient
 import io.ktor.client.call.body
-import io.ktor.client.plugins.HttpTimeout
-import io.ktor.client.plugins.cache.HttpCache
-import io.ktor.client.plugins.compression.ContentEncoding
-import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.client.request.get
-import io.ktor.serialization.kotlinx.json.json
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.Json
+import kotlin.time.Clock
 
 @Serializable
 data class echomusicCanvasManifest(
@@ -27,29 +22,7 @@ data class echomusicCanvasItem(
 object echomusicCanvasProvider {
     private const val BASE_URL = "https://canvas.echomusic.fun/canvas.json"
 
-    private val json = Json {
-        ignoreUnknownKeys = true
-        isLenient = true
-        explicitNulls = false
-    }
-
-    // OkHttp engine hata diya gaya hai, ab yeh default available engine use karega
-    private val client by lazy {
-        HttpClient {
-            install(ContentNegotiation) { json(json) }
-            install(HttpTimeout) {
-                connectTimeoutMillis = 12_000
-                requestTimeoutMillis = 18_000
-                socketTimeoutMillis = 18_000
-            }
-            install(ContentEncoding) {
-                gzip()
-                deflate()
-            }
-            install(HttpCache)
-            expectSuccess = false
-        }
-    }
+    private val client by lazy { createLyricsHttpClient() }
 
     private data class CacheEntry(
         val value: echomusicCanvasManifest?,
@@ -62,7 +35,8 @@ object echomusicCanvasProvider {
 
     private suspend fun fetchManifest(): echomusicCanvasManifest? {
         val currentCache = manifestCache
-        if (currentCache != null && currentCache.expiresAtMs > System.currentTimeMillis()) {
+        val nowMs = Clock.System.now().toEpochMilliseconds()
+        if (currentCache != null && currentCache.expiresAtMs > nowMs) {
             return currentCache.value
         }
 
@@ -71,7 +45,7 @@ object echomusicCanvasProvider {
             
             manifestCache = CacheEntry(
                 value = manifest,
-                expiresAtMs = System.currentTimeMillis() + ttlMs
+                expiresAtMs = Clock.System.now().toEpochMilliseconds() + ttlMs
             )
             manifest
         } catch (e: Exception) {

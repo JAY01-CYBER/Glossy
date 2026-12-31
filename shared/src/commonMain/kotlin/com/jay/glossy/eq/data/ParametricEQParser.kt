@@ -1,10 +1,5 @@
 package com.jay.glossy.eq.data
 
-import com.jay.glossy.R
-
-import timber.log.Timber
-import java.io.File
-
 /**
  * Parser for AutoEq ParametricEQ.txt files.
  * These files contain parametric EQ settings that can be applied to audio devices.
@@ -23,26 +18,6 @@ import java.io.File
  *   - HPQ = High Pass
  */
 object ParametricEQParser {
-
-    private const val TAG = "ParametricEQParser"
-
-    /**
-     * Parse a ParametricEQ file
-     */
-    fun parseFile(file: File): ParametricEQ {
-        if (!file.exists()) {
-            throw IllegalArgumentException("File does not exist: ${file.absolutePath}")
-        }
-
-        return parseText(file.readText())
-    }
-
-    /**
-     * Parse a ParametricEQ file from a path string
-     */
-    fun parseFile(filePath: String): ParametricEQ {
-        return parseFile(File(filePath))
-    }
 
     /**
      * Parse ParametricEQ text content
@@ -128,7 +103,6 @@ object ParametricEQParser {
                 q = q
             )
         } catch (e: Exception) {
-            Timber.tag(TAG).w(e, "Failed to parse filter line: %s", line)
             return null
         }
     }
@@ -184,10 +158,17 @@ object ParametricEQParser {
                 "Filter ${index + 1}: ON ${band.filterType} " +
                         "Fc ${band.frequency.toInt()} Hz " +
                         "Gain ${band.gain} dB " +
-                        "Q ${String.format("%.2f", band.q)}"
+                        "Q ${formatTwoDecimals(band.q)}"
             )
         }
         return sb.toString()
+    }
+
+    private fun formatTwoDecimals(value: Double): String {
+        val scaled = kotlin.math.round(value * 100.0).toLong()
+        val sign = if (scaled < 0) "-" else ""
+        val abs = kotlin.math.abs(scaled)
+        return "$sign${abs / 100}.${(abs % 100).toString().padStart(2, '0')}"
     }
 
     /**

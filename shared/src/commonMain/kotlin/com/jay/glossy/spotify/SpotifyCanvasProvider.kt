@@ -1,12 +1,10 @@
 package com.jay.glossy.spotify
 
-import com.google.protobuf.CodedInputStream
-import com.google.protobuf.CodedOutputStream
 import com.jay.glossy.canvas.CanvasArtwork
 import com.jay.glossy.canvas.CanvasLookupUnavailable
 import com.jay.glossy.spotifycore.Spotify
 import com.jay.glossy.spotifycore.SpotifyHashProvider
-import io.ktor.client.HttpClient
+import com.jay.glossy.spotifycore.createSpotifyHttpClient
 import io.ktor.client.call.body
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.client.request.get
@@ -27,7 +25,6 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonObject
-import java.io.ByteArrayOutputStream
 
 /**
  * Spotify's own Canvas Provider updated to work seamlessly 
@@ -48,7 +45,12 @@ object SpotifyCanvasProvider {
     private const val SPOTIFY_APP_UA = "Spotify/9.0.34.593 iOS/18.4 (iPhone15,3)"
 
     private val json = Json { ignoreUnknownKeys = true; isLenient = true }
-    private val client by lazy { HttpClient { install(ContentNegotiation) { json(json) }; expectSuccess = false } }
+    private val client by lazy {
+        createSpotifyHttpClient {
+            install(ContentNegotiation) { json(json) }
+            expectSuccess = false
+        }
+    }
     private val CANVAS_URL_REGEX = Regex("""https://[^"'\s - ]+\.cnvs\.mp4""")
 
     private inline fun <T> runSuspend(block: () -> T): T? =
@@ -85,7 +87,7 @@ object SpotifyCanvasProvider {
      * [com.jay.glossy.lyrics.SpotifyLyricsProvider]: one answer to that question
      * is enough, and both features should trust the same track.
      */
-    internal suspend fun resolveTrackUri(
+    suspend fun resolveTrackUri(
         song: String,
         artist: String,
         token: String,
@@ -239,14 +241,7 @@ object SpotifyCanvasProvider {
     private data class CanvasHit(val url: String, val trackUri: String?)
 
     private suspend fun fetchCanvasUrl(trackUri: String, token: String, clientToken: String?): String? {
-        val body = ByteArrayOutputStream().also { output ->
-            val coded = CodedOutputStream.newInstance(output)
-            ByteArrayOutputStream().also { nested ->
-                CodedOutputStream.newInstance(nested).apply { writeString(1, trackUri); flush() }
-                    .let { coded.writeByteArray(1, nested.toByteArray()) }
-            }
-            coded.flush()
-        }
+        val body = encodeCanvasRequest(trackUri)
         val response = runSuspend {
             client.post(CANVAS_URL) {
                 header("Authorization", "Bearer $token")
@@ -257,7 +252,7 @@ object SpotifyCanvasProvider {
                 header("Accept-Language", "en")
                 header("Content-Type", "application/protobuf")
                 header("User-Agent", SPOTIFY_APP_UA)
-                setBody(body.toByteArray())
+                setBody(body)
             }
         } ?: return null
         if (response.status.value !in 200..299) {
@@ -278,7 +273,7 @@ object SpotifyCanvasProvider {
         // contradict the request; use it. A raw URL scraped out of the payload
         // is used only when it is the only candidate there.
         hits.firstOrNull()?.url?.let { return it }
-        return CANVAS_URL_REGEX.findAll(String(bytes, Charsets.ISO_8859_1))
+        return CANVAS_URL_REGEX.findAll(decodeLatin1(bytes))
             .map { it.value }
             .distinct()
             .singleOrNull()
@@ -297,23 +292,93 @@ object SpotifyCanvasProvider {
 
     private fun decodeCanvasResponse(bytes: ByteArray): List<CanvasHit> = runCatching {
         val parsed = mutableListOf<CanvasHit>()
-        val input = CodedInputStream.newInstance(bytes)
+        val input = ProtoReader(bytes)
         while (!input.isAtEnd) {
-            val tag = input.readTag()
-            if (tag ushr 3 != 1) { input.skipField(tag); continue }
-            val canvas = CodedInputStream.newInstance(input.readByteArray())
+            val tag = input.readVarint()
+            if (tag ushr 3 != 1) { input.skip(tag and 7); continue }
+            val canvas = ProtoReader(input.readBytes())
             var canvasUrl: String? = null
             var canvasTrackUri: String? = null
             while (!canvas.isAtEnd) {
-                val canvasTag = canvas.readTag()
+                val canvasTag = canvas.readVarint()
                 when (canvasTag ushr 3) {
                     2 -> canvasUrl = canvas.readString()
                     5 -> canvasTrackUri = canvas.readString()
-                    else -> canvas.skipField(canvasTag)
+                    else -> canvas.skip(canvasTag and 7)
                 }
             }
             if (!canvasUrl.isNullOrBlank()) parsed += CanvasHit(canvasUrl, canvasTrackUri)
         }
         parsed
     }.getOrElse { emptyList() }
+
+    /** Encodes the canvaz-cache request: field 1 { field 1: trackUri }. */
+    private fun encodeCanvasRequest(trackUri: String): ByteArray {
+        val nested = encodeLengthDelimitedField(1, trackUri.encodeToByteArray())
+        return encodeLengthDelimitedField(1, nested)
+    }
+
+    private fun encodeLengthDelimitedField(fieldNumber: Int, payload: ByteArray): ByteArray {
+        val out = ArrayList<Byte>(payload.size + 4)
+        writeVarint((fieldNumber shl 3) or 2, out)
+        writeVarint(payload.size, out)
+        payload.forEach { out.add(it) }
+        return out.toByteArray()
+    }
+
+    private fun writeVarint(value: Int, out: MutableList<Byte>) {
+        var v = value
+        while (true) {
+            if ((v and 0x7f.inv()) == 0) {
+                out.add(v.toByte())
+                return
+            }
+            out.add(((v and 0x7f) or 0x80).toByte())
+            v = v ushr 7
+        }
+    }
+
+    private fun decodeLatin1(bytes: ByteArray): String = buildString(bytes.size) {
+        for (b in bytes) append((b.toInt() and 0xff).toChar())
+    }
+
+    private class ProtoReader(private val bytes: ByteArray) {
+        private var pos = 0
+
+        val isAtEnd: Boolean get() = pos >= bytes.size
+
+        fun readVarint(): Int {
+            var result = 0
+            var shift = 0
+            while (true) {
+                require(pos < bytes.size) { "Truncated varint" }
+                val b = bytes[pos++].toInt() and 0xff
+                result = result or ((b and 0x7f) shl shift)
+                if ((b and 0x80) == 0) return result
+                shift += 7
+                require(shift <= 35) { "Varint too long" }
+            }
+        }
+
+        fun readBytes(): ByteArray {
+            val length = readVarint()
+            require(length >= 0 && pos + length <= bytes.size) { "Invalid length" }
+            val out = bytes.copyOfRange(pos, pos + length)
+            pos += length
+            return out
+        }
+
+        fun readString(): String = readBytes().decodeToString()
+
+        fun skip(wireType: Int) {
+            when (wireType) {
+                0 -> readVarint()
+                1 -> pos += 8
+                2 -> pos += readVarint()
+                5 -> pos += 4
+                else -> throw IllegalArgumentException("Unsupported wire type $wireType")
+            }
+            require(pos <= bytes.size) { "Truncated field" }
+        }
+    }
 }
