@@ -42,6 +42,8 @@ kotlin {
             api("com.github.MetrolistGroup.innertubex:innertubex:$innerTubeXVersion")
             implementation(project(":innertube"))
             implementation(project(":canvas"))
+            implementation(project(":netease"))
+            implementation(project(":youlyplus"))
             implementation(libs.kaml)
             api(libs.cmp.runtime)
             api(libs.cmp.foundation)

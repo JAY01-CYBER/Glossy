@@ -1,16 +1,14 @@
 package com.jay.glossy.lyrics
 
-import android.content.Context
 import com.jay.glossy.constants.EnablePaxsenixKey
+import com.jay.glossy.settings.GlossyDataStore
 import com.jay.glossy.shared.lyrics.SharedLyricsEngine
-import com.jay.glossy.utils.dataStore
 import com.jay.glossy.utils.get
-import kotlinx.coroutines.CancellationException
 
 object PaxsenixLyricsProvider : LyricsProvider {
     override val name = "Paxsenix"
 
-    override fun isEnabled(context: Context): Boolean = context.dataStore[EnablePaxsenixKey] ?: true
+    override fun isEnabled(): Boolean = GlossyDataStore.dataStore[EnablePaxsenixKey] ?: true
 
     override fun getSupportedLanguageCodes(): List<String> =
         listOf("zh", "en", "ja", "ko", "th", "vi", "id", "tl", "ms", "ru", "fr", "de", "es", "it", "pt")
@@ -35,7 +33,6 @@ object PaxsenixLyricsProvider : LyricsProvider {
         )
 
     override suspend fun getLyrics(
-        context: Context,
         id: String,
         title: String,
         artist: String,
@@ -47,21 +44,9 @@ object PaxsenixLyricsProvider : LyricsProvider {
             val lyrics = SharedLyricsEngine.paxsenix.getLyrics(title, artist, durationMs, album)
                 ?: throw IllegalStateException("Lyrics unavailable")
             Result.success(lyrics)
-        } catch (e: CancellationException) {
+        } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (e: Exception) {
             Result.failure(e)
         }
-
-    override suspend fun getAllLyrics(
-        context: Context,
-        id: String,
-        title: String,
-        artist: String,
-        duration: Int,
-        album: String?,
-        callback: (String) -> Unit,
-    ) {
-        getLyrics(context, id, title, artist, duration, album).onSuccess(callback)
-    }
 }

@@ -7,8 +7,8 @@
  *
  * Two things make this read as a sync rather than another scraper:
  *
- *  - Whatever Spotify answers is written into app storage (filesDir/
- *    `spotify-lyrics`) and served from there on every later playback —
+ *  - Whatever Spotify answers is written into app storage (through
+ *    [SpotifyLyricsSupport]) and served from there on every later playback —
  *    instantly and offline. The app keeps what your account has given it.
  *  - The song is matched to a Spotify track with the exact same
  *    [SpotifyCanvasProvider.resolveTrackUri] call the animated canvas uses,
@@ -27,21 +27,15 @@
 
 package com.jay.glossy.lyrics
 
-import android.content.Context
 import com.jay.glossy.constants.EnableSpotifyLyricsKey
+import com.jay.glossy.settings.GlossyDataStore
+import com.jay.glossy.shared.lyrics.SharedLyricsEngine
 import com.jay.glossy.spotify.SpotifyCanvasProvider
-import com.jay.glossy.spotify.SpotifySession
-import com.jay.glossy.utils.dataStore
 import com.jay.glossy.utils.get
-import io.ktor.client.HttpClient
-import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.client.request.get
 import io.ktor.client.request.header
 import io.ktor.client.request.parameter
 import io.ktor.client.statement.bodyAsText
-import io.ktor.serialization.kotlinx.json.json
-import java.io.File
-import java.security.MessageDigest
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -57,20 +51,10 @@ object SpotifyLyricsProvider : LyricsProvider {
     private const val LYRICS_URL_BASE = "https://spclient.wg.spotify.com/color-lyrics/v2/track/"
     private const val SPOTIFY_APP_UA = "Spotify/9.0.34.593 iOS/18.4 (iPhone15,3)"
 
-    private const val CACHE_DIR_NAME = "spotify-lyrics"
-
-    /** Lyrics files are a few KB; this only guards against unbounded drift. */
-    private const val CACHED_FILE_LIMIT = 512
-
     private val stampRegex = Regex("""\[\d{1,2}:\d{2}(?:[.:]\d{1,3})?\]""")
 
     private val json = Json { ignoreUnknownKeys = true; isLenient = true }
-    private val client by lazy {
-        HttpClient {
-            install(ContentNegotiation) { json(json) }
-            expectSuccess = false
-        }
-    }
+    private val client get() = SharedLyricsEngine.httpClient
 
     /**
      * On when the switch in Settings says so — and, until that switch has been
@@ -83,33 +67,36 @@ object SpotifyLyricsProvider : LyricsProvider {
      * switch off keeps working, and a listener who never touches it gets the
      * lyrics their own account can already provide.
      */
-    override fun isEnabled(context: Context): Boolean =
-        context.dataStore[EnableSpotifyLyricsKey]
-            ?: context.dataStore[SpotifySession.CookieKey].orEmpty().isNotBlank()
+    override fun isEnabled(): Boolean =
+        GlossyDataStore.dataStore[EnableSpotifyLyricsKey]
+            ?: GlossyDataStore.dataStore[SpotifyLyricsCookieKey].orEmpty().isNotBlank()
 
     override suspend fun getLyrics(
-        context: Context,
         id: String,
         title: String,
         artist: String,
         duration: Int,
         album: String?,
     ): Result<String> {
+        val support = SpotifyLyricsBridge.support
+            ?: return Result.failure(IllegalStateException("Spotify lyrics are not available on this platform"))
+        val cacheKey = cacheKey(id, title, artist)
+
         // A synced copy always beats the network.
-        readCache(context, id, title, artist)?.let { return Result.success(it) }
+        support.readCachedLyrics(cacheKey)?.let { return Result.success(it) }
 
         // The bearer token this request needs may have to be minted first, which
         // means loading the web player in an offscreen WebView — seconds of work.
         // Started here so it runs on its own scope: the lyrics race gives a
         // provider a few seconds, and a mint that gets cancelled by that has
         // minted nothing, leaving the next lookup to pay the same wait again.
-        SpotifySession.warmUp(context)
+        support.warmUp()
 
         // The raw library token lapses a little while after login and nothing
         // re-mints it, so reading it directly is what made Spotify lyrics load
         // right after signing in and then never again. Resolve a fresh one the
         // same way the canvas resolver does.
-        val credentials = SpotifySession.canvasCredentials(context)
+        val credentials = support.credentials()
             ?: return Result.failure(IllegalStateException("Not signed in to Spotify"))
 
         val trackUri = SpotifyCanvasProvider.resolveTrackUri(title, artist, credentials.accessToken, credentials.clientToken)
@@ -124,7 +111,7 @@ object SpotifyLyricsProvider : LyricsProvider {
 
         // Sync a timed copy into storage; a plain answer is used once and not
         // kept, so a later, better answer can still take its place.
-        if (stampRegex.containsMatchIn(lyrics)) writeCache(context, id, title, artist, lyrics)
+        if (stampRegex.containsMatchIn(lyrics)) support.writeCachedLyrics(cacheKey, lyrics)
         return Result.success(lyrics)
     }
 
@@ -215,42 +202,19 @@ object SpotifyLyricsProvider : LyricsProvider {
         val minutes = millis / 60_000L
         val seconds = (millis % 60_000L) / 1_000L
         val hundredths = (millis % 1_000L) / 10L
-        return "[%02d:%02d.%02d]".format(minutes, seconds, hundredths)
+        val mm = minutes.toString().padStart(2, '0')
+        val ss = seconds.toString().padStart(2, '0')
+        val cc = hundredths.toString().padStart(2, '0')
+        return "[$mm:$ss.$cc]"
     }
 
     /**
-     * One file per song, keyed on the media id when it is file-safe (YouTube
-     * ids always are) so the cache is readable by hand, and on a hash of
-     * title+artist when it is not.
+     * Cache key for one song: the media id when it is file-safe (YouTube ids
+     * always are) so the cache is readable by hand, and title+artist otherwise.
      */
-    private fun cacheFile(context: Context, id: String, title: String, artist: String): File {
-        val directory = File(context.filesDir, CACHE_DIR_NAME).apply { mkdirs() }
-        val rawKey = id.takeIf { it.isNotBlank() && it.matches(Regex("[A-Za-z0-9_-]{4,64}")) }
+    private fun cacheKey(id: String, title: String, artist: String): String =
+        id.takeIf { it.isNotBlank() && it.matches(Regex("[A-Za-z0-9_-]{4,64}")) }
             ?: "$title|$artist"
-        val name = MessageDigest.getInstance("SHA-1")
-            .digest(rawKey.toByteArray())
-            .joinToString("") { "%02x".format(it) }
-        return File(directory, "$name.lrc")
-    }
-
-    private fun readCache(context: Context, id: String, title: String, artist: String): String? =
-        runCatching {
-            cacheFile(context, id, title, artist)
-                .takeIf { it.isFile }
-                ?.readText()
-                ?.takeIf { it.isNotBlank() }
-        }.getOrNull()
-
-    private fun writeCache(context: Context, id: String, title: String, artist: String, lyrics: String) {
-        runCatching {
-            val file = cacheFile(context, id, title, artist)
-            file.writeText(lyrics)
-            file.parentFile?.listFiles()
-                ?.sortedByDescending { it.lastModified() }
-                ?.drop(CACHED_FILE_LIMIT)
-                ?.forEach { stale -> runCatching { stale.delete() } }
-        }
-    }
 
     override fun getSupportedLanguageCodes(): List<String> {
         return listOf("zh", "en", "ja", "ko", "th", "vi", "id", "tl", "ms", "ru", "fr", "de", "es", "it", "pt")

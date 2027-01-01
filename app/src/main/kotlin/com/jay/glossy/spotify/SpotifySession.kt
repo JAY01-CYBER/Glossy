@@ -9,7 +9,7 @@ import android.webkit.JavascriptInterface
 import android.webkit.WebStorage
 import android.webkit.WebView
 import android.webkit.WebViewClient
-import androidx.datastore.preferences.core.stringPreferencesKey
+import com.jay.glossy.lyrics.SpotifyLyricsCookieKey
 import com.jay.glossy.spotifycore.Spotify
 import com.jay.glossy.utils.dataStore
 import com.jay.glossy.utils.safeDataStoreEdit
@@ -50,7 +50,7 @@ object SpotifySession {
      * from a snapshot it has already read, and cannot afford to suspend again
      * just to find out whether one provider should go first.
      */
-    val CookieKey = stringPreferencesKey("spotify_sp_dc")
+    val CookieKey = SpotifyLyricsCookieKey
     private val json = Json { ignoreUnknownKeys = true; isLenient = true }
     private val mutex = Mutex()
 

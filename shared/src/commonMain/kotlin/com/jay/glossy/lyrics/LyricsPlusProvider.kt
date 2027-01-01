@@ -5,26 +5,19 @@
 
 package com.jay.glossy.lyrics
 
-import com.jay.glossy.R
-
-import android.content.Context
-import com.jay.glossy.shared.lyrics.parseTtmlToMlx
 import com.jay.glossy.constants.EnableLyricsPlus
-import com.jay.glossy.utils.dataStore
+import com.jay.glossy.settings.GlossyDataStore
+import com.jay.glossy.shared.lyrics.SharedLyricsEngine
+import com.jay.glossy.shared.lyrics.parseTtmlToMlx
 import com.jay.glossy.utils.get
-import io.ktor.client.HttpClient
 import io.ktor.client.call.body
-import io.ktor.client.engine.cio.CIO
-import io.ktor.client.plugins.HttpTimeout
-import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.client.request.get
 import io.ktor.client.request.parameter
+import io.ktor.client.statement.bodyAsText
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.isSuccess
-import io.ktor.serialization.kotlinx.json.json
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.Json
-import timber.log.Timber
+import kotlin.concurrent.Volatile
 
 @Serializable
 private data class AgentInfo(
@@ -175,27 +168,10 @@ object LyricsPlusProvider : LyricsProvider {
         }
     }
 
-    private val client by lazy {
-        HttpClient(CIO) {
-            install(ContentNegotiation) {
-                json(Json {
-                    isLenient = true
-                    ignoreUnknownKeys = true
-                })
-            }
+    private val client get() = SharedLyricsEngine.httpClient
 
-            install(HttpTimeout) {
-                requestTimeoutMillis = 15000
-                connectTimeoutMillis = 10000
-                socketTimeoutMillis = 15000
-            }
-
-            expectSuccess = false
-        }
-    }
-
-    override fun isEnabled(context: Context): Boolean =
-        context.dataStore[EnableLyricsPlus] ?: false
+    override fun isEnabled(): Boolean =
+        GlossyDataStore.dataStore[EnableLyricsPlus] ?: false
 
     private suspend fun fetchFromUrl(
         url: String,
@@ -224,7 +200,6 @@ object LyricsPlusProvider : LyricsProvider {
         album: String?,
     ): LyricsPlusResponse? {
         if (title.isBlank() || artist.isBlank()) {
-            Timber.tag("LyricsPlus").d("Skipping fetch: missing title or artist")
             return null
         }
 
@@ -235,8 +210,7 @@ object LyricsPlusProvider : LyricsProvider {
                     lastWorkingServer = baseUrl
                     return result
                 }
-            } catch (e: Exception) {
-                Timber.tag("LyricsPlus").d(e, "Failed to fetch from $baseUrl")
+            } catch (_: Exception) {
             }
         }
         return null
@@ -275,10 +249,7 @@ object LyricsPlusProvider : LyricsProvider {
             requestByIsrc() ?: requestByTrackMetadata()
         } else {
             requestByTrackMetadata()
-        } ?: run {
-            Timber.tag("LyricsPlus").w("Binimum API request failed (canUseIsrc=$canUseIsrc, hasMetadata=$hasMetadata)")
-            return null
-        }
+        } ?: return null
 
         if (!response.status.isSuccess()) return null
 
@@ -294,7 +265,7 @@ object LyricsPlusProvider : LyricsProvider {
             client.get(lyricsUrl)
         }.getOrNull()?.let { ttmlResponse ->
             if (ttmlResponse.status.isSuccess()) {
-                runCatching { ttmlResponse.body<String>() }.getOrNull()
+                runCatching { ttmlResponse.bodyAsText() }.getOrNull()
             } else {
                 null
             }
@@ -308,7 +279,6 @@ object LyricsPlusProvider : LyricsProvider {
                 source = "LyricsPlus",
             ).trim()
         }
-            .onFailure { Timber.tag("LyricsPlus").w(it, "Failed parsing binimum TTML") }
             .getOrNull()
             ?.takeIf { it.isNotBlank() }
             ?: return null
@@ -356,21 +326,21 @@ object LyricsPlusProvider : LyricsProvider {
 
         for (line in lyrics) {
             val mainWords = line.syllabus?.filter { !it.isBackground } ?: emptyList()
-            val bgWords   = line.syllabus?.filter {  it.isBackground } ?: emptyList()
+            val bgWords = line.syllabus?.filter { it.isBackground } ?: emptyList()
 
             val isFullBgLine = line.syllabus != null &&
                 mainWords.isEmpty() && bgWords.isNotEmpty()
 
             val mainText = when {
                 isWordSync && mainWords.isNotEmpty() -> buildText(mainWords)
-                isFullBgLine                         -> ""
-                else                                 -> line.text.trim()
+                isFullBgLine -> ""
+                else -> line.text.trim()
             }
 
             // main line
             if (mainText.isNotBlank()) {
                 lastWasBg = false
-                val agentId  = agentMap[line.element?.singer?.lowercase()]
+                val agentId = agentMap[line.element?.singer?.lowercase()]
                 val agentTag = if (isMultiAgent && agentId != null) "{agent:$agentId}" else ""
                 sb.appendLrcLine(line.time, agentTag, mainText)
                 if (isWordSync && mainWords.isNotEmpty()) sb.appendWordBlock(mainWords)
@@ -379,13 +349,13 @@ object LyricsPlusProvider : LyricsProvider {
             // background vocals
             val bgToEmit = when {
                 bgWords.isNotEmpty() -> bgWords
-                else                 -> emptyList()
+                else -> emptyList()
             }
             if (bgToEmit.isNotEmpty()) {
                 val bgText = if (isWordSync) buildText(bgToEmit) else line.text.trim()
                 if (bgText.isNotBlank()) {
                     val bgTime = bgToEmit.minOf { it.time }
-                    val bgTag  = if (lastWasBg) "" else "{bg}"
+                    val bgTag = if (lastWasBg) "" else "{bg}"
                     sb.appendLrcLine(bgTime, bgTag, bgText)
                     lastWasBg = true
                     if (isWordSync) sb.appendWordBlock(bgToEmit)
@@ -415,7 +385,7 @@ object LyricsPlusProvider : LyricsProvider {
         append('<')
         valid.forEachIndexed { i, w ->
             val startSec = w.time / 1000.0
-            val endSec   = (w.time + w.duration) / 1000.0
+            val endSec = (w.time + w.duration) / 1000.0
             append(w.text.trim())
             append(':').append(startSec)
             append(':').append(endSec)
@@ -440,7 +410,6 @@ object LyricsPlusProvider : LyricsProvider {
     }
 
     override suspend fun getLyrics(
-        context: Context,
         id: String,
         title: String,
         artist: String,
@@ -472,17 +441,5 @@ object LyricsPlusProvider : LyricsProvider {
             }
         }
         return lyricsPlusLrc
-    }
-
-    override suspend fun getAllLyrics(
-        context: Context,
-        id: String,
-        title: String,
-        artist: String,
-        duration: Int,
-        album: String?,
-        callback: (String) -> Unit,
-    ) {
-        getLyrics(context, id, title, artist, duration, album).onSuccess { callback(it) }
     }
 }

@@ -1,17 +1,20 @@
 package com.jay.glossy.lyrics
 
-import android.content.Context
 import com.jay.glossy.constants.EnableBiniLyricsKey
-import com.jay.glossy.utils.dataStore
+import com.jay.glossy.settings.GlossyDataStore
+import com.jay.glossy.shared.lyrics.SharedLyricsEngine
 import com.jay.glossy.utils.get
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
-import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
-import okhttp3.OkHttpClient
-import okhttp3.Request
-import org.json.JSONObject
-import java.util.Locale
-import java.util.concurrent.TimeUnit
+import io.ktor.client.request.get
+import io.ktor.client.request.parameter
+import io.ktor.client.statement.bodyAsText
+import io.ktor.http.HttpStatusCode
+import kotlinx.coroutines.CancellationException
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlin.math.floor
 
 object BiniLyricsProvider : LyricsProvider {
 
@@ -19,90 +22,58 @@ object BiniLyricsProvider : LyricsProvider {
 
     private const val BASE_URL = "https://lyrics-api.binimum.org"
 
-    private val client: OkHttpClient by lazy {
-        OkHttpClient.Builder()
-            .connectTimeout(5, TimeUnit.SECONDS)
-            .readTimeout(5, TimeUnit.SECONDS)
-            .build()
-    }
+    private val client get() = SharedLyricsEngine.httpClient
 
-    override fun isEnabled(context: Context): Boolean =
-        context.dataStore[EnableBiniLyricsKey] ?: true
+    private val json = Json { ignoreUnknownKeys = true; isLenient = true }
+
+    override fun isEnabled(): Boolean =
+        GlossyDataStore.dataStore[EnableBiniLyricsKey] ?: true
 
     override suspend fun getLyrics(
-        context: Context,
         id: String,
         title: String,
         artist: String,
         duration: Int,
         album: String?,
-    ): Result<String> = withContext(Dispatchers.IO) {
-        try {
-            val url = "$BASE_URL/getLyrics".toHttpUrlOrNull()?.newBuilder()
-                ?.addQueryParameter("track", title)
-                ?.addQueryParameter("artist", artist)
-                ?.build()
-                ?.toString() ?: return@withContext Result.failure(Exception("Invalid URL"))
-
-            val request = Request.Builder().url(url).build()
-            val response = client.newCall(request).execute()
-            if (!response.isSuccessful) {
-                response.close()
-                return@withContext Result.failure(Exception("Bini Lyrics API returned ${response.code}"))
+    ): Result<String> {
+        return try {
+            val response = client.get("$BASE_URL/getLyrics") {
+                parameter("track", title)
+                parameter("artist", artist)
+            }
+            if (response.status != HttpStatusCode.OK) {
+                return Result.failure(Exception("Bini Lyrics API returned ${response.status.value}"))
             }
 
-            val body = response.body?.string() ?: run {
-                response.close()
-                return@withContext Result.failure(Exception("Empty API response"))
-            }
-            response.close()
-
-            val json = JSONObject(body)
-            val results = json.optJSONArray("results")
-            if (results == null || results.length() == 0) {
-                return@withContext Result.failure(Exception("Bini Lyrics: no results found"))
+            val body = response.bodyAsText()
+            val results = json.parseToJsonElement(body).jsonObject["results"]?.jsonArray
+            if (results == null || results.isEmpty()) {
+                return Result.failure(Exception("Bini Lyrics: no results found"))
             }
 
             // Get the first result's TTML url
-            val firstResult = results.getJSONObject(0)
-            val lyricsUrl = firstResult.optString("lyricsUrl").takeIf { it.isNotBlank() }
-                ?: return@withContext Result.failure(Exception("Bini Lyrics: no lyricsUrl in result"))
+            val firstResult = results.first().jsonObject
+            val lyricsUrl = firstResult["lyricsUrl"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }
+                ?: return Result.failure(Exception("Bini Lyrics: no lyricsUrl in result"))
 
             // Fetch the TTML
-            val ttmlReq = Request.Builder().url(lyricsUrl).build()
-            val ttmlRes = client.newCall(ttmlReq).execute()
-            if (!ttmlRes.isSuccessful) {
-                ttmlRes.close()
-                return@withContext Result.failure(Exception("Failed to fetch TTML"))
+            val ttmlRes = client.get(lyricsUrl)
+            if (ttmlRes.status.value !in 200..299) {
+                return Result.failure(Exception("Failed to fetch TTML"))
             }
 
-            val ttmlBody = ttmlRes.body?.string() ?: run {
-                ttmlRes.close()
-                return@withContext Result.failure(Exception("Empty TTML response"))
-            }
-            ttmlRes.close()
-
+            val ttmlBody = ttmlRes.bodyAsText()
             val lrc = ttmlToLrc(ttmlBody)
             if (lrc.isNotBlank()) {
                 Result.success(lrc)
             } else {
                 Result.failure(Exception("Failed to parse TTML or empty lyrics"))
             }
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             Result.failure(e)
         }
-    }
-
-    override suspend fun getAllLyrics(
-        context: Context,
-        id: String,
-        title: String,
-        artist: String,
-        duration: Int,
-        album: String?,
-        callback: (String) -> Unit
-    ) {
-        getLyrics(context, id, title, artist, duration, album).onSuccess(callback)
     }
 
     // ──────────────────────────────────────────────────────────────────────
@@ -116,7 +87,7 @@ object BiniLyricsProvider : LyricsProvider {
      * Parse Apple Music TTML format and convert to standard LRC or RichSync LRC
      */
     private fun ttmlToLrc(ttml: String): String {
-        val lrcBuilder = java.lang.StringBuilder()
+        val lrcBuilder = StringBuilder()
 
         for (pMatch in pRegex.findAll(ttml)) {
             val pBeginSec = pMatch.groupValues[1].toFloatOrNull() ?: continue
@@ -138,11 +109,11 @@ object BiniLyricsProvider : LyricsProvider {
                 for (spanMatch in spanMatches) {
                     val spanBeginSec = spanMatch.groupValues[1].toFloatOrNull() ?: continue
                     var word = spanMatch.groupValues[2].replace(Regex("<[^>]*>"), "").trim()
-                    
+
                     if (isBackground) {
                         word = word.replace("(", "").replace(")", "")
                     }
-                    
+
                     if (word.isNotEmpty()) {
                         val spanTime = formatLrcTime(spanBeginSec)
                         lrcBuilder.append("<$spanTime>$word ")
@@ -165,8 +136,9 @@ object BiniLyricsProvider : LyricsProvider {
     private fun formatLrcTime(sec: Float): String {
         val mm = (sec / 60).toInt()
         val ss = sec % 60
-        val ssStr = String.format(Locale.US, "%05.2f", ss)
-        return String.format(Locale.US, "%02d:%s", mm, ssStr)
+        val centis = floor(ss * 100.0 + 0.5).toInt()
+        val ssText = (centis / 100).toString().padStart(2, '0') + "." + (centis % 100).toString().padStart(2, '0')
+        return mm.toString().padStart(2, '0') + ":" + ssText
     }
 
     override fun getSupportedLanguageCodes(): List<String> {

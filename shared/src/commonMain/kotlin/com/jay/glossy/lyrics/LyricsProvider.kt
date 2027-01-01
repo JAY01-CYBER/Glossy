@@ -5,17 +5,12 @@
 
 package com.jay.glossy.lyrics
 
-import com.jay.glossy.R
-
-import android.content.Context
-
 interface LyricsProvider {
     val name: String
 
-    fun isEnabled(context: Context): Boolean
+    fun isEnabled(): Boolean
 
     suspend fun getLyrics(
-        context: Context,
         id: String,
         title: String,
         artist: String,
@@ -24,7 +19,6 @@ interface LyricsProvider {
     ): Result<String>
 
     suspend fun getAllLyrics(
-        context: Context,
         id: String,
         title: String,
         artist: String,
@@ -32,7 +26,7 @@ interface LyricsProvider {
         album: String? = null,
         callback: (String) -> Unit,
     ) {
-        getLyrics(context, id, title, artist, duration, album).onSuccess(callback)
+        getLyrics(id, title, artist, duration, album).onSuccess(callback)
     }
 
     /**

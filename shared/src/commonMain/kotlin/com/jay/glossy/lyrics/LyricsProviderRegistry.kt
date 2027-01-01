@@ -5,9 +5,6 @@
 
 package com.jay.glossy.lyrics
 
-import com.jay.glossy.R
-import java.util.Locale
-
 object LyricsProviderRegistry {
     private val providerMap = mapOf(
         "Spotify" to SpotifyLyricsProvider,
@@ -46,11 +43,11 @@ object LyricsProviderRegistry {
         // silently fell back to the default order, ignoring whatever the user
         // had arranged. Accept both, and match names case-insensitively so a
         // hand-edited or older entry still lands on its provider.
-        val byLowercaseName = providerNames.associateBy { it.lowercase(Locale.ROOT) }
+        val byLowercaseName = providerNames.associateBy { it.lowercase() }
         return orderString
             .split(';', ',')
             .map { it.trim() }
-            .mapNotNull { stored -> byLowercaseName[stored.lowercase(Locale.ROOT)] }
+            .mapNotNull { stored -> byLowercaseName[stored.lowercase()] }
     }
 
     fun serializeProviderOrder(providers: List<String>): String {
