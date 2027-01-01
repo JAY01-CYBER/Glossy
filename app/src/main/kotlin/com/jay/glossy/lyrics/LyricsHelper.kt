@@ -197,7 +197,7 @@ constructor(
         val result = withTimeoutOrNull(MAX_LYRICS_FETCH_MS) {
             val cleanedTitle = LyricsUtils.cleanTitleForSearch(mediaMetadata.title)
             val artists = mediaMetadata.artists.joinToString { it.name }
-            val enabledProviders = orderedProviders.filter { it.isEnabled(context) }
+            val enabledProviders = orderedProviders.filter { it.isEnabled() }
 
             // Spotify may have to mint a token before it can answer, so that work
             // is started before the race rather than inside it: the mint runs
@@ -340,7 +340,7 @@ constructor(
             launch(Dispatchers.IO) {
                 try {
                     val res = withTimeoutOrNull(provider.lookupBudgetMs) {
-                        provider.getLyrics(context, mediaId, cleanedTitle, artists, duration, album)
+                        provider.getLyrics(mediaId, cleanedTitle, artists, duration, album)
                     }
                     if (res != null && res.isSuccess) {
                         val raw = res.getOrNull()
@@ -461,7 +461,7 @@ constructor(
             val allProviders = context.dataStore.data
                 .map { preferences -> resolveLyricsProviders(preferences) }
                 .first()
-            val enabledProviders = allProviders.filter { it.isEnabled(context) }
+            val enabledProviders = allProviders.filter { it.isEnabled() }
 
             val otherProviders = enabledProviders.filter { it.name != "LyricsPlus" }
             val lyricsPlusProvider = enabledProviders.find { it.name == "LyricsPlus" }
@@ -471,7 +471,7 @@ constructor(
             val otherJobs = otherProviders.map { provider ->
                 launch {
                     try {
-                        provider.getAllLyrics(context, mediaId, cleanedTitle, songArtists, duration, album) { lyrics ->
+                        provider.getAllLyrics(mediaId, cleanedTitle, songArtists, duration, album) { lyrics ->
                             val filteredLyrics = if (MlxParser.isMlxFormat(lyrics)) lyrics else LyricsUtils.filterLyricsCreditLines(lyrics)
                             val result = LyricsResult(provider.name, filteredLyrics)
                             synchronized(callbackMutex) {
@@ -492,7 +492,7 @@ constructor(
             if (lyricsPlusProvider != null && otherLyricsCount <= 2) {
                 launch {
                     try {
-                        lyricsPlusProvider.getAllLyrics(context, mediaId, cleanedTitle, songArtists, duration, album) { lyrics ->
+                        lyricsPlusProvider.getAllLyrics(mediaId, cleanedTitle, songArtists, duration, album) { lyrics ->
                             val filteredLyrics = if (MlxParser.isMlxFormat(lyrics)) lyrics else LyricsUtils.filterLyricsCreditLines(lyrics)
                             val result = LyricsResult(lyricsPlusProvider.name, filteredLyrics)
                             synchronized(callbackMutex) {

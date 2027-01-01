@@ -1,20 +1,19 @@
 package com.jay.glossy.lyrics
 
-import android.content.Context
-import com.jay.glossy.constants.LyricsYoutubeMusicEnabledKey
-import com.jay.glossy.utils.dataStore
-import com.jay.glossy.utils.get
+import com.jay.glossy.constants.LyricsYoutubeCaptionsEnabledKey
+import com.jay.glossy.settings.GlossyDataStore
 import com.jay.glossy.shared.lyrics.SharedLyricsEngine
 import com.jay.glossy.shared.youtube.SharedInnerTubeEngine
+import com.jay.glossy.utils.get
 import com.metrolist.innertube.YouTube
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-object YouTubeLyricsProvider : LyricsProvider {
-    override val name = "YouTube Music"
+object YouTubeSubtitleLyricsProvider : LyricsProvider {
+    override val name = "YouTube Subtitle"
 
-    override fun isEnabled(context: Context): Boolean = context.dataStore[LyricsYoutubeMusicEnabledKey] ?: true
+    override fun isEnabled(): Boolean = GlossyDataStore.dataStore[LyricsYoutubeCaptionsEnabledKey] ?: true
 
     override fun getSupportedLanguageCodes(): List<String> =
         listOf("zh", "en", "ja", "ko", "th", "vi", "id", "tl", "ms", "ru", "fr", "de", "es", "it", "pt")
@@ -39,7 +38,6 @@ object YouTubeLyricsProvider : LyricsProvider {
         )
 
     override suspend fun getLyrics(
-        context: Context,
         id: String,
         title: String,
         artist: String,
@@ -55,9 +53,7 @@ object YouTubeLyricsProvider : LyricsProvider {
                     gl = YouTube.locale.gl,
                     hl = YouTube.locale.hl,
                 )
-                val lyrics = SharedLyricsEngine.youtube.getLyrics(id)
-                    ?: throw IllegalStateException("Lyrics unavailable")
-                Result.success(lyrics)
+                SharedLyricsEngine.youtubeSubtitle.getLyrics(id)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {

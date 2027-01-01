@@ -1,19 +1,17 @@
 package com.jay.glossy.lyrics
 
-import android.content.Context
-import com.jay.glossy.constants.EnableSimpMusicKey
+import com.jay.glossy.constants.EnableUnisonKey
+import com.jay.glossy.settings.GlossyDataStore
 import com.jay.glossy.shared.lyrics.SharedLyricsEngine
-import com.jay.glossy.utils.dataStore
 import com.jay.glossy.utils.get
 
-object SimpMusicLyricsProvider : LyricsProvider {
-    override val name: String = "SimpMusic"
+object UnisonLyricsProvider : LyricsProvider {
+    override val name = "Unison"
 
-    override fun isEnabled(context: Context): Boolean =
-        context.dataStore[EnableSimpMusicKey] ?: true
+    override fun isEnabled(): Boolean =
+        GlossyDataStore.dataStore[EnableUnisonKey] ?: true
 
     override suspend fun getLyrics(
-        context: Context,
         id: String,
         title: String,
         artist: String,
@@ -21,9 +19,12 @@ object SimpMusicLyricsProvider : LyricsProvider {
         album: String?,
     ): Result<String> =
         runCatching {
-            SharedLyricsEngine.simpMusic.getLyrics(
-                videoId = id,
+            SharedLyricsEngine.unison.getLyrics(
+                title = title,
+                artist = artist,
                 duration = duration.takeIf { it > 0 }?.let { it * 1_000L },
+                album = album,
+                videoId = id.takeIf { it.isNotBlank() },
             ) ?: throw IllegalStateException("Lyrics unavailable")
         }
 

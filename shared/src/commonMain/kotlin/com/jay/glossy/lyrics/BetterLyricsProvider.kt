@@ -5,20 +5,18 @@
 
 package com.jay.glossy.lyrics
 
-import android.content.Context
-import com.jay.glossy.constants.EnableKugouKey
+import com.jay.glossy.constants.EnableBetterLyricsKey
+import com.jay.glossy.settings.GlossyDataStore
 import com.jay.glossy.shared.lyrics.SharedLyricsEngine
-import com.jay.glossy.utils.dataStore
 import com.jay.glossy.utils.get
 
-object KuGouLyricsProvider : LyricsProvider {
-    override val name = "Kugou"
+object BetterLyricsProvider : LyricsProvider {
+    override val name = "BetterLyrics"
 
-    override fun isEnabled(context: Context): Boolean =
-        context.dataStore[EnableKugouKey] ?: true
+    override fun isEnabled(): Boolean =
+        GlossyDataStore.dataStore[EnableBetterLyricsKey] ?: true
 
     override suspend fun getLyrics(
-        context: Context,
         id: String,
         title: String,
         artist: String,
@@ -26,10 +24,10 @@ object KuGouLyricsProvider : LyricsProvider {
         album: String?,
     ): Result<String> =
         runCatching {
-            SharedLyricsEngine.kuGou.getLyrics(
+            SharedLyricsEngine.betterLyrics.getLyrics(
                 title = title,
                 artist = artist,
-                duration = duration,
+                duration = duration.takeIf { it > 0 }?.let { it * 1_000L },
                 album = album,
             ) ?: throw IllegalStateException("Lyrics unavailable")
         }

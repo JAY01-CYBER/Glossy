@@ -1,16 +1,15 @@
 package com.jay.glossy.lyrics
 
-import android.content.Context
 import com.jay.glossy.constants.EnableLrcLibKey
+import com.jay.glossy.settings.GlossyDataStore
 import com.jay.glossy.shared.lyrics.SharedLyricsEngine
-import com.jay.glossy.utils.dataStore
 import com.jay.glossy.utils.get
 import kotlinx.coroutines.CancellationException
 
 object LrcLibLyricsProvider : LyricsProvider {
     override val name = "LrcLib"
 
-    override fun isEnabled(context: Context): Boolean = context.dataStore[EnableLrcLibKey] ?: true
+    override fun isEnabled(): Boolean = GlossyDataStore.dataStore[EnableLrcLibKey] ?: true
 
     override fun getSupportedLanguageCodes(): List<String> =
         listOf("zh", "en", "ja", "ko", "th", "vi", "id", "tl", "ms", "ru", "fr", "de", "es", "it", "pt")
@@ -35,7 +34,6 @@ object LrcLibLyricsProvider : LyricsProvider {
         )
 
     override suspend fun getLyrics(
-        context: Context,
         id: String,
         title: String,
         artist: String,
@@ -52,16 +50,4 @@ object LrcLibLyricsProvider : LyricsProvider {
         } catch (e: Exception) {
             Result.failure(e)
         }
-
-    override suspend fun getAllLyrics(
-        context: Context,
-        id: String,
-        title: String,
-        artist: String,
-        duration: Int,
-        album: String?,
-        callback: (String) -> Unit,
-    ) {
-        getLyrics(context, id, title, artist, duration, album).onSuccess(callback)
-    }
 }
