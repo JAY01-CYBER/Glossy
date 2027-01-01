@@ -5,6 +5,11 @@
 
 package com.jay.glossy.ui.screens.settings
 
+import com.jay.glossy.constants.MusicVideoQualityKey
+import com.jay.glossy.constants.YouTubeCanvasQualityKey
+import com.jay.glossy.shared.musicvideo.MusicVideoQuality
+import com.jay.glossy.shared.musicvideo.MusicVideoResolver
+
 import com.jay.glossy.constants.AnimatedCoverResolutionKey
 import com.jay.glossy.constants.EnableAppleMusicArtistImagesKey
 import com.jay.glossy.constants.EnableAppleMusicArtistVideosKey
@@ -399,6 +404,19 @@ fun AppearanceSettings(
         defaultValue = true
     )
     var showAnimatedCoverResolutionDialog by remember { mutableStateOf(false) }
+    val (youtubeCanvasQualityRaw, onYouTubeCanvasQualityRawChange) = rememberPreference(
+        YouTubeCanvasQualityKey,
+        defaultValue = MusicVideoQuality.P480.name
+    )
+    val youtubeCanvasQuality = MusicVideoQuality.fromStored(youtubeCanvasQualityRaw, MusicVideoQuality.P480)
+    val (musicVideoQualityRaw, onMusicVideoQualityRawChange) = rememberPreference(
+        MusicVideoQualityKey,
+        defaultValue = MusicVideoQuality.AUTO.name
+    )
+    val musicVideoQuality = MusicVideoQuality.fromStored(musicVideoQualityRaw, MusicVideoQuality.AUTO)
+    var showYouTubeCanvasQualityDialog by remember { mutableStateOf(false) }
+    var showMusicVideoQualityDialog by remember { mutableStateOf(false) }
+    var musicVideoCacheCleared by remember { mutableStateOf(false) }
     var artworkCacheCleared by remember { mutableStateOf(false) }
     val artworkSettingsScope = rememberCoroutineScope()
 
@@ -658,6 +676,55 @@ fun AppearanceSettings(
                     AnimatedCoverResolution.MEDIUM_720 -> "Medium (720p — balanced)"
                     AnimatedCoverResolution.HIGH_1080 -> "High (1080p)"
                     AnimatedCoverResolution.ORIGINAL -> "Original (highest available)"
+                }
+            },
+        )
+    }
+
+    if (showYouTubeCanvasQualityDialog) {
+        EnumDialog(
+            onDismiss = { showYouTubeCanvasQualityDialog = false },
+            onSelect = { selected ->
+                onYouTubeCanvasQualityRawChange(selected.name)
+                com.jay.glossy.ui.player.YouTubeCanvasProvider.clearCache()
+                com.jay.glossy.ui.player.CanvasResolver.invalidateStyle()
+                com.jay.glossy.ui.player.CanvasPrefetcher.reset()
+                showYouTubeCanvasQualityDialog = false
+            },
+            title = "YouTube Canvas Quality",
+            current = youtubeCanvasQuality,
+            values = MusicVideoQuality.entries.toList(),
+            valueText = {
+                when (it) {
+                    MusicVideoQuality.AUTO -> "Auto (highest available)"
+                    MusicVideoQuality.P2160 -> "2160p (4K)"
+                    MusicVideoQuality.P1440 -> "1440p (2K)"
+                    MusicVideoQuality.P1080 -> "1080p (Full HD)"
+                    MusicVideoQuality.P720 -> "720p (HD)"
+                    MusicVideoQuality.P480 -> "480p (Data saver)"
+                }
+            },
+        )
+    }
+
+    if (showMusicVideoQualityDialog) {
+        EnumDialog(
+            onDismiss = { showMusicVideoQualityDialog = false },
+            onSelect = { selected ->
+                onMusicVideoQualityRawChange(selected.name)
+                showMusicVideoQualityDialog = false
+            },
+            title = "Music Video Quality",
+            current = musicVideoQuality,
+            values = MusicVideoQuality.entries.toList(),
+            valueText = {
+                when (it) {
+                    MusicVideoQuality.AUTO -> "Auto"
+                    MusicVideoQuality.P2160 -> "2160p (4K)"
+                    MusicVideoQuality.P1440 -> "1440p (2K)"
+                    MusicVideoQuality.P1080 -> "1080p (Full HD)"
+                    MusicVideoQuality.P720 -> "720p (HD)"
+                    MusicVideoQuality.P480 -> "480p"
                 }
             },
         )
@@ -2061,6 +2128,60 @@ fun AppearanceSettings(
                                     )
                                 },
                                 onClick = { showAnimatedCoverResolutionDialog = true }
+                            ),
+                            Material3SettingsItem(
+                                icon = painterResource(R.drawable.tune),
+                                title = { Text("YouTube Canvas Quality") },
+                                description = {
+                                    Text(
+                                        when (youtubeCanvasQuality) {
+                                            MusicVideoQuality.AUTO -> "Auto"
+                                            MusicVideoQuality.P2160 -> "2160p"
+                                            MusicVideoQuality.P1440 -> "1440p"
+                                            MusicVideoQuality.P1080 -> "1080p"
+                                            MusicVideoQuality.P720 -> "720p"
+                                            MusicVideoQuality.P480 -> "480p"
+                                        }
+                                    )
+                                },
+                                onClick = { showYouTubeCanvasQualityDialog = true }
+                            ),
+                            Material3SettingsItem(
+                                icon = painterResource(R.drawable.tune),
+                                title = { Text("Music Video Quality") },
+                                description = {
+                                    Text(
+                                        when (musicVideoQuality) {
+                                            MusicVideoQuality.AUTO -> "Auto"
+                                            MusicVideoQuality.P2160 -> "2160p"
+                                            MusicVideoQuality.P1440 -> "1440p"
+                                            MusicVideoQuality.P1080 -> "1080p"
+                                            MusicVideoQuality.P720 -> "720p"
+                                            MusicVideoQuality.P480 -> "480p"
+                                        }
+                                    )
+                                },
+                                onClick = { showMusicVideoQualityDialog = true }
+                            ),
+                            Material3SettingsItem(
+                                icon = painterResource(R.drawable.delete),
+                                title = { Text("Clear Music Video Match Cache") },
+                                description = {
+                                    Text(
+                                        if (musicVideoCacheCleared) {
+                                            "Music video match cache cleared"
+                                        } else {
+                                            "Reset cached audio-to-music-video counterpart lookups"
+                                        }
+                                    )
+                                },
+                                onClick = {
+                                    artworkSettingsScope.launch {
+                                        MusicVideoResolver.shared.clearCache()
+                                        com.jay.glossy.ui.player.YouTubeCanvasProvider.clearCache()
+                                        musicVideoCacheCleared = true
+                                    }
+                                }
                             ),
                             Material3SettingsItem(
                                 icon = painterResource(R.drawable.person),

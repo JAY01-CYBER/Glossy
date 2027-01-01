@@ -1328,3 +1328,8 @@ val AppleMusicArtistCacheJsonKey = stringPreferencesKey("appleMusicArtistCacheJs
 val EnableAppleMusicArtistImagesKey = booleanPreferencesKey("enableAppleMusicArtistImages")
 val EnableAppleMusicArtistVideosKey = booleanPreferencesKey("enableAppleMusicArtistVideos")
 val AppleMusicArtistVideoResolutionKey = stringPreferencesKey("appleMusicArtistVideoResolution")
+
+// Metrolist KMP parity keys (Music Video)
+val MusicVideoQualityKey = stringPreferencesKey("musicVideoQuality")
+val YouTubeCanvasQualityKey = stringPreferencesKey("youtubeCanvasQuality")
+val MusicVideoCacheJsonKey = stringPreferencesKey("musicVideoCacheJson")

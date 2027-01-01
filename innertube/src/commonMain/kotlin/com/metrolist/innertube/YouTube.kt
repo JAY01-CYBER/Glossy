@@ -3123,6 +3123,22 @@ object YouTube {
         )
     }
 
+    suspend fun nextRawJson(
+        videoId: String,
+        params: String? = null,
+    ): Result<String> =
+        runCatching {
+            innerTube
+                .next(
+                    client = WEB_REMIX,
+                    videoId = videoId,
+                    playlistId = null,
+                    playlistSetVideoId = null,
+                    index = null,
+                    params = params,
+                ).bodyAsText()
+        }
+
     suspend fun next(
         endpoint: WatchEndpoint,
         continuation: String? = null,

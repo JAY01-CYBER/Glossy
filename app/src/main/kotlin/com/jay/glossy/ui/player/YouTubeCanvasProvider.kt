@@ -30,6 +30,9 @@
 
 package com.jay.glossy.ui.player
 
+import com.jay.glossy.shared.musicvideo.MusicVideoSettings
+import com.jay.glossy.shared.musicvideo.targetHeight
+
 import com.jay.glossy.canvas.CanvasArtwork
 import com.jay.glossy.canvas.CanvasLookupUnavailable
 import com.metrolist.innertube.YouTube
@@ -553,11 +556,21 @@ object YouTubeCanvasProvider {
 
     /** The largest rendition in [formats] that yields a usable address. */
     private fun playableUrlFrom(formats: List<PlayerResponse.StreamingData.Format>): String? {
-        val videoFormats =
+        val maxHeight = MusicVideoSettings.shared.youtubeCanvasQuality.targetHeight
+        val allVideoFormats =
             formats
                 .filter { !it.isAudio && it.mimeType.startsWith("video/") }
                 .filter { it.width != null && it.height != null }
-                .sortedByDescending { (it.height ?: 0) * (it.width ?: 0) }
+        val videoFormats =
+            if (maxHeight != null) {
+                val capped =
+                    allVideoFormats
+                        .filter { (it.height ?: Int.MAX_VALUE) <= maxHeight }
+                        .sortedByDescending { (it.height ?: 0) * (it.width ?: 0) }
+                capped.ifEmpty { allVideoFormats.sortedBy { (it.height ?: Int.MAX_VALUE) * (it.width ?: Int.MAX_VALUE) } }
+            } else {
+                allVideoFormats.sortedByDescending { (it.height ?: 0) * (it.width ?: 0) }
+            }
 
         for (format in videoFormats) {
             format.url?.takeIf { it.isNotBlank() }?.let { return it }
