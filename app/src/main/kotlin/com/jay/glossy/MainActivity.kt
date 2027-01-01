@@ -5,9 +5,9 @@
 
 package com.jay.glossy
 
-
-
-import com.jay.glossy.shared.ui.components.lyrics.LyricsTranslationSnackbarimport com.jay.glossy.lyrics.LyricsTranslationHelperimport com.jay.glossy.R
+import com.jay.glossy.shared.ui.components.lyrics.LyricsTranslationSnackbar
+import com.jay.glossy.lyrics.LyricsTranslationHelper
+import com.jay.glossy.R
 
 import android.Manifest
 import android.annotation.SuppressLint
