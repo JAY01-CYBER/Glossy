@@ -39,6 +39,13 @@ jobs:
             platform: macos
 
     steps:
+      # Tracked build/ folders hold very long file names that Windows git cannot
+      # create with the default 260-character path limit.
+      - name: Enable Git long paths (Windows)
+        if: runner.os == 'Windows'
+        shell: bash
+        run: git config --system core.longpaths true
+
       - uses: actions/checkout@v4
         with:
           submodules: recursive
