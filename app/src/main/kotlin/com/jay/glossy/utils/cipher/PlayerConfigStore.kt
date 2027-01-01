@@ -55,6 +55,10 @@ object PlayerConfigStore {
     @Volatile
     private var mergedConfigs: Map<String, FunctionNameExtractor.HardcodedPlayerConfig> = emptyMap()
 
+    init {
+        FunctionNameExtractor.configLookup = { hash -> get(hash) }
+    }
+
     // Advanced every time a remote refresh actually changes the table. The cipher records the epoch
     // its WebView was built under and rebuilds when this advances, so a corrected config for the
     // current player — arriving by any refresh path AFTER the WebView was built from a missing or

@@ -41,6 +41,7 @@ kotlin {
         commonMain.dependencies {
             api("com.github.MetrolistGroup.innertubex:innertubex:$innerTubeXVersion")
             implementation(project(":innertube"))
+            implementation(project(":canvas"))
             implementation(libs.kaml)
             api(libs.cmp.runtime)
             api(libs.cmp.foundation)
