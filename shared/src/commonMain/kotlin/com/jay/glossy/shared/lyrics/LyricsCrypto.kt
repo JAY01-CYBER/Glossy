@@ -107,4 +107,16 @@ object DeviceCrypto {
         }
         return out
     }
+
+    fun hmacSha256(key: ByteArray, data: ByteArray): ByteArray {
+        val blockSize = 64
+        val normalizedKey = if (key.size > blockSize) sha256(key) else key
+        val iKeyPad = ByteArray(blockSize) { i ->
+            ((if (i < normalizedKey.size) normalizedKey[i].toInt() else 0) xor 0x36).toByte()
+        }
+        val oKeyPad = ByteArray(blockSize) { i ->
+            ((if (i < normalizedKey.size) normalizedKey[i].toInt() else 0) xor 0x5c).toByte()
+        }
+        return sha256(oKeyPad + sha256(iKeyPad + data))
+    }
 }
