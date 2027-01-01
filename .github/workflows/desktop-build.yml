@@ -1,0 +1,84 @@
+name: Build Desktop App
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "desktopApp/**"
+      - "shared/**"
+      - "build.gradle.kts"
+      - "settings.gradle.kts"
+      - "gradle/**"
+      - ".github/workflows/desktop-build.yml"
+  pull_request:
+    paths:
+      - "desktopApp/**"
+      - "shared/**"
+      - "build.gradle.kts"
+      - "settings.gradle.kts"
+      - "gradle/**"
+      - ".github/workflows/desktop-build.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  build_desktop:
+    name: Build Desktop (${{ matrix.platform }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            platform: linux
+          - os: windows-latest
+            platform: windows
+          - os: macos-latest
+            platform: macos
+
+    steps:
+      # Tracked build/ folders hold very long file names that Windows git cannot
+      # create with the default 260-character path limit.
+      - name: Enable Git long paths (Windows)
+        if: runner.os == 'Windows'
+        shell: bash
+        run: git config --system core.longpaths true
+
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          fetch-depth: 1
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          java-version: "21"
+          distribution: "temurin"
+
+      - name: Set Up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-cleanup: on-success
+
+      - name: Grant execute permission for gradlew
+        if: runner.os != 'Windows'
+        run: chmod +x gradlew
+
+      - name: Build Desktop Uber Jar
+        shell: bash
+        run: ./gradlew --console=plain :desktopApp:packageUberJarForCurrentOS --stacktrace
+
+      - name: Collect Desktop Jar
+        shell: bash
+        run: |
+          mkdir -p desktop-dist
+          cp desktopApp/build/compose/jars/*.jar "desktop-dist/glossy-desktop-${{ matrix.platform }}.jar"
+
+      - name: Upload Desktop Jar
+        uses: actions/upload-artifact@v4
+        with:
+          name: glossy-desktop-${{ matrix.platform }}
+          path: desktop-dist/*.jar
+          if-no-files-found: error
