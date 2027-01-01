@@ -45,6 +45,14 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.firstOrNull
 
 object LyricsTranslationHelper {
+    private val _failures = MutableSharedFlow<LyricsTranslationFailure>(extraBufferCapacity = 8)
+    val failures: SharedFlow<LyricsTranslationFailure> = _failures.asSharedFlow()
+
+    private fun LyricsTranslationFailure.reportAndMessage(): String {
+        _failures.tryEmit(this)
+        return toUserMessage()
+    }
+
     private val _status = MutableStateFlow<TranslationStatus>(TranslationStatus.Idle)
     val status: StateFlow<TranslationStatus> = _status.asStateFlow()
     private val kmpClient = LyricsTranslationClient()
@@ -286,7 +294,7 @@ object LyricsTranslationHelper {
                 } catch (e: Throwable) {
                     val failure = e.lyricsTranslationFailure()
                     _lastFailure.value = failure
-                    _status.value = TranslationStatus.Error(failure.toUserMessage())
+                    _status.value = TranslationStatus.Error(failure.reportAndMessage())
                 }
             }
     }

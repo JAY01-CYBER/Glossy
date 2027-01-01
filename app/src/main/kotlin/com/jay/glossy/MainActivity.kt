@@ -5,7 +5,9 @@
 
 package com.jay.glossy
 
-import com.jay.glossy.R
+
+
+import com.jay.glossy.shared.ui.components.lyrics.LyricsTranslationSnackbarimport com.jay.glossy.lyrics.LyricsTranslationHelperimport com.jay.glossy.R
 
 import android.Manifest
 import android.annotation.SuppressLint
@@ -1046,6 +1048,7 @@ class MainActivity : ComponentActivity() {
                     mutableStateOf(null)
                 }
                 val snackbarHostState = remember { SnackbarHostState() }
+                LyricsTranslationSnackbar(snackbarHostState = snackbarHostState, failures = LyricsTranslationHelper.failures)
 
                 LaunchedEffect(Unit) {
                     if (pendingIntent != null) {

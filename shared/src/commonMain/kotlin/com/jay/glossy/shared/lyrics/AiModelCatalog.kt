@@ -51,6 +51,8 @@ data class AiModelInfo(
 class AiModelCatalog(
     private val httpClient: HttpClient,
 ) {
+    constructor() : this(createHttpClient())
+
     private val cache = mutableMapOf<String, List<AiModelInfo>>()
     private val availableIds = mutableMapOf<String, Set<String>>()
     private val throughputCache = mutableMapOf<String, Double?>()

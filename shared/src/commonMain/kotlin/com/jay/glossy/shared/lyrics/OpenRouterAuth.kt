@@ -27,6 +27,8 @@ class OpenRouterAuth(
     private val client: HttpClient,
     private val now: () -> Long = { Clock.System.now().toEpochMilliseconds() },
 ) {
+    constructor() : this(createHttpClient())
+
     private var session: Session? = null
 
     private class Session(
@@ -43,7 +45,7 @@ class OpenRouterAuth(
             .apply {
                 parameters.append("code_challenge", challenge)
                 parameters.append("code_challenge_method", "S256")
-                parameters.append("key_label", "Metrolist")
+                parameters.append("key_label", "Glossy")
             }.buildString()
     }
 
