@@ -20,9 +20,12 @@
 
 package com.jay.glossy.ui.theme
 
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -439,6 +442,72 @@ fun glossyDarkColorScheme(colors: GlossyColors = GlossyColors.Figma): ColorSchem
     onTertiaryFixedVariant = colors.textSecondary,
 )
 }
+
+/**
+ * Material 3 colour scheme for the light palettes. Mirrors
+ * [glossyDarkColorScheme] role by role so light mode never falls back to the
+ * purple baseline.
+ */
+fun glossyLightColorScheme(colors: GlossyColors = GlossyColors.Light): ColorScheme {
+    return lightColorScheme(
+        primary = colors.accent,
+        onPrimary = colors.onAccent,
+        primaryContainer = colors.accentSoft,
+        onPrimaryContainer = colors.textPrimary,
+        inversePrimary = colors.accent,
+
+        secondary = colors.textSecondary,
+        onSecondary = colors.page,
+        secondaryContainer = colors.chip,
+        onSecondaryContainer = colors.textPrimary,
+
+        tertiary = colors.accent,
+        onTertiary = colors.onAccent,
+        tertiaryContainer = colors.chip,
+        onTertiaryContainer = colors.textPrimary,
+
+        background = colors.page,
+        onBackground = colors.textPrimary,
+
+        surface = colors.row,
+        onSurface = colors.textPrimary,
+        surfaceVariant = colors.chip,
+        onSurfaceVariant = colors.textSecondary,
+        surfaceTint = colors.accent,
+
+        surfaceBright = colors.row,
+        surfaceDim = colors.chip,
+        surfaceContainerLowest = colors.row,
+        surfaceContainerLow = colors.row,
+        surfaceContainer = colors.miniBar,
+        surfaceContainerHigh = colors.chip,
+        surfaceContainerHighest = colors.chipOutline,
+
+        inverseSurface = colors.textPrimary,
+        inverseOnSurface = colors.page,
+
+        error = Color(0xFFBA1A1A),
+        onError = Color(0xFFFFFFFF),
+        errorContainer = Color(0xFFFFDAD6),
+        onErrorContainer = Color(0xFF410002),
+
+        outline = colors.textLow,
+        outlineVariant = colors.chipOutline,
+        scrim = Color(0xFF000000),
+    )
+}
+
+/**
+ * Global Material You shape system, shared by every platform so Android, desktop
+ * and iOS draw the same rounded corners.
+ */
+val GlossyShapes = Shapes(
+    extraSmall = RoundedCornerShape(8.dp),
+    small = RoundedCornerShape(12.dp),
+    medium = RoundedCornerShape(16.dp),
+    large = RoundedCornerShape(24.dp),
+    extraLarge = RoundedCornerShape(32.dp),
+)
 
 /**
  * Same fonts as the rest of the app, but with no weight above SemiBold and a

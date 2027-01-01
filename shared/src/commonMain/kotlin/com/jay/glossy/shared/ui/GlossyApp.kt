@@ -1,6 +1,7 @@
 package com.jay.glossy.shared.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
@@ -11,14 +12,13 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.Surface
@@ -37,6 +37,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -44,6 +45,7 @@ import androidx.compose.ui.unit.dp
 import com.jay.glossy.constants.DarkModeKey
 import com.jay.glossy.constants.DynamicThemeKey
 import com.jay.glossy.constants.PureBlackKey
+import com.jay.glossy.constants.ReduceMotionKey
 import com.jay.glossy.constants.SelectedThemeColorKey
 import com.jay.glossy.playback.PlaybackController
 import com.jay.glossy.playback.PortablePlaybackController
@@ -56,11 +58,16 @@ import com.jay.glossy.shared.ui.screens.PlayerTab
 import com.jay.glossy.shared.ui.screens.SearchTab
 import com.jay.glossy.shared.ui.screens.SettingsTab
 import com.jay.glossy.ui.screens.settings.DarkMode
+import com.jay.glossy.ui.component.navFluidWash
+import com.jay.glossy.ui.component.rememberNavFluid
 import com.jay.glossy.ui.theme.GlossyColors
+import com.jay.glossy.ui.theme.GlossyDimens
 import com.jay.glossy.ui.theme.GlossyPalette
+import com.jay.glossy.ui.theme.GlossyShapes
 import com.jay.glossy.ui.theme.LocalGlossyColors
 import com.jay.glossy.ui.theme.glossTypography
 import com.jay.glossy.ui.theme.glossyDarkColorScheme
+import com.jay.glossy.ui.theme.glossyLightColorScheme
 import com.jay.glossy.ui.theme.glossyOnSwatchFor
 import com.jay.glossy.utils.rememberEnumPreference
 import com.jay.glossy.utils.rememberPreference
@@ -124,6 +131,7 @@ fun GlossyApp(playbackController: PlaybackController? = null) {
     val (pureBlack) = rememberPreference(PureBlackKey, false)
     val (dynamicTheme) = rememberPreference(DynamicThemeKey, true)
     val (selectedThemeColorInt) = rememberPreference(SelectedThemeColorKey, DefaultAccentArgb)
+    val (reduceMotion) = rememberPreference(ReduceMotionKey, false)
     val systemDark = isSystemInDarkTheme()
     val useDark =
         when (darkMode) {
@@ -152,13 +160,29 @@ fun GlossyApp(playbackController: PlaybackController? = null) {
 
     CompositionLocalProvider(LocalGlossyColors provides colors) {
         MaterialTheme(
-            colorScheme = glossyDarkColorScheme(colors),
+            colorScheme = if (useDark) glossyDarkColorScheme(colors) else glossyLightColorScheme(colors),
             typography = glossTypography(Typography()),
+            shapes = GlossyShapes,
         ) {
+            val pageColor = GlossyPalette.Page
+            val washColor = GlossyPalette.Accent
             Surface(
                 modifier = Modifier.fillMaxSize(),
-                color = GlossyPalette.Page,
+                color = pageColor,
             ) {
+                // Soft accent wash at the top of the window, the same ambience
+                // the Android home header paints over its page.
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(
+                            Brush.verticalGradient(
+                                colors = listOf(washColor.copy(alpha = 0.12f), pageColor, pageColor),
+                                startY = 0f,
+                                endY = 520f,
+                            ),
+                        ),
+                ) {
                 var tab by remember { mutableStateOf(SharedTab.HOME) }
                 val pages = remember { mutableStateListOf<SharedPage>(SharedPage.Tabs) }
                 val page = pages.last()
@@ -281,32 +305,16 @@ fun GlossyApp(playbackController: PlaybackController? = null) {
                                     controller = controller,
                                     onOpenPlayer = openPlayer,
                                 )
-                                NavigationBar(
-                                    containerColor = GlossyPalette.Row,
-                                    tonalElevation = 0.dp,
-                                ) {
-                                    tabSpecs.forEach { spec ->
-                                        NavigationBarItem(
-                                            selected = tab == spec.tab,
-                                            onClick = { selectTab(spec.tab) },
-                                            icon = {
-                                                Icon(
-                                                    painter = painterResource(spec.icon),
-                                                    contentDescription = null,
-                                                )
-                                            },
-                                            label = {
-                                                Text(
-                                                    text = stringResource(spec.label),
-                                                    maxLines = 1,
-                                                )
-                                            },
-                                        )
-                                    }
-                                }
+                                GlossyFloatingNavBar(
+                                    tabs = tabSpecs,
+                                    selected = tab,
+                                    motionEnabled = !reduceMotion,
+                                    onSelect = selectTab,
+                                )
                             }
                         }
                     }
+                }
                 }
             }
         }
@@ -348,53 +356,139 @@ private fun MiniPlayerBar(
 ) {
     val snapshot by controller.playback.snapshot.collectAsState()
     val current = snapshot.current ?: return
-    Row(
+    val progress =
+        if (snapshot.durationMs > 0L) {
+            (snapshot.positionMs.toFloat() / snapshot.durationMs).coerceIn(0f, 1f)
+        } else {
+            0f
+        }
+    val shape = RoundedCornerShape(GlossyDimens.CornerMiniPlayer)
+    Column(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 12.dp, vertical = 6.dp)
-            .clip(RoundedCornerShape(16.dp))
+            .clip(shape)
             .background(GlossyPalette.MiniBar)
-            .clickable(onClick = onOpenPlayer)
-            .padding(horizontal = 10.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
+            .border(1.dp, GlossyPalette.Border, shape)
+            .clickable(onClick = onOpenPlayer),
     ) {
-        GlossyCover(
-            artworkUrl = current.artworkUrl,
-            seed = current.id,
-            modifier = Modifier.size(42.dp),
-            corner = 10.dp,
-        )
-        Spacer(Modifier.width(12.dp))
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = current.title,
-                style = MaterialTheme.typography.bodyMedium,
-                fontWeight = FontWeight.SemiBold,
-                color = GlossyPalette.TextPrimary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 10.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            GlossyCover(
+                artworkUrl = current.artworkUrl,
+                seed = current.id,
+                modifier = Modifier.size(42.dp),
+                corner = 10.dp,
             )
-            if (current.artist.isNotBlank()) {
+            Spacer(Modifier.width(12.dp))
+            Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = current.artist,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = GlossyPalette.TextSecondary,
+                    text = current.title,
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = GlossyPalette.TextPrimary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
+                if (current.artist.isNotBlank()) {
+                    Text(
+                        text = current.artist,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = GlossyPalette.TextSecondary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+            GlossyIconButton(
+                icon = if (snapshot.isPlaying) Res.drawable.pause else Res.drawable.play,
+                contentDescription = stringResource(
+                    if (snapshot.isPlaying) Res.string.player_pause else Res.string.player_play,
+                ),
+                onClick = { controller.playback.togglePlayPause() },
+            )
+            GlossyIconButton(
+                icon = Res.drawable.skip_next,
+                contentDescription = stringResource(Res.string.player_next),
+                onClick = { controller.playback.skipToNext() },
+            )
+        }
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(2.dp)
+                .background(GlossyPalette.Chip),
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth(progress)
+                    .height(2.dp)
+                    .background(GlossyPalette.Accent),
+            )
+        }
+    }
+}
+
+/**
+ * Android-style floating navigation pill: a rounded glass bar with the fluid
+ * accent wash, the selected tab sitting on an accent-tinted pill inside it.
+ */
+@Composable
+private fun GlossyFloatingNavBar(
+    tabs: List<SharedTabSpec>,
+    selected: SharedTab,
+    motionEnabled: Boolean,
+    onSelect: (SharedTab) -> Unit,
+) {
+    val fluid = rememberNavFluid(enabled = motionEnabled)
+    val shape = RoundedCornerShape(GlossyDimens.CornerPill)
+    val accent = GlossyPalette.Accent
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 12.dp)
+            .height(64.dp)
+            .clip(shape)
+            .navFluidWash(
+                base = GlossyPalette.MiniBar,
+                rose = accent,
+                violet = accent.copy(alpha = 0.65f),
+                shade = GlossyPalette.Page,
+                fluid = fluid,
+            )
+            .border(1.dp, GlossyPalette.Border, shape)
+            .padding(horizontal = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        tabs.forEach { spec ->
+            val active = selected == spec.tab
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .clip(shape)
+                    .background(if (active) accent.copy(alpha = 0.18f) else Color.Transparent)
+                    .clickable { onSelect(spec.tab) }
+                    .padding(vertical = 8.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Icon(
+                    painter = painterResource(spec.icon),
+                    contentDescription = null,
+                    tint = if (active) accent else GlossyPalette.TextSecondary,
+                    modifier = Modifier.size(22.dp),
+                )
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    text = stringResource(spec.label),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = if (active) accent else GlossyPalette.TextSecondary,
+                    maxLines = 1,
+                )
             }
         }
-        GlossyIconButton(
-            icon = if (snapshot.isPlaying) Res.drawable.pause else Res.drawable.play,
-            contentDescription = stringResource(
-                if (snapshot.isPlaying) Res.string.player_pause else Res.string.player_play,
-            ),
-            onClick = { controller.playback.togglePlayPause() },
-        )
-        GlossyIconButton(
-            icon = Res.drawable.skip_next,
-            contentDescription = stringResource(Res.string.player_next),
-            onClick = { controller.playback.skipToNext() },
-        )
     }
 }
