@@ -5,8 +5,6 @@
 
 package com.jay.glossy.shared.lyrics
 
-private val WHITESPACE_REGEX = Regex("\\s+")
-
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
