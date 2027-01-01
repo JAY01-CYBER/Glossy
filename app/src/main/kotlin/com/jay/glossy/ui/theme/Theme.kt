@@ -121,20 +121,6 @@ fun MetrolistTheme(
     }
 }
 
-/**
- * Global Material You shape system. Every Material component (cards, dialogs,
- * buttons, chips, bottom sheets, text fields, menus...) picks its corner
- * radius from here, giving the whole app one consistent rounded look without
- * touching individual screens.
- */
-val GlossyShapes = Shapes(
-    extraSmall = RoundedCornerShape(8.dp),
-    small = RoundedCornerShape(12.dp),
-    medium = RoundedCornerShape(16.dp),
-    large = RoundedCornerShape(24.dp),
-    extraLarge = RoundedCornerShape(32.dp),
-)
-
 fun Bitmap.extractThemeColor(): Color {
     val colorsToPopulation = Palette.from(forPalette())
         .maximumColorCount(8)

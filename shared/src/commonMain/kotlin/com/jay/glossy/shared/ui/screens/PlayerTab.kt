@@ -31,6 +31,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -48,6 +49,7 @@ import com.jay.glossy.shared.ui.GlossyTopBar
 import com.jay.glossy.shared.ui.SharedGlossyController
 import com.jay.glossy.shared.ui.formatDuration
 import com.jay.glossy.ui.theme.GlossyPalette
+import com.jay.glossy.ui.theme.glossySwatchFor
 import glossy.shared.generated.resources.Res
 import glossy.shared.generated.resources.action_back
 import glossy.shared.generated.resources.action_favorite
@@ -123,6 +125,20 @@ fun PlayerTab(
         }
     val isFavorite = currentItem.id in favoriteIds
 
+    // Artwork-tinted wash behind the player, the flat stand-in for Android's
+    // blurred cover backdrop.
+    val tint = remember(current.id) { glossySwatchFor(current.id) }
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(
+                Brush.verticalGradient(
+                    colors = listOf(tint.copy(alpha = 0.38f), GlossyPalette.Player, GlossyPalette.Player),
+                    startY = 0f,
+                    endY = 760f,
+                ),
+            ),
+    ) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(bottom = 32.dp),
@@ -320,6 +336,7 @@ fun PlayerTab(
                 showFavorite = false,
             )
         }
+    }
     }
 }
 
