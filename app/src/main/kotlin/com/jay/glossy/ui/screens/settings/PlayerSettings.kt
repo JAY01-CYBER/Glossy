@@ -5,6 +5,8 @@
 
 package com.jay.glossy.ui.screens.settings
 
+import com.jay.glossy.constants.SponsorBlockPodcastOnlyKey
+
 import com.jay.glossy.R
 
 import androidx.annotation.StringRes
@@ -263,7 +265,11 @@ fun PlayerSettings(
         SponsorBlockEnabledKey,
         defaultValue = false,
     )
-    val (sponsorBlockCategories, onSponsorBlockCategoriesChange) = rememberPreference(
+    val (sponsorBlockPodcastOnly, onSponsorBlockPodcastOnlyChange) = rememberPreference(
+        SponsorBlockPodcastOnlyKey,
+        defaultValue = false
+    )
+        val (sponsorBlockCategories, onSponsorBlockCategoriesChange) = rememberPreference(
         SponsorBlockCategoriesKey,
         defaultValue = DefaultSponsorBlockCategories,
     )
@@ -734,6 +740,27 @@ fun PlayerSettings(
                     onClick = { onSponsorBlockEnabledChange(!sponsorBlockEnabled) }
                 ))
                 if (sponsorBlockEnabled) {
+                    add(Material3SettingsItem(
+                        icon = painterResource(R.drawable.mic),
+                        title = { Text("Podcasts only") },
+                        description = { Text("Only skip SponsorBlock segments on podcast episodes") },
+                        trailingContent = {
+                            Switch(
+                                checked = sponsorBlockPodcastOnly,
+                                onCheckedChange = onSponsorBlockPodcastOnlyChange,
+                                thumbContent = {
+                                    Icon(
+                                        painter = painterResource(
+                                            id = if (sponsorBlockPodcastOnly) R.drawable.check else R.drawable.close
+                                        ),
+                                        contentDescription = null,
+                                        modifier = Modifier.size(SwitchDefaults.IconSize)
+                                    )
+                                }
+                            )
+                        },
+                        onClick = { onSponsorBlockPodcastOnlyChange(!sponsorBlockPodcastOnly) }
+                    ))
                     add(Material3SettingsItem(
                         icon = painterResource(R.drawable.tune),
                         title = { Text(stringResource(R.string.sponsor_block_categories)) },

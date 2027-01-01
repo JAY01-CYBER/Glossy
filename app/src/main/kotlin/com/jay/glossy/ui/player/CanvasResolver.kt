@@ -24,6 +24,8 @@
 
 package com.jay.glossy.ui.player
 
+import com.jay.glossy.shared.artwork.AnimatedArtworkService
+
 import android.content.Context
 import com.jay.glossy.applecanvas.AppleMusicCanvasProvider
 import com.jay.glossy.canvas.CanvasArtwork
@@ -553,11 +555,7 @@ object CanvasResolver {
                 launch { ask(TidalProvider) { TidalCanvasProvider.getBySongArtist(query.title, query.artist, query.album) } },
                 launch {
                     ask(AppleProvider, alternativeTitle = query.album.takeIf { it.isNotBlank() }) {
-                        if (query.album.isNotBlank()) {
-                            AppleMusicCanvasProvider.getByAlbumArtist(query.album, query.artist, query.storefront)
-                        } else {
-                            null
-                        } ?: AppleMusicCanvasProvider.getBySongArtist(query.title, query.artist, query.album, query.storefront)
+                        fetchAppleMusicCombined(query)
                     }
                 },
                 launch {
@@ -631,6 +629,41 @@ object CanvasResolver {
      * Tidal result that drifted onto a cover, does not end the search while a
      * provider that does have the song is still available.
      */
+    private suspend fun fetchMetrolistAnimatedCover(query: CanvasQuery): CanvasArtwork? {
+        val result =
+            AnimatedArtworkService.shared.fetchAnimatedCover(
+                title = query.title,
+                artist = query.artist,
+                album = query.album.takeIf { it.isNotBlank() },
+                includeTallVariant = true,
+            ) ?: return null
+        return CanvasArtwork(
+            name = query.title,
+            artist = query.artist,
+            albumName = query.album.takeIf { it.isNotBlank() },
+            static = result.tallPreviewImageUrl ?: result.previewImageUrl,
+            animated = result.tallUrl ?: result.url,
+            videoUrl = result.url,
+        )
+    }
+
+    private suspend fun fetchAppleMusicCombined(query: CanvasQuery): CanvasArtwork? {
+        val metrolist =
+            try {
+                fetchMetrolistAnimatedCover(query)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Throwable) {
+                null
+            }
+        if (metrolist != null) return metrolist
+        return if (query.album.isNotBlank()) {
+            AppleMusicCanvasProvider.getByAlbumArtist(query.album, query.artist, query.storefront)
+        } else {
+            null
+        } ?: AppleMusicCanvasProvider.getBySongArtist(query.title, query.artist, query.album, query.storefront)
+    }
+
     private suspend fun fetchGlossy(
         query: CanvasQuery,
         answers: MutableList<CanvasDiagnostics.Answer>,
@@ -642,6 +675,16 @@ object CanvasResolver {
                 TidalCanvasProvider.getBySongArtist(query.title, query.artist, query.album)
             },
             answers,
+        )?.let { return it }
+
+        verify(
+            query,
+            AppleProvider,
+            askProvider(AppleProvider, answers) {
+                fetchMetrolistAnimatedCover(query)
+            },
+            answers,
+            alternativeTitle = query.album.takeIf { it.isNotBlank() },
         )?.let { return it }
 
         if (query.album.isNotBlank()) {

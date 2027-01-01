@@ -11,6 +11,7 @@ import com.jay.glossy.constants.AppleMusicArtistCacheJsonKey
 import com.jay.glossy.constants.AppleMusicArtistVideoResolutionKey
 import com.jay.glossy.constants.CanvasOnMobileDataKey
 import com.jay.glossy.constants.CanvasThumbnailAnimationKey
+import com.jay.glossy.constants.SpotlightCanvasKey
 import com.jay.glossy.constants.ContentCountryKey
 import com.jay.glossy.constants.ContentLanguageKey
 import com.jay.glossy.constants.EnableAppleMusicArtistImagesKey
@@ -102,7 +103,7 @@ class AnimatedArtworkSettings private constructor() {
                 GlossyDataStore.dataStore.data.collect { prefs ->
                     prefs[AnimatedCoverCacheJsonKey]?.let { _animatedCoverCacheJson = it }
                     prefs[AppleMusicArtistCacheJsonKey]?.let { _appleMusicArtistCacheJson = it }
-                    enableAnimatedCovers = prefs[CanvasThumbnailAnimationKey] ?: true
+                    enableAnimatedCovers = (prefs[CanvasThumbnailAnimationKey] ?: true) || (prefs[SpotlightCanvasKey] ?: true)
                     allowOnMobileData = prefs[CanvasOnMobileDataKey] ?: true
                     animatedCoverResolution = AnimatedCoverResolution.fromStored(prefs[AnimatedCoverResolutionKey])
                     enableAppleMusicArtistImages = prefs[EnableAppleMusicArtistImagesKey] ?: true
@@ -125,7 +126,7 @@ class AnimatedArtworkSettings private constructor() {
             val prefs = GlossyDataStore.dataStore.data.first()
             prefs[AnimatedCoverCacheJsonKey]?.let { _animatedCoverCacheJson = it }
             prefs[AppleMusicArtistCacheJsonKey]?.let { _appleMusicArtistCacheJson = it }
-            enableAnimatedCovers = prefs[CanvasThumbnailAnimationKey] ?: true
+            enableAnimatedCovers = (prefs[CanvasThumbnailAnimationKey] ?: true) || (prefs[SpotlightCanvasKey] ?: true)
             allowOnMobileData = prefs[CanvasOnMobileDataKey] ?: true
             animatedCoverResolution = AnimatedCoverResolution.fromStored(prefs[AnimatedCoverResolutionKey])
             enableAppleMusicArtistImages = prefs[EnableAppleMusicArtistImagesKey] ?: true

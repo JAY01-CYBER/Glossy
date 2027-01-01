@@ -8,6 +8,10 @@
 
 package com.jay.glossy.sponsorblock
 
+import com.jay.glossy.shared.model.MusicVideoType
+import com.jay.glossy.shared.model.parseMusicVideoType
+import com.metrolist.models.MediaMetadata
+
 import android.os.SystemClock
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
@@ -106,6 +110,9 @@ class SponsorBlockPlaybackController
                                 if (!settings.enabled || settings.categories.isEmpty()) {
                                     return@collectLatest
                                 }
+                                if (settings.podcastOnly && !player.currentMediaItem.isPodcastEpisode()) {
+                                    return@collectLatest
+                                }
 
                                 val segments = awaitSegments(activeMediaId, settings)
                                 if (segments == null ||
@@ -197,9 +204,9 @@ class SponsorBlockPlaybackController
                         // longer a queue worth reading, and touching it would
                         // throw out of this scope.
                         if (attachedPlayer !== player) return@launch
-                        val mediaIds = upcomingMediaIds(player)
-                        if (mediaIds.isEmpty()) return@launch
                         val settings = repository.observeSettings().first()
+                        val mediaIds = upcomingMediaIds(player, podcastOnly = settings.podcastOnly)
+                        if (mediaIds.isEmpty()) return@launch
                         repository.prefetchSegments(mediaIds, settings)
                     } catch (cancellation: CancellationException) {
                         throw cancellation
@@ -217,7 +224,10 @@ class SponsorBlockPlaybackController
          * while playing are respected: this asks about the song that is actually
          * next, not the one that is next in the album.
          */
-        private fun upcomingMediaIds(player: Player): List<String> {
+        private fun upcomingMediaIds(
+            player: Player,
+            podcastOnly: Boolean = false,
+        ): List<String> {
             val currentIndex = player.currentMediaItemIndex
             if (currentIndex == C.INDEX_UNSET) return emptyList()
 
@@ -225,7 +235,9 @@ class SponsorBlockPlaybackController
                 for (offset in 1..PREFETCH_AHEAD_ITEMS) {
                     val index = currentIndex + offset
                     if (index >= player.mediaItemCount) break
-                    player.getMediaItemAt(index).normalizedMediaId()?.let { mediaId -> add(mediaId) }
+                    val item = player.getMediaItemAt(index)
+                    if (podcastOnly && !item.isPodcastEpisode()) continue
+                    item.normalizedMediaId()?.let { mediaId -> add(mediaId) }
                 }
             }
         }
@@ -280,6 +292,12 @@ class SponsorBlockPlaybackController
 
                 delay(ACTIVE_POLL_INTERVAL_MILLIS)
             }
+        }
+
+        private fun MediaItem?.isPodcastEpisode(): Boolean {
+            val metadata = this?.localConfiguration?.tag as? MediaMetadata ?: return false
+            return metadata.isEpisode ||
+                parseMusicVideoType(metadata.musicVideoType) == MusicVideoType.PODCAST_EPISODE
         }
 
         private fun MediaItem?.normalizedMediaId(): String? =

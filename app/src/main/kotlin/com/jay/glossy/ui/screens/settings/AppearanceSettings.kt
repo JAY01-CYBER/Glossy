@@ -5,6 +5,12 @@
 
 package com.jay.glossy.ui.screens.settings
 
+import com.jay.glossy.constants.AnimatedCoverResolutionKey
+import com.jay.glossy.constants.EnableAppleMusicArtistImagesKey
+import com.jay.glossy.constants.EnableAppleMusicArtistVideosKey
+import com.jay.glossy.shared.artwork.AnimatedArtworkService
+import com.jay.glossy.shared.artwork.AnimatedCoverResolution
+
 import com.jay.glossy.R
 
 import android.app.Activity
@@ -379,6 +385,22 @@ fun AppearanceSettings(
             CanvasOnMobileDataKey,
             defaultValue = true,
         )
+    val (animatedCoverResolutionRaw, onAnimatedCoverResolutionRawChange) = rememberPreference(
+        AnimatedCoverResolutionKey,
+        defaultValue = AnimatedCoverResolution.MEDIUM_720.name
+    )
+    val animatedCoverResolution = AnimatedCoverResolution.fromStored(animatedCoverResolutionRaw)
+    val (enableAppleMusicArtistImages, onEnableAppleMusicArtistImagesChange) = rememberPreference(
+        EnableAppleMusicArtistImagesKey,
+        defaultValue = true
+    )
+    val (enableAppleMusicArtistVideos, onEnableAppleMusicArtistVideosChange) = rememberPreference(
+        EnableAppleMusicArtistVideosKey,
+        defaultValue = true
+    )
+    var showAnimatedCoverResolutionDialog by remember { mutableStateOf(false) }
+    var artworkCacheCleared by remember { mutableStateOf(false) }
+    val artworkSettingsScope = rememberCoroutineScope()
 
     // Also on by default. A canvas is a provider lookup plus a download, and
     // doing both only once the card is on screen is what made it arrive late;
@@ -613,6 +635,29 @@ fun AppearanceSettings(
                     CanvasStyle.GLOSSY -> "Glossy (Tidal + Apple Music)"
                     CanvasStyle.SPOTIFY -> "Spotify Canvas"
                     CanvasStyle.YOUTUBE -> "YouTube (InnerTube visualizer)"
+                }
+            },
+        )
+    }
+
+    if (showAnimatedCoverResolutionDialog) {
+        EnumDialog(
+            onDismiss = { showAnimatedCoverResolutionDialog = false },
+            onSelect = { selected ->
+                onAnimatedCoverResolutionRawChange(selected.name)
+                com.jay.glossy.ui.player.CanvasResolver.invalidateStyle()
+                com.jay.glossy.ui.player.CanvasPrefetcher.reset()
+                showAnimatedCoverResolutionDialog = false
+            },
+            title = "Animated Cover Resolution",
+            current = animatedCoverResolution,
+            values = AnimatedCoverResolution.entries.toList(),
+            valueText = {
+                when (it) {
+                    AnimatedCoverResolution.LOW_360 -> "Low (360p — saves data)"
+                    AnimatedCoverResolution.MEDIUM_720 -> "Medium (720p — balanced)"
+                    AnimatedCoverResolution.HIGH_1080 -> "High (1080p)"
+                    AnimatedCoverResolution.ORIGINAL -> "Original (highest available)"
                 }
             },
         )
@@ -2001,6 +2046,84 @@ fun AppearanceSettings(
                                     )
                                 },
                                 onClick = { showCanvasStyleDialog = true }
+                            ),
+                            Material3SettingsItem(
+                                icon = painterResource(R.drawable.tune),
+                                title = { Text("Animated Cover Resolution") },
+                                description = {
+                                    Text(
+                                        when (animatedCoverResolution) {
+                                            AnimatedCoverResolution.LOW_360 -> "Low (360p)"
+                                            AnimatedCoverResolution.MEDIUM_720 -> "Medium (720p)"
+                                            AnimatedCoverResolution.HIGH_1080 -> "High (1080p)"
+                                            AnimatedCoverResolution.ORIGINAL -> "Original"
+                                        }
+                                    )
+                                },
+                                onClick = { showAnimatedCoverResolutionDialog = true }
+                            ),
+                            Material3SettingsItem(
+                                icon = painterResource(R.drawable.person),
+                                title = { Text("Apple Music Artist Artwork") },
+                                description = { Text("Fetch high-resolution artist headers from Apple Music") },
+                                trailingContent = {
+                                    Switch(
+                                        checked = enableAppleMusicArtistImages,
+                                        onCheckedChange = onEnableAppleMusicArtistImagesChange,
+                                        thumbContent = {
+                                            Icon(
+                                                painter = painterResource(
+                                                    id = if (enableAppleMusicArtistImages) R.drawable.check else R.drawable.close
+                                                ),
+                                                contentDescription = null,
+                                                modifier = Modifier.size(SwitchDefaults.IconSize)
+                                            )
+                                        }
+                                    )
+                                },
+                                onClick = { onEnableAppleMusicArtistImagesChange(!enableAppleMusicArtistImages) }
+                            ),
+                            Material3SettingsItem(
+                                icon = painterResource(R.drawable.play),
+                                title = { Text("Apple Music Artist Motion Videos") },
+                                description = { Text("Play animated Apple Music artist banners when available") },
+                                trailingContent = {
+                                    Switch(
+                                        checked = enableAppleMusicArtistVideos,
+                                        onCheckedChange = onEnableAppleMusicArtistVideosChange,
+                                        thumbContent = {
+                                            Icon(
+                                                painter = painterResource(
+                                                    id = if (enableAppleMusicArtistVideos) R.drawable.check else R.drawable.close
+                                                ),
+                                                contentDescription = null,
+                                                modifier = Modifier.size(SwitchDefaults.IconSize)
+                                            )
+                                        }
+                                    )
+                                },
+                                onClick = { onEnableAppleMusicArtistVideosChange(!enableAppleMusicArtistVideos) }
+                            ),
+                            Material3SettingsItem(
+                                icon = painterResource(R.drawable.delete),
+                                title = { Text("Clear Animated Artwork Cache") },
+                                description = {
+                                    Text(
+                                        if (artworkCacheCleared) {
+                                            "Animated artwork cache cleared"
+                                        } else {
+                                            "Reset cached Apple Music animated cover & artist lookups"
+                                        }
+                                    )
+                                },
+                                onClick = {
+                                    artworkSettingsScope.launch {
+                                        AnimatedArtworkService.shared.clearCache()
+                                        com.jay.glossy.ui.player.CanvasResolver.invalidateStyle()
+                                        com.jay.glossy.ui.player.CanvasPrefetcher.reset()
+                                        artworkCacheCleared = true
+                                    }
+                                }
                             ),
                         )
                     } else {
