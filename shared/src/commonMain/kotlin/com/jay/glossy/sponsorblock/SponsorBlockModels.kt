@@ -41,6 +41,7 @@ enum class SponsorBlockCategory(val apiValue: String) {
 data class SponsorBlockSettings(
     val enabled: Boolean,
     val categories: Set<SponsorBlockCategory>,
+    val podcastOnly: Boolean = false,
 )
 
 data class SponsorBlockSegment(

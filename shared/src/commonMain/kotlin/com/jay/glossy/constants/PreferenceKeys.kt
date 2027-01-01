@@ -1319,3 +1319,12 @@ enum class AppFont(val value: String, val displayName: String, val description: 
     }
 }
 val LyricsShareImageStyleKey = stringPreferencesKey("lyricsShareImageStyle")
+
+// Metrolist KMP parity keys (SponsorBlock & Animated Artwork)
+val SponsorBlockPodcastOnlyKey = booleanPreferencesKey("sponsor_block_podcast_only")
+val AnimatedCoverResolutionKey = stringPreferencesKey("animatedCoverResolution")
+val AnimatedCoverCacheJsonKey = stringPreferencesKey("animatedCoverCacheJson")
+val AppleMusicArtistCacheJsonKey = stringPreferencesKey("appleMusicArtistCacheJson")
+val EnableAppleMusicArtistImagesKey = booleanPreferencesKey("enableAppleMusicArtistImages")
+val EnableAppleMusicArtistVideosKey = booleanPreferencesKey("enableAppleMusicArtistVideos")
+val AppleMusicArtistVideoResolutionKey = stringPreferencesKey("appleMusicArtistVideoResolution")
