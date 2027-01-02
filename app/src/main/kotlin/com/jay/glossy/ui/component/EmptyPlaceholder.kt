@@ -41,6 +41,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import kotlin.math.roundToInt
 
 @Composable
 fun EmptyPlaceholder(
@@ -101,7 +102,7 @@ fun ExpressiveEmptyPlaceholder(
             .fillMaxSize()
             .padding(horizontal = 24.dp, vertical = 48.dp)
             .alpha(alpha)
-            .offset { IntOffset(0, rise.roundToPx()) },
+            .offset { IntOffset(0, rise.roundToInt()) },
     ) {
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
