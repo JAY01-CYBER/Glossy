@@ -151,3 +151,6 @@ internal fun hasHttpTransportFailureInCauseChain(throwable: Throwable?): Boolean
     }
     return false
 }
+
+internal fun Throwable.hasHttpTransportFailureInCauseChain(): Boolean =
+    hasHttpTransportFailureInCauseChain(this)

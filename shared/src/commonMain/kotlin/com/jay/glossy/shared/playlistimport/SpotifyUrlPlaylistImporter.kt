@@ -26,7 +26,7 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
-import meow.nyx.spotlib.spotifyDurationMs
+import meow.nyx.spotlib.durationMs
 import kotlin.time.Clock
 import kotlin.uuid.Uuid
 
@@ -179,7 +179,7 @@ object SpotifyUrlPlaylistImporter {
                 ?: trackText("album")
                 ?: trackText("albumName")
                 ?: albumTitle
-        val seconds = spotifyDurationMs()?.div(1000)?.takeIf { it > 0 }
+        val seconds = durationMs()?.div(1000)?.takeIf { it > 0 }
         return PlaylistImportManager
             .CsvTrack(title, artist, null, album = album.orEmpty(), durationSeconds = seconds, isExplicit = isExplicit())
     }
@@ -399,3 +399,8 @@ object SpotifyUrlPlaylistImporter {
         throw ImportException(ImportErrorKey.IncompleteSource)
     }
 }
+
+private data class PlaylistMeta(val title: String, val description: String? = null, val coverUrl: String? = null)
+private fun <T> Result<T>.meow(): Result<T> = this
+private val JsonObject.durationMs: Long?
+    get() = (this["duration_ms"] as? kotlinx.serialization.json.JsonPrimitive)?.content?.toLongOrNull()
