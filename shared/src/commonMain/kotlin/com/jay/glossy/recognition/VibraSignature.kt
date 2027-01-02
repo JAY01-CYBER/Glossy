@@ -1,12 +1,10 @@
 package com.jay.glossy.recognition
 
-import com.jay.glossy.R
-
 /**
  * Audio fingerprint generator for Shazam-compatible signatures.
  *
  * Pure Kotlin implementation — no native C++ or FFTW3 dependency required.
- * Uses [ShazamSignatureGenerator] which ports the vibra algorithm to JVM.
+ * Uses [ShazamSignatureGenerator] which ports the vibra algorithm to Kotlin.
  */
 object VibraSignature {
 
@@ -19,6 +17,5 @@ object VibraSignature {
      * @return The encoded signature URI string suitable for the Shazam API
      * @throws IllegalArgumentException if samples is empty or has odd length
      */
-    @JvmStatic
     fun fromI16(samples: ByteArray): String = ShazamSignatureGenerator.fromI16(samples)
 }

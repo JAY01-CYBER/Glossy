@@ -1,17 +1,10 @@
 package com.jay.glossy.recognition
 
-import com.jay.glossy.R
-
-import android.util.Base64
-import timber.log.Timber
-import java.io.ByteArrayOutputStream
-import java.nio.ByteBuffer
-import java.nio.ByteOrder
-import java.util.zip.CRC32
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.ln
 import kotlin.math.max
+import okio.ByteString.Companion.toByteString
 
 /**
  * Pure Kotlin implementation of the Shazam audio fingerprinting algorithm.
@@ -19,10 +12,9 @@ import kotlin.math.max
  * Ported from the vibra C++ library (https://github.com/marin-m/SongRec) which implements
  * the Shazam signature algorithm using FFT-based audio fingerprinting.
  *
- * This replaces the native C++ + FFTW3 implementation with a pure JVM solution.
+ * This replaces the native C++ + FFTW3 implementation with a pure Kotlin solution.
  */
 internal object ShazamSignatureGenerator {
-    private const val TAG = "ShazamSigGen"
 
     private const val SAMPLE_RATE = 16_000
     private const val FFT_SIZE = 2048
@@ -58,9 +50,7 @@ internal object ShazamSignatureGenerator {
         require(samples.size >= 2 && samples.size % 2 == 0) {
             "samples must be a non-empty byte array with even length (16-bit PCM)"
         }
-        val pcm = ShortArray(samples.size / 2)
-        ByteBuffer.wrap(samples).order(ByteOrder.LITTLE_ENDIAN).asShortBuffer().get(pcm)
-        Timber.tag(TAG).d("Generating fingerprint from %d bytes of PCM data", samples.size)
+        val pcm = littleEndianShorts(samples)
         return SignatureGeneratorState().process(pcm)
     }
 
@@ -99,7 +89,6 @@ internal object ShazamSignatureGenerator {
                 doPeakSpreadingAndRecognition()
                 offset += 128
             }
-            Timber.tag(TAG).d("Fingerprint processing complete: %d samples, %d peaks", numSamples, totalPeaks)
             return encodeSignature()
         }
 
@@ -219,14 +208,14 @@ internal object ShazamSignatureGenerator {
         }
 
         private fun encodeSignature(): String {
-            val contentsStream = ByteArrayOutputStream()
+            val contentsStream = ByteSink()
 
             // Write each frequency band's peaks in ascending band order (matches C++ std::map iteration)
             for (bandId in 0..3) {
                 val peaks = bandPeaks[bandId]
                 if (peaks.isEmpty()) continue
 
-                val peakBuf = ByteArrayOutputStream()
+                val peakBuf = ByteSink()
                 var prevFftPassNumber = 0
 
                 for (peak in peaks) {
@@ -260,20 +249,22 @@ internal object ShazamSignatureGenerator {
             val samplesAndOffset = (numSamples + SAMPLE_RATE * 0.24).toInt()
 
             // Build 48-byte header struct (all fields little-endian)
-            val headerBytes = ByteBuffer.allocate(48).order(ByteOrder.LITTLE_ENDIAN).apply {
-                putInt(0xcafe2580.toInt())     // magic1
-                putInt(0)                      // crc32 placeholder
-                putInt(sizeMinusHeader)        // size_minus_header
-                putInt(0x94119c00.toInt())     // magic2
-                putInt(0); putInt(0); putInt(0) // void1[3]
-                putInt(3 shl 27)               // shifted_sample_rate_id
-                putInt(0); putInt(0)           // void2[2]
-                putInt(samplesAndOffset)       // number_samples_plus_divided_sample_rate
-                putInt((15 shl 19) + 0x40000) // fixed_value
-            }.array()
+            val headerBytes = ByteArray(48)
+            putLittleEndian32(headerBytes, 0, 0xcafe2580.toInt())   // magic1
+            putLittleEndian32(headerBytes, 4, 0)                    // crc32 placeholder
+            putLittleEndian32(headerBytes, 8, sizeMinusHeader)      // size_minus_header
+            putLittleEndian32(headerBytes, 12, 0x94119c00.toInt())  // magic2
+            putLittleEndian32(headerBytes, 16, 0)                   // void1[0]
+            putLittleEndian32(headerBytes, 20, 0)                   // void1[1]
+            putLittleEndian32(headerBytes, 24, 0)                   // void1[2]
+            putLittleEndian32(headerBytes, 28, 3 shl 27)            // shifted_sample_rate_id
+            putLittleEndian32(headerBytes, 32, 0)                   // void2[0]
+            putLittleEndian32(headerBytes, 36, 0)                   // void2[1]
+            putLittleEndian32(headerBytes, 40, samplesAndOffset)    // number_samples_plus_divided_sample_rate
+            putLittleEndian32(headerBytes, 44, (15 shl 19) + 0x40000) // fixed_value
 
             // Assemble full buffer: header(48) + 0x40000000(4) + sizeMinusHeader(4) + contents
-            val fullBuf = ByteArrayOutputStream(56 + contents.size)
+            val fullBuf = ByteSink(56 + contents.size)
             fullBuf.write(headerBytes)
             writeLittleEndian32(fullBuf, 0x40000000)
             writeLittleEndian32(fullBuf, contents.size + 8)
@@ -282,17 +273,15 @@ internal object ShazamSignatureGenerator {
             val fullBytes = fullBuf.toByteArray()
 
             // CRC32 over bytes from offset 8 to end (skipping magic1 and the crc32 field itself)
-            val crc = CRC32()
-            crc.update(fullBytes, 8, fullBytes.size - 8)
-            val crc32Value = crc.value.toInt()
+            val crc32Value = crc32(fullBytes, 8, fullBytes.size - 8)
 
             // Write CRC32 at offset 4 (little-endian)
             fullBytes[4] = (crc32Value and 0xFF).toByte()
-            fullBytes[5] = ((crc32Value shr 8) and 0xFF).toByte()
-            fullBytes[6] = ((crc32Value shr 16) and 0xFF).toByte()
-            fullBytes[7] = ((crc32Value shr 24) and 0xFF).toByte()
+            fullBytes[5] = ((crc32Value ushr 8) and 0xFF).toByte()
+            fullBytes[6] = ((crc32Value ushr 16) and 0xFF).toByte()
+            fullBytes[7] = ((crc32Value ushr 24) and 0xFF).toByte()
 
-            val base64 = Base64.encodeToString(fullBytes, Base64.NO_WRAP)
+            val base64 = fullBytes.toByteString().base64()
             return "data:audio/vnd.shazam.sig;base64,$base64"
         }
     }
@@ -303,16 +292,74 @@ internal object ShazamSignatureGenerator {
         val correctedPeakFrequencyBin: Int
     )
 
-    private fun writeLittleEndian32(out: ByteArrayOutputStream, value: Int) {
+    private fun littleEndianShorts(samples: ByteArray): ShortArray {
+        val pcm = ShortArray(samples.size / 2)
+        for (i in pcm.indices) {
+            val lo = samples[i * 2].toInt() and 0xFF
+            val hi = (samples[i * 2 + 1].toInt() and 0xFF) shl 8
+            pcm[i] = (hi or lo).toShort()
+        }
+        return pcm
+    }
+
+    private fun putLittleEndian32(out: ByteArray, offset: Int, value: Int) {
+        out[offset] = (value and 0xFF).toByte()
+        out[offset + 1] = ((value ushr 8) and 0xFF).toByte()
+        out[offset + 2] = ((value ushr 16) and 0xFF).toByte()
+        out[offset + 3] = ((value ushr 24) and 0xFF).toByte()
+    }
+
+    private fun writeLittleEndian32(out: ByteSink, value: Int) {
         out.write(value and 0xFF)
         out.write((value ushr 8) and 0xFF)
         out.write((value ushr 16) and 0xFF)
         out.write((value ushr 24) and 0xFF)
     }
 
-    private fun writeLittleEndian16(out: ByteArrayOutputStream, value: Int) {
+    private fun writeLittleEndian16(out: ByteSink, value: Int) {
         out.write(value and 0xFF)
         out.write((value ushr 8) and 0xFF)
+    }
+
+    /** Standard CRC-32 (IEEE 802.3), same value as `java.util.zip.CRC32`. */
+    private fun crc32(data: ByteArray, offset: Int, length: Int): Int {
+        var crc = -1
+        val end = offset + length
+        for (i in offset until end) {
+            crc = crc xor (data[i].toInt() and 0xFF)
+            repeat(8) {
+                crc = if (crc and 1 != 0) (crc ushr 1) xor 0xEDB88320.toInt() else crc ushr 1
+            }
+        }
+        return crc.inv()
+    }
+
+    /** Minimal growable byte buffer, replacing `java.io.ByteArrayOutputStream`. */
+    private class ByteSink(initialCapacity: Int = 64) {
+        private var buffer = ByteArray(initialCapacity.coerceAtLeast(16))
+        private var size = 0
+
+        private fun ensureCapacity(additional: Int) {
+            val needed = size + additional
+            if (needed > buffer.size) {
+                var newSize = buffer.size * 2
+                while (newSize < needed) newSize *= 2
+                buffer = buffer.copyOf(newSize)
+            }
+        }
+
+        fun write(value: Int) {
+            ensureCapacity(1)
+            buffer[size++] = value.toByte()
+        }
+
+        fun write(bytes: ByteArray) {
+            ensureCapacity(bytes.size)
+            bytes.copyInto(buffer, size)
+            size += bytes.size
+        }
+
+        fun toByteArray(): ByteArray = buffer.copyOf(size)
     }
 
     /**
