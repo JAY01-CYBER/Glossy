@@ -33,6 +33,7 @@ import com.jay.glossy.di.ApplicationScope
 import com.jay.glossy.extensions.toEnum
 import com.jay.glossy.extensions.toInetSocketAddress
 import com.jay.glossy.utils.CrashHandler
+import com.jay.glossy.utils.GreetingAnimationStorage
 import com.jay.glossy.utils.YTPlayerUtils
 import com.jay.glossy.utils.cipher.CipherDeobfuscator
 import com.jay.glossy.utils.dataStore
@@ -88,6 +89,12 @@ class App :
         // Initialize cipher deobfuscator on background thread to keep app launch non-blocking
         applicationScope.launch(Dispatchers.IO) {
             CipherDeobfuscator.initialize(this@App)
+        }
+
+        // Migrate and repair the custom greeting animation before the home
+        // screen reads its path; keeps imports alive across updates/restores.
+        applicationScope.launch(Dispatchers.IO) {
+            GreetingAnimationStorage.reconcile(this@App)
         }
 
         // Pre-read Coil cache size on background to avoid runBlocking in newImageLoader

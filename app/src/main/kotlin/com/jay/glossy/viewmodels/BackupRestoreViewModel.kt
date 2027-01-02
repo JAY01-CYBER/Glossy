@@ -41,6 +41,7 @@ import com.jay.glossy.playback.MusicService
 import com.jay.glossy.playback.MusicService.Companion.PERSISTENT_AUTOMIX_FILE
 import com.jay.glossy.playback.MusicService.Companion.PERSISTENT_PLAYER_STATE_FILE
 import com.jay.glossy.playback.MusicService.Companion.PERSISTENT_QUEUE_FILE
+import com.jay.glossy.utils.GreetingAnimationStorage
 import com.jay.glossy.utils.reportException
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
@@ -110,6 +111,12 @@ class BackupRestoreViewModel @Inject constructor(
                             }
                         }
                     }
+                    GreetingAnimationStorage.backupEntries(context).forEach { (entryName, file) ->
+                        FileInputStream(file).use { inputStream ->
+                            outputStream.putNextEntry(ZipEntry(entryName))
+                            inputStream.copyTo(outputStream)
+                        }
+                    }
                 }
             }
         }.onSuccess {
@@ -126,6 +133,7 @@ class BackupRestoreViewModel @Inject constructor(
             val restoreDbName = "restored_${InternalDatabase.DB_NAME}"
             val restoreDbPath = context.getDatabasePath(restoreDbName).absolutePath
             val tempSettings = File(context.filesDir, "datastore/$SETTINGS_FILENAME.restore")
+            val greetingStagingDirectory = GreetingAnimationStorage.restoreStagingDirectory(context)
 
             runCatching {
                 Timber.tag("RESTORE").i("Starting restore from URI: $uri, clearAuthData: $clearAuthData")
@@ -140,9 +148,11 @@ class BackupRestoreViewModel @Inject constructor(
                 File("$restoreDbPath-wal").delete()
                 File("$restoreDbPath-shm").delete()
                 tempSettings.delete()
+                greetingStagingDirectory.deleteRecursively()
 
                 var foundDb = false
                 var foundSettings = false
+                var foundGreetingAnimation = false
 
                 context.applicationContext.contentResolver.openInputStream(uri)?.use { raw ->
                     raw.zipInputStream().use { inputStream ->
@@ -164,7 +174,25 @@ class BackupRestoreViewModel @Inject constructor(
                                 "${InternalDatabase.DB_NAME}-shm" -> {
                                     // Skip SHM — we'll open cleanly
                                 }
-                                else -> Timber.tag("RESTORE").i("Skipping unexpected entry: ${entry.name}")
+                                else -> if (entry.name.startsWith(GreetingAnimationStorage.BACKUP_ENTRY_PREFIX)) {
+                                    val name = entry.name.removePrefix(GreetingAnimationStorage.BACKUP_ENTRY_PREFIX)
+                                    if (GreetingAnimationStorage.isValidBackupFileName(name)) {
+                                        runCatching {
+                                            greetingStagingDirectory.mkdirs()
+                                            File(greetingStagingDirectory, name).outputStream().use {
+                                                inputStream.copyTo(it)
+                                            }
+                                        }.onSuccess {
+                                            foundGreetingAnimation = true
+                                        }.onFailure {
+                                            Timber.tag("RESTORE").e(it, "Failed to stage greeting animation entry")
+                                        }
+                                    } else {
+                                        Timber.tag("RESTORE").w("Skipping invalid greeting animation entry: ${entry.name}")
+                                    }
+                                } else {
+                                    Timber.tag("RESTORE").i("Skipping unexpected entry: ${entry.name}")
+                                }
                             }
                             entry = tryOrNull { inputStream.nextEntry }
                         }
@@ -307,6 +335,13 @@ class BackupRestoreViewModel @Inject constructor(
                         }
                     }
 
+                    if (foundGreetingAnimation) {
+                        if (!GreetingAnimationStorage.restoreFromDirectory(context, greetingStagingDirectory)) {
+                            Timber.tag("RESTORE").w("Could not promote restored greeting animation")
+                        }
+                    }
+                    greetingStagingDirectory.deleteRecursively()
+
                     context.filesDir.resolve(PERSISTENT_QUEUE_FILE).delete()
                     context.filesDir.resolve(PERSISTENT_AUTOMIX_FILE).delete()
                     context.filesDir.resolve(PERSISTENT_PLAYER_STATE_FILE).delete()
@@ -334,6 +369,7 @@ class BackupRestoreViewModel @Inject constructor(
             File("$restoreDbPath-wal").delete()
             File("$restoreDbPath-shm").delete()
             tempSettings.delete()
+            greetingStagingDirectory.deleteRecursively()
         }
     }
 

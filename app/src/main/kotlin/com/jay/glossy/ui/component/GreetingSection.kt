@@ -24,7 +24,19 @@
  */
 package com.jay.glossy.ui.component
 
+import android.content.Context
+import android.graphics.Canvas
+import android.graphics.ImageDecoder
+import android.graphics.Movie
+import android.graphics.drawable.AnimatedImageDrawable
+import android.graphics.drawable.Drawable
+import android.net.Uri
+import android.os.Build
+import android.os.SystemClock
 import android.view.LayoutInflater
+import android.view.View
+import android.widget.ImageView
+import androidx.annotation.RequiresApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -37,6 +49,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -72,8 +85,12 @@ import com.jay.glossy.constants.GreetingAnimationOpacityKey
 import com.jay.glossy.ui.theme.GlossyDimens
 import com.jay.glossy.ui.theme.GlossyPalette
 import com.jay.glossy.ui.theme.OutfitFontFamily
+import com.jay.glossy.utils.GreetingAnimationStorage
 import com.jay.glossy.utils.rememberEnumPreference
 import com.jay.glossy.utils.rememberPreference
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.io.File
 
 /** Home header: the greeting card, and nothing else. */
 @Composable
@@ -218,6 +235,30 @@ private fun GreetingVideoLoop(
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
+    // The stored path can be stale after a backup restore or a move; resolve
+    // back to the durable copy so the imported clip still plays.
+    val customFile =
+        remember(customPath, animation) {
+            if (animation == GreetingAnimation.CUSTOM) {
+                GreetingAnimationStorage.resolveFile(context, customPath)
+            } else {
+                null
+            }
+        }
+
+    // GIF is an image format Media3 cannot extract, so an imported GIF skips
+    // ExoPlayer and is drawn frame by frame instead.
+    if (animation == GreetingAnimation.CUSTOM &&
+        customFile != null &&
+        customFile.extension.equals("gif", ignoreCase = true)
+    ) {
+        GreetingGifLoop(
+            path = customFile.absolutePath,
+            opacity = opacity,
+            modifier = modifier,
+        )
+        return
+    }
 
     val mediaItem = when (animation) {
         GreetingAnimation.BOHO_HOME -> {
@@ -227,8 +268,8 @@ private fun GreetingVideoLoop(
             MediaItem.fromUri(RawResourceDataSource.buildRawResourceUri(R.raw.greeting_market))
         }
         GreetingAnimation.CUSTOM -> {
-            if (customPath.isNotBlank()) {
-                MediaItem.fromUri(customPath)
+            if (customFile != null) {
+                MediaItem.fromUri(Uri.fromFile(customFile))
             } else {
                 return
             }
@@ -294,4 +335,241 @@ private fun GreetingVideoLoop(
         // factory: dragging the slider has to move the clip immediately.
         update = { view -> view.alpha = opacity.coerceIn(0.05f, 1f) },
     )
+}
+
+/**
+ * Loops an imported GIF behind the greeting.
+ *
+ * GIF is not a container Media3 can extract, so it never goes through
+ * ExoPlayer. Android 9+ decodes it into an [AnimatedImageDrawable] (native
+ * frame timing, hardware drawn); older releases fall back to [Movie]. Decoding
+ * runs off the main thread either way.
+ */
+@Composable
+private fun GreetingGifLoop(
+    path: String,
+    opacity: Float,
+    modifier: Modifier = Modifier,
+) {
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+        DecodedGreetingGif(path = path, opacity = opacity, modifier = modifier)
+    } else {
+        LegacyGreetingGif(path = path, opacity = opacity, modifier = modifier)
+    }
+}
+
+@RequiresApi(Build.VERSION_CODES.P)
+private fun decodeGreetingGif(path: String): Drawable? =
+    runCatching {
+        ImageDecoder.decodeDrawable(ImageDecoder.createSource(File(path)))?.also { drawable ->
+            if (drawable is AnimatedImageDrawable) {
+                drawable.repeatCount = AnimatedImageDrawable.REPEAT_INFINITE
+            }
+        }
+    }.getOrNull()
+
+@RequiresApi(Build.VERSION_CODES.P)
+@Composable
+private fun DecodedGreetingGif(
+    path: String,
+    opacity: Float,
+    modifier: Modifier = Modifier,
+) {
+    val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
+    val drawable =
+        produceState<Drawable?>(initialValue = null, path) {
+            value = withContext(Dispatchers.IO) { decodeGreetingGif(path) }
+        }.value
+    val imageView = remember(context) {
+        ImageView(context).apply {
+            scaleType = ImageView.ScaleType.CENTER_CROP
+        }
+    }
+
+    DisposableEffect(lifecycleOwner, imageView) {
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_START -> (imageView.drawable as? AnimatedImageDrawable)?.start()
+                Lifecycle.Event.ON_STOP -> (imageView.drawable as? AnimatedImageDrawable)?.stop()
+                else -> Unit
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+            (imageView.drawable as? AnimatedImageDrawable)?.stop()
+        }
+    }
+
+    AndroidView(
+        modifier = modifier,
+        factory = { imageView },
+        update = { view ->
+            if (view.drawable !== drawable) {
+                view.setImageDrawable(drawable)
+                // A decode that finishes while the window is stopped must not
+                // start animating in the background; ON_START picks it up.
+                if (lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) {
+                    (drawable as? AnimatedImageDrawable)?.start()
+                }
+            }
+            view.alpha = opacity.coerceIn(0.05f, 1f)
+        },
+    )
+}
+
+/**
+ * Android 8.x path for [GreetingGifLoop]: decodes with [Movie] and ticks the
+ * frames by hand while the view is attached and the window is started.
+ */
+@Composable
+private fun LegacyGreetingGif(
+    path: String,
+    opacity: Float,
+    modifier: Modifier = Modifier,
+) {
+    val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
+    val movie =
+        produceState<Movie?>(initialValue = null, path) {
+            value =
+                withContext(Dispatchers.IO) {
+                    runCatching { Movie.decodeFile(path) }.getOrNull()
+                }
+        }.value
+    val gifView = remember(context) { GifLoopView(context) }
+
+    DisposableEffect(lifecycleOwner, gifView) {
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_START -> gifView.setPlaying(true)
+                Lifecycle.Event.ON_STOP -> gifView.setPlaying(false)
+                else -> Unit
+            }
+        }
+        gifView.setPlaying(lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED))
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+            gifView.setPlaying(false)
+        }
+    }
+
+    AndroidView(
+        modifier = modifier,
+        factory = { gifView },
+        update = { view ->
+            view.setMovie(movie)
+            view.alpha = opacity.coerceIn(0.05f, 1f)
+        },
+    )
+}
+
+/**
+ * Draws one [Movie] scaled to fill the view (centre-cropped, matching the
+ * PlayerView's `resize_mode="zoom"`) and advances it on the display's frame
+ * clock only while it is attached and wanted.
+ */
+private class GifLoopView(context: Context) : View(context) {
+    private var movie: Movie? = null
+    private var attached = false
+    private var playing = true
+    private var running = false
+    private var accumulatedMs = 0L
+    private var runStartedAtMs = 0L
+
+    private val tick =
+        object : Runnable {
+            override fun run() {
+                if (!running) return
+                invalidate()
+                postOnAnimation(this)
+            }
+        }
+
+    init {
+        // Skia's Movie painter is only dependable on a software canvas; the
+        // card is a single 104dp strip, so the offscreen layer costs little.
+        setLayerType(LAYER_TYPE_SOFTWARE, null)
+    }
+
+    fun setMovie(value: Movie?) {
+        if (movie === value) return
+        val now = SystemClock.uptimeMillis()
+        if (running) {
+            accumulatedMs += now - runStartedAtMs
+            running = false
+            removeCallbacks(tick)
+        }
+        movie = value
+        accumulatedMs = 0L
+        if (shouldRun()) {
+            runStartedAtMs = now
+            running = true
+            postOnAnimation(tick)
+        }
+        invalidate()
+    }
+
+    fun setPlaying(value: Boolean) {
+        if (playing == value) return
+        playing = value
+        syncRunning()
+    }
+
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        attached = true
+        syncRunning()
+    }
+
+    override fun onDetachedFromWindow() {
+        attached = false
+        syncRunning()
+        super.onDetachedFromWindow()
+    }
+
+    private fun shouldRun(): Boolean =
+        attached && playing && (movie?.duration() ?: 0) > 0
+
+    private fun syncRunning() {
+        val shouldRun = shouldRun()
+        if (shouldRun == running) return
+        val now = SystemClock.uptimeMillis()
+        if (shouldRun) {
+            runStartedAtMs = now
+            running = true
+            removeCallbacks(tick)
+            postOnAnimation(tick)
+        } else {
+            accumulatedMs += now - runStartedAtMs
+            running = false
+            removeCallbacks(tick)
+        }
+    }
+
+    private fun elapsedMs(): Long =
+        if (running) accumulatedMs + (SystemClock.uptimeMillis() - runStartedAtMs) else accumulatedMs
+
+    override fun onDraw(canvas: Canvas) {
+        super.onDraw(canvas)
+        val gif = movie ?: return
+        val gifWidth = gif.width()
+        val gifHeight = gif.height()
+        val viewWidth = width
+        val viewHeight = height
+        if (gifWidth <= 0 || gifHeight <= 0 || viewWidth <= 0 || viewHeight <= 0) return
+
+        val duration = gif.duration()
+        gif.setTime(if (duration > 0) (elapsedMs() % duration).toInt() else 0)
+        val scale = maxOf(viewWidth.toFloat() / gifWidth, viewHeight.toFloat() / gifHeight)
+        val dx = (viewWidth - gifWidth * scale) / 2f
+        val dy = (viewHeight - gifHeight * scale) / 2f
+        val save = canvas.save()
+        canvas.translate(dx, dy)
+        canvas.scale(scale, scale)
+        gif.draw(canvas, 0f, 0f)
+        canvas.restoreToCount(save)
+    }
 }

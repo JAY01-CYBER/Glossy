@@ -180,6 +180,8 @@ import com.jay.glossy.ui.theme.DefaultThemeColor
 import com.jay.glossy.ui.theme.PlayerSliderColors
 import com.jay.glossy.ui.utils.backToMain
 import com.jay.glossy.utils.AppIcon
+import com.jay.glossy.utils.GreetingAnimationImport
+import com.jay.glossy.utils.GreetingAnimationStorage
 import com.jay.glossy.utils.IconUtils
 import com.jay.glossy.utils.rememberEnumPreference
 import com.jay.glossy.utils.rememberPreference
@@ -240,34 +242,40 @@ fun AppearanceSettings(
     // Import custom greeting animation
     val scope = rememberCoroutineScope()
     val importGreetingAnimation =
-        rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
             if (uri == null) return@rememberLauncherForActivityResult
-            val originalName = uri.lastPathSegment?.substringAfterLast('/').orEmpty()
-            val extension = originalName.substringAfterLast('.', "").lowercase()
-            if (extension !in setOf("mp4", "gif", "mov", "webm")) {
-                Toast.makeText(activity, "Unsupported format. Pick an MP4, GIF, MOV, or WebM file.", Toast.LENGTH_LONG).show()
-                return@rememberLauncherForActivityResult
-            }
             scope.launch {
-                val imported =
-                    withContext(Dispatchers.IO) {
-                        runCatching {
-                            val target = File(activity.filesDir, "greeting_animation.$extension")
-                            activity.contentResolver.openInputStream(uri)?.use { input ->
-                                target.outputStream().use { output -> input.copyTo(output) }
-                            } ?: error("The picker handed back a file that cannot be opened")
-                            target
-                        }.getOrNull()
+                withContext(Dispatchers.IO) {
+                    GreetingAnimationStorage.importFromUri(activity, uri)
+                }.let { result ->
+                    when (result) {
+                        is GreetingAnimationImport.Imported -> {
+                            onCustomGreetingAnimationPathChange(result.path)
+                            onCustomGreetingAnimationNameChange(result.name)
+                            // Importing is the whole intent of the tap, so the animation it
+                            // brought becomes the chosen one rather than waiting for a
+                            // second tap on its own row.
+                            onGreetingAnimationChange(GreetingAnimation.CUSTOM)
+                        }
+                        GreetingAnimationImport.Unsupported ->
+                            Toast.makeText(
+                                activity,
+                                R.string.greeting_animation_import_unsupported,
+                                Toast.LENGTH_LONG,
+                            ).show()
+                        GreetingAnimationImport.TooLarge ->
+                            Toast.makeText(
+                                activity,
+                                R.string.greeting_animation_import_too_large,
+                                Toast.LENGTH_LONG,
+                            ).show()
+                        GreetingAnimationImport.Failed ->
+                            Toast.makeText(
+                                activity,
+                                R.string.greeting_animation_import_failed,
+                                Toast.LENGTH_LONG,
+                            ).show()
                     }
-                if (imported == null) {
-                    Toast.makeText(activity, "Failed to import animation", Toast.LENGTH_LONG).show()
-                } else {
-                    onCustomGreetingAnimationPathChange(imported.absolutePath)
-                    onCustomGreetingAnimationNameChange(originalName.ifBlank { imported.name })
-                    // Importing is the whole intent of the tap, so the animation it
-                    // brought becomes the chosen one rather than waiting for a
-                    // second tap on its own row.
-                    onGreetingAnimationChange(GreetingAnimation.CUSTOM)
                 }
             }
         }
@@ -667,7 +675,7 @@ fun AppearanceSettings(
                 // Import custom animation - sits at the top like the font import
                 Surface(
                     onClick = {
-                        importGreetingAnimation.launch("video/*,image/gif")
+                        importGreetingAnimation.launch(arrayOf("video/*", "image/gif"))
                         showGreetingAnimationDialog = false
                     },
                     modifier = Modifier.fillMaxWidth()
@@ -718,6 +726,13 @@ fun AppearanceSettings(
                     Surface(
                         onClick = {
                             onGreetingAnimationChange(animation)
+                            scope.launch(Dispatchers.IO) {
+                                GreetingAnimationStorage.recordSelection(
+                                    activity,
+                                    animation,
+                                    customGreetingAnimationName,
+                                )
+                            }
                             showGreetingAnimationDialog = false
                         },
                         modifier = Modifier.fillMaxWidth()
