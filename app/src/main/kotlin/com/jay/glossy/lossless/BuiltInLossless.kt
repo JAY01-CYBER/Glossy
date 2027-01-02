@@ -11,6 +11,9 @@ import java.io.InterruptedIOException
 import java.net.URI
 import java.net.URLEncoder
 import java.util.Locale
+import java.util.concurrent.Callable
+import java.util.concurrent.ExecutorCompletionService
+import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import kotlin.math.abs
 import kotlin.math.max
@@ -20,6 +23,7 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
+import okhttp3.Call
 import okhttp3.FormBody
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -534,12 +538,15 @@ internal object LosslessMatch {
 /**
  * Automatic lossless lookup used when no endpoint or override is configured.
  *
- * Arcod (Qobuz) is asked first for the best master it has — quality 27 yields
- * 24-bit when the label supplies one and falls back to CD quality otherwise —
- * then quality 6 as a second try. Kuwo through the flac.music.hi.cn resolver is
- * the fallback for tracks Arcod lacks. Every candidate stream is verified with
- * an 8 KB range probe before it is handed to Media3: the probe must start with
- * `fLaC`, carry a valid STREAMINFO block and agree with the row's duration.
+ * Arcod (Qobuz) and Kuwo are asked in parallel, each with its own deadline, and
+ * the first verified master wins. Arcod asks for the best master it has —
+ * quality 27 yields 24-bit when the label supplies one and falls back to CD
+ * quality otherwise — then quality 6 as a second try. Kuwo through the
+ * flac.music.hi.cn resolver covers tracks Arcod lacks, and its fast answer can
+ * win while Arcod's search is still streaming. Every candidate stream is
+ * verified with an 8 KB range probe before it is handed to Media3: the probe
+ * must start with `fLaC`, carry a valid STREAMINFO block and agree with the
+ * row's duration.
  */
 internal object BuiltInLossless {
     const val DISPLAY_NAME = "Arcod + Kuwo"
@@ -551,7 +558,7 @@ internal object BuiltInLossless {
     private const val KUWO_PAGE_SIZE = 20
     private const val PROBE_BYTES = 8_192
     private const val MAX_CANDIDATES_PER_PROVIDER = 2
-    private const val TOTAL_BUDGET_NS = 8_000_000_000L
+    private const val PROVIDER_BUDGET_NS = 10_000_000_000L
     private const val ARCOD_EXPIRY_SECONDS = 300
     private const val KUWO_EXPIRY_SECONDS = 1_800
     private const val KUWO_COOLDOWN_MS = 3 * 60 * 1_000L
@@ -578,10 +585,48 @@ internal object BuiltInLossless {
     private val client =
         OkHttpClient.Builder()
             .connectTimeout(3, TimeUnit.SECONDS)
-            .readTimeout(5, TimeUnit.SECONDS)
+            .readTimeout(8, TimeUnit.SECONDS)
             .writeTimeout(5, TimeUnit.SECONDS)
-            .callTimeout(6, TimeUnit.SECONDS)
             .build()
+
+    /**
+     * Lookups run off the playback thread. Cached pools reuse idle threads and
+     * let the losing catalogue's call be cancelled as soon as a master arrives.
+     */
+    private val lookupPool =
+        Executors.newCachedThreadPool { runnable ->
+            Thread(runnable, "lossless-lookup").apply { isDaemon = true }
+        }
+
+    /** Tracks the in-flight calls of one catalogue so a win can cancel the loser. */
+    private class CallTracker {
+        private val lock = Any()
+        private val calls = ArrayList<Call>(2)
+        private var cancelled = false
+
+        fun register(call: Call): Call? =
+            synchronized(lock) {
+                if (cancelled) {
+                    null
+                } else {
+                    calls.add(call)
+                    call
+                }
+            }
+
+        fun unregister(call: Call) {
+            synchronized(lock) { calls.remove(call) }
+        }
+
+        fun cancel() {
+            val active =
+                synchronized(lock) {
+                    cancelled = true
+                    calls.toList().also { calls.clear() }
+                }
+            active.forEach { it.cancel() }
+        }
+    }
 
     /** Set after Kuwo refuses a request so a rate limit is not hammered per track. */
     @Volatile
@@ -605,29 +650,76 @@ internal object BuiltInLossless {
         val cleanTitle = title?.trim().orEmpty()
         if (cleanTitle.isEmpty()) return BuiltInResult(null, "The track has no title to match")
         val query = LosslessQuery(cleanTitle, artist?.trim().orEmpty(), durationSeconds.coerceAtLeast(0))
+        // Both catalogues are asked at once, each with its own budget, and the
+        // first verified master wins. Arcod's search response can trickle in for
+        // well over ten seconds; waiting for it before trying Kuwo used to starve
+        // the fast provider and let the whole lookup time out.
+        val deadlineNanos = System.nanoTime() + PROVIDER_BUDGET_NS
+        val arcodCalls = CallTracker()
+        val kuwoCalls = CallTracker()
+        val completion = ExecutorCompletionService<Pair<BuiltInProvider, BuiltInResult?>>(lookupPool)
+        val arcodTask =
+            completion.submit(
+                Callable {
+                    BuiltInProvider.ARCOD to
+                        runProvider(BuiltInProvider.ARCOD) {
+                            resolveArcod(query, deadlineNanos, arcodCalls)
+                        }
+                },
+            )
+        val kuwoTask =
+            completion.submit(
+                Callable {
+                    BuiltInProvider.KUWO to
+                        runProvider(BuiltInProvider.KUWO) {
+                            resolveKuwo(query, deadlineNanos, kuwoCalls)
+                        }
+                },
+            )
+
         val failures = ArrayList<String>(2)
-        // One deadline for both catalogues: a dead provider must not double the
-        // time the player waits before it can start the YouTube stream.
-        val deadlineNanos = System.nanoTime() + TOTAL_BUDGET_NS
-
-        val arcod =
-            runCatching { resolveArcod(query, deadlineNanos) }
-                .onFailure { Timber.tag(TAG).w(it, "Arcod lossless lookup failed") }
-                .getOrNull()
-        if (arcod != null && arcod.stream != null) return arcod
-        failures += "Arcod: ${arcod?.failure?.takeIf { it.isNotBlank() } ?: "failed"}"
-
-        val kuwo =
-            runCatching { resolveKuwo(query, deadlineNanos) }
-                .onFailure { Timber.tag(TAG).w(it, "Kuwo lossless lookup failed") }
-                .getOrNull()
-        if (kuwo != null && kuwo.stream != null) return kuwo
-        failures += "Kuwo: ${kuwo?.failure?.takeIf { it.isNotBlank() } ?: "failed"}"
-
-        return BuiltInResult(null, failures.joinToString("; "))
+        try {
+            repeat(2) {
+                val (provider, result) =
+                    try {
+                        completion.take().get()
+                    } catch (error: InterruptedException) {
+                        Thread.currentThread().interrupt()
+                        return BuiltInResult(null, "lookup was interrupted")
+                    } catch (error: Exception) {
+                        Timber.tag(TAG).w(error, "Built-in lossless lookup failed")
+                        null to null
+                    }
+                if (result?.stream != null) return result
+                if (provider != null) {
+                    failures += "${provider.label}: ${result?.failure?.takeIf { it.isNotBlank() } ?: "failed"}"
+                }
+            }
+            return BuiltInResult(null, failures.joinToString("; "))
+        } finally {
+            arcodCalls.cancel()
+            kuwoCalls.cancel()
+            arcodTask.cancel(true)
+            kuwoTask.cancel(true)
+        }
     }
 
-    private fun resolveArcod(query: LosslessQuery, deadlineNanos: Long): BuiltInResult {
+    private inline fun runProvider(
+        provider: BuiltInProvider,
+        block: () -> BuiltInResult,
+    ): BuiltInResult? =
+        try {
+            block()
+        } catch (error: Exception) {
+            Timber.tag(TAG).w(error, "%s lossless lookup failed", provider.label)
+            null
+        }
+
+    private fun resolveArcod(
+        query: LosslessQuery,
+        deadlineNanos: Long,
+        calls: CallTracker,
+    ): BuiltInResult {
         val keywords = searchKeywords(query.title, query.artist)
         if (keywords.isEmpty()) return BuiltInResult(null, "no searchable title")
 
@@ -637,7 +729,7 @@ internal object BuiltInLossless {
             if (!hasTime(deadlineNanos)) return BuiltInResult(null, "timed out")
             val searchUrl = "$ARCOD_BASE/api/get-music?q=${encodeQuery(keyword)}&offset=0&source=qobuz"
             val request = Request.Builder().url(searchUrl).withHeaders(ARCOD_HEADERS).get().build()
-            when (val outcome = fetchText(request, deadlineNanos)) {
+            when (val outcome = fetchText(request, deadlineNanos, calls)) {
                 is TextOutcome.Success -> {
                     val parsed = LosslessMatch.parseArcodSearch(outcome.body)
                     if (parsed == null) {
@@ -669,7 +761,7 @@ internal object BuiltInLossless {
                 val streamUrl = "$ARCOD_BASE/api/player/stream/${candidate.id}?quality=$quality"
                 val request = Request.Builder().url(streamUrl).withHeaders(ARCOD_HEADERS).get().build()
                 val rawUrl =
-                    (when (val outcome = fetchText(request, deadlineNanos)) {
+                    (when (val outcome = fetchText(request, deadlineNanos, calls)) {
                         is TextOutcome.Success -> LosslessMatch.parseArcodStreamUrl(outcome.body)
                         is TextOutcome.HttpError -> {
                             failure = "stream answered ${outcome.code}"
@@ -680,7 +772,7 @@ internal object BuiltInLossless {
                         }
                         is TextOutcome.Failure -> return BuiltInResult(null, outcome.reason)
                     }) ?: continue
-                val probe = probeFlac(rawUrl, deadlineNanos, candidate.durationSeconds)
+                val probe = probeFlac(rawUrl, deadlineNanos, candidate.durationSeconds, calls)
                 val info = probe.info
                 if (info != null) {
                     return BuiltInResult(
@@ -700,7 +792,11 @@ internal object BuiltInLossless {
         return BuiltInResult(null, failure)
     }
 
-    private fun resolveKuwo(query: LosslessQuery, deadlineNanos: Long): BuiltInResult {
+    private fun resolveKuwo(
+        query: LosslessQuery,
+        deadlineNanos: Long,
+        calls: CallTracker,
+    ): BuiltInResult {
         if (System.currentTimeMillis() < kuwoCooldownUntilMs) {
             return BuiltInResult(null, "cooling down after a rate limit")
         }
@@ -724,7 +820,7 @@ internal object BuiltInLossless {
                     .withHeaders(KUWO_HEADERS)
                     .post(form)
                     .build()
-            when (val outcome = fetchText(request, deadlineNanos)) {
+            when (val outcome = fetchText(request, deadlineNanos, calls)) {
                 is TextOutcome.Success -> {
                     val rows = LosslessMatch.parseKuwoSearch(outcome.body)
                     if (rows == null) {
@@ -773,7 +869,7 @@ internal object BuiltInLossless {
                     .post(form)
                     .build()
             val rawUrl =
-                (when (val outcome = fetchText(request, deadlineNanos)) {
+                (when (val outcome = fetchText(request, deadlineNanos, calls)) {
                     is TextOutcome.Success -> LosslessMatch.parseKuwoStreamUrl(outcome.body, candidate.id)
                     is TextOutcome.HttpError -> {
                         failure = "stream answered ${outcome.code}"
@@ -789,7 +885,7 @@ internal object BuiltInLossless {
                 failure = "stream URL was not available"
                 continue
             }
-            val probe = probeFlac(rawUrl, deadlineNanos, candidate.durationSeconds)
+            val probe = probeFlac(rawUrl, deadlineNanos, candidate.durationSeconds, calls)
             val info = probe.info
             if (info != null) {
                 return BuiltInResult(
@@ -828,10 +924,23 @@ internal object BuiltInLossless {
 
     private fun hasTime(deadlineNanos: Long): Boolean = System.nanoTime() - deadlineNanos < 0L
 
-    private fun fetchText(request: Request, deadlineNanos: Long): TextOutcome {
+    private fun callFor(request: Request, deadlineNanos: Long, calls: CallTracker): Call? {
+        if (!hasTime(deadlineNanos)) return null
+        val remainingMs =
+            TimeUnit.NANOSECONDS.toMillis(deadlineNanos - System.nanoTime()).coerceAtLeast(1L)
+        val call =
+            client.newBuilder()
+                .callTimeout(remainingMs, TimeUnit.MILLISECONDS)
+                .build()
+                .newCall(request)
+        return calls.register(call)
+    }
+
+    private fun fetchText(request: Request, deadlineNanos: Long, calls: CallTracker): TextOutcome {
         if (!hasTime(deadlineNanos)) return TextOutcome.Failure("timed out")
+        val call = callFor(request, deadlineNanos, calls) ?: return TextOutcome.Failure("timed out")
         return try {
-            client.newCall(request).execute().use { response ->
+            call.execute().use { response ->
                 if (!response.isSuccessful) return TextOutcome.HttpError(response.code)
                 TextOutcome.Success(response.body?.string().orEmpty())
             }
@@ -839,10 +948,17 @@ internal object BuiltInLossless {
             TextOutcome.Failure("timed out")
         } catch (error: IOException) {
             TextOutcome.Failure("could not be reached")
+        } finally {
+            calls.unregister(call)
         }
     }
 
-    private fun probeFlac(url: String, deadlineNanos: Long, expectedDurationSeconds: Int): FlacProbe {
+    private fun probeFlac(
+        url: String,
+        deadlineNanos: Long,
+        expectedDurationSeconds: Int,
+        calls: CallTracker,
+    ): FlacProbe {
         if (!hasTime(deadlineNanos)) return FlacProbe(null, 0L, "timed out")
         val request =
             Request.Builder()
@@ -852,8 +968,9 @@ internal object BuiltInLossless {
                 .header("User-Agent", USER_AGENT)
                 .get()
                 .build()
+        val call = callFor(request, deadlineNanos, calls) ?: return FlacProbe(null, 0L, "timed out")
         return try {
-            client.newCall(request).execute().use { response ->
+            call.execute().use { response ->
                 if (response.code != 200 && response.code != 206) {
                     return FlacProbe(null, 0L, "stream answered ${response.code}")
                 }
@@ -869,6 +986,8 @@ internal object BuiltInLossless {
             FlacProbe(null, 0L, "timed out")
         } catch (error: IOException) {
             FlacProbe(null, 0L, "could not be reached")
+        } finally {
+            calls.unregister(call)
         }
     }
 

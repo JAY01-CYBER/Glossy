@@ -731,9 +731,10 @@ class MusicService :
         // first stream is resolved: the resolver asks it for a master on every
         // track while the tier is Lossless, and an endpoint read a moment later
         // would leave the first songs streaming for no visible reason.
-        startupPrefs?.let { LosslessSource.configure(it[LosslessSourceKey]) }
-        startupPrefs?.let { LosslessSource.useInternetArchive = it[LosslessInternetArchiveKey] ?: false }
-        startupPrefs?.let { LosslessSource.useInternetArchive = it[LosslessInternetArchiveKey] ?: false }
+        startupPrefs?.let { prefs ->
+            LosslessSource.configure(prefs[LosslessSourceKey])
+            LosslessSource.useInternetArchive = prefs[LosslessInternetArchiveKey] ?: false
+        }
 
         // 3. Connect the processor to the service
         // handled in createExoPlayer
@@ -927,6 +928,36 @@ class MusicService :
                     val currentPosition = player.currentPosition
                     val wasPlaying = player.isPlaying
                     val currentIndex = player.currentMediaItemIndex
+
+                    // Switching to LOSSLESS: drop stale lossy cache entries from
+                    // every queued song so none of them replay an old URL.
+                    if (newQuality == AudioQuality.LOSSLESS) {
+                        synchronized(losslessFetchedIds) { losslessFetchedIds.clear() }
+                        player.mediaItems.forEach { item ->
+                            val id = item.mediaId
+                            songUrlCache.remove(id)
+                            runBlocking(Dispatchers.IO) {
+                                try {
+                                    playerCache.removeResource(id)
+                                } catch (_: Exception) { }
+                            }
+                            bypassCacheForQualityChange.add(id)
+                        }
+                        Timber.tag(TAG).i("LOSSLESS: cleared losslessFetchedIds and player cache for queue")
+                        player.stop()
+                        player.seekTo(currentIndex, currentPosition)
+                        player.prepare()
+                        if (wasPlaying) {
+                            player.play()
+                        }
+                        return@collect
+                    }
+
+                    // Switching away from LOSSLESS: clear the fetched set too so
+                    // a later switch back to LOSSLESS retries every song.
+                    if (oldQuality == AudioQuality.LOSSLESS) {
+                        synchronized(losslessFetchedIds) { losslessFetchedIds.clear() }
+                    }
 
                     Timber.tag(TAG).i("RELOADING STREAM: $mediaId at position ${currentPosition}ms")
 
