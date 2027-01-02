@@ -5,9 +5,6 @@ import com.jay.glossy.R
 import android.content.Context
 import com.metrolist.innertube.YouTube
 import com.metrolist.innertube.proxy
-import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.JsonPrimitive
 import timber.log.Timber
 import java.io.File
 import java.net.HttpURLConnection
@@ -42,15 +39,7 @@ object PlayerDatesStore {
     private var dates: Map<String, String> = emptyMap()
 
     /** Tolerant parse of a flat `hash -> date` object. Non-string values are skipped; never throws. */
-    internal fun parse(text: String): Map<String, String> =
-        runCatching {
-            val root = Json.parseToJsonElement(text) as? JsonObject ?: return emptyMap()
-            buildMap {
-                for ((hash, value) in root) {
-                    (value as? JsonPrimitive)?.takeIf { it.isString }?.content?.let { put(hash, it) }
-                }
-            }
-        }.getOrDefault(emptyMap())
+    internal fun parse(text: String): Map<String, String> = PlayerDatesParser.parse(text)
 
     /** Load the last-fetched cache (instant/offline), then refresh from the remote file in the background. */
     fun initialize(context: Context) {

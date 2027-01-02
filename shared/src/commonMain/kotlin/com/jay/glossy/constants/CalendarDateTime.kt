@@ -53,10 +53,10 @@ private fun floorDiv(a: Long, b: Long): Long {
 
 private fun floorMod(a: Long, b: Long): Long = a - floorDiv(a, b) * b
 
-private fun isLeapYear(year: Int): Boolean =
+internal fun isLeapYear(year: Int): Boolean =
     (year % 4 == 0 && year % 100 != 0) || year % 400 == 0
 
-private fun daysInMonth(year: Int, month: Int): Int =
+internal fun daysInMonth(year: Int, month: Int): Int =
     when (month) {
         2 -> if (isLeapYear(year)) 29 else 28
         4, 6, 9, 11 -> 30
@@ -85,4 +85,45 @@ private fun civilFromEpochDay(epochDay: Long): Triple<Int, Int, Int> {
     val month = if (mp < 10L) mp + 3L else mp - 9L
     val year = if (month <= 2L) y + 1L else y
     return Triple(year.toInt(), month.toInt(), day.toInt())
+}
+
+/**
+ * A civil calendar date without a time zone or clock. Release dates and
+ * other day-level values use this type so shared code never needs
+ * `java.time.LocalDate`.
+ */
+data class CalendarDate(
+    val year: Int,
+    val month: Int,
+    val day: Int,
+) : Comparable<CalendarDate> {
+    override fun compareTo(other: CalendarDate): Int =
+        when {
+            year != other.year -> year.compareTo(other.year)
+            month != other.month -> month.compareTo(other.month)
+            else -> day.compareTo(other.day)
+        }
+
+    fun isAfter(other: CalendarDate): Boolean = compareTo(other) > 0
+
+    override fun toString(): String =
+        "${year.toString().padStart(4, '0')}-${month.toString().padStart(2, '0')}-${day.toString().padStart(2, '0')}"
+}
+
+/**
+ * Parses a strict `YYYY-MM-DD` date, matching the ISO shape MusicBrainz
+ * and the release cache use.
+ */
+fun parseCalendarDate(value: String?): CalendarDate? {
+    if (value == null || value.length != 10) return null
+    if (value[4] != '-' || value[7] != '-') return null
+    for (index in intArrayOf(0, 1, 2, 3, 5, 6, 8, 9)) {
+        if (!value[index].isDigit()) return null
+    }
+    val year = value.substring(0, 4).toIntOrNull() ?: return null
+    val month = value.substring(5, 7).toIntOrNull() ?: return null
+    val day = value.substring(8, 10).toIntOrNull() ?: return null
+    if (month !in 1..12) return null
+    if (day !in 1..daysInMonth(year, month)) return null
+    return CalendarDate(year, month, day)
 }

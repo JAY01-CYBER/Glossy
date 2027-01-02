@@ -120,33 +120,14 @@ class GitHubAutoEqSearch(private val context: Context) {
      * Expected: results/{source}/{formRig}/{headphoneName}/{headphoneName} ParametricEQ.txt
      */
     private fun parseEntryFromPath(path: String): Entry? {
-        val parts = path.split("/")
-        // parts[0] = "results"
-        // parts[1] = source (e.g., "crinacle")
-        // parts[2] = formRig directory (e.g., "711 in-ear")
-        // parts[3] = headphone name (e.g., "Sony WF-1000XM4")
-        // parts[4] = filename
-        if (parts.size < 5) return null
-
-        val source = parts[1]
-        val formRigDir = parts[2]
-        val headphoneName = parts[3]
-
-        val (rigFromDir, parsedForm) = parseFormAndRig(formRigDir)
-
-        val finalRig = determineRig(
-            rigFromDirectory = rigFromDir,
-            source = source,
-            headphoneName = headphoneName
-        )
-
-        return Entry(
-            label = headphoneName,
-            form = parsedForm,
-            rig = finalRig,
-            source = source,
-            formDirectory = formRigDir
-        )
+        val info = parseAutoEqPath(path) ?: return null
+        val rigFromIndex =
+            if (info.rigFromDirectory == "unknown" || info.rigFromDirectory.isBlank()) {
+                lookupRigInNameIndex(info.source, info.headphoneName)
+            } else {
+                null
+            }
+        return buildAutoEqEntry(info, rigFromIndex)
     }
 
     /**
@@ -249,41 +230,14 @@ class GitHubAutoEqSearch(private val context: Context) {
             Timber.tag(TAG).w("Index not built. Call buildIndex() first.")
             return emptyMap()
         }
-
-        val lowerQuery = query.lowercase().trim()
-
-        val filtered = if (lowerQuery.isBlank()) {
-            entries
-        } else {
-            entries.filter { normalizeModelName(it.label).lowercase().contains(lowerQuery) }
-        }
-
-        val grouped = filtered.groupBy { normalizeModelName(it.label) }
-
-        val sortedNames = grouped.keys.sortedWith(
-            compareByDescending<String> { name ->
-                val lower = name.lowercase()
-                when {
-                    lowerQuery.isEmpty() -> 0
-                    lower == lowerQuery -> 2000
-                    lower.startsWith(lowerQuery) -> 1000
-                    else -> 100
-                }
-            }.thenBy { it }
-        ).take(maxResults)
-
-        return sortedNames.associateWith { grouped.getValue(it) }
+        return searchAutoEqEntries(entries, query, maxResults)
     }
 
     /**
      * Get all entries for a specific headphone model.
      */
-    fun getVariantsForModel(modelName: String): List<Entry> {
-        val normalizedSearch = normalizeModelName(modelName)
-        return entries.filter {
-            normalizeModelName(it.label).equals(normalizedSearch, ignoreCase = true)
-        }
-    }
+    fun getVariantsForModel(modelName: String): List<Entry> =
+        filterAutoEqVariants(entries, modelName)
 
     /**
      * Load the parametric EQ for a selected entry.
@@ -291,7 +245,7 @@ class GitHubAutoEqSearch(private val context: Context) {
      */
     suspend fun loadEQ(entry: Entry): ParametricEQ? = withContext(Dispatchers.IO) {
         try {
-            val eqPath = getEQPath(entry)
+            val eqPath = autoEqPathForEntry(entry)
             val content = fetchRawFile(eqPath)
                 ?: return@withContext null
             ParametricEQParser.parseText(content)
@@ -307,32 +261,6 @@ class GitHubAutoEqSearch(private val context: Context) {
     fun getAllEntries(): List<Entry> = entries.toList()
 
     // PRIVATE HELPERS
-
-    private fun normalizeModelName(modelName: String): String {
-        return modelName.replace(Regex("""\s*\([^)]*\)\s*"""), "").trim()
-    }
-
-    /**
-     * 3-step rig detection logic:
-     * Step 1: Use rig from directory structure
-     * Step 2: If unknown, look up in measurements/{source}/name_index.tsv
-     * Step 3: If still unknown and source is special, use default rig
-     */
-    private fun determineRig(rigFromDirectory: String, source: String, headphoneName: String): String {
-        if (rigFromDirectory != "unknown" && rigFromDirectory.isNotBlank()) {
-            return rigFromDirectory
-        }
-
-        val rigFromIndex = lookupRigInNameIndex(source, headphoneName)
-        if (rigFromIndex != null && rigFromIndex != "unknown") {
-            return rigFromIndex
-        }
-
-        return when (source) {
-            "Headphone.com Legacy", "Innerfidelity" -> "HMS II.3"
-            else -> "unknown"
-        }
-    }
 
     private fun lookupRigInNameIndex(source: String, headphoneName: String): String? {
         try {
@@ -355,41 +283,10 @@ class GitHubAutoEqSearch(private val context: Context) {
                 return
             }
 
-            val rigMap = mutableMapOf<String, String>()
-            val lines = content.lines()
-
-            // Skip header line
-            lines.drop(1).forEach { line ->
-                val columns = line.split("\t")
-                if (columns.size >= 5) {
-                    val name = columns[2].trim()
-                    val rig = columns[4].trim()
-
-                    if (name.isNotBlank() && rig.isNotBlank() && rig != "ignore") {
-                        rigMap[name] = rig
-                    }
-                }
-            }
-
-            rigLookupCache[source] = rigMap
+            rigLookupCache[source] = parseAutoEqNameIndex(content)
         } catch (e: Exception) {
             rigLookupCache[source] = emptyMap()
         }
     }
 
-    private fun parseFormAndRig(formRig: String): Pair<String, String> {
-        val formKeywords = listOf("in-ear", "over-ear", "earbud")
-
-        val foundForm = formKeywords.firstOrNull {
-            formRig.contains(it, ignoreCase = true)
-        } ?: "unknown"
-
-        val rig = formRig.replace(foundForm, "", ignoreCase = true).trim()
-
-        return Pair(rig.ifEmpty { "unknown" }, foundForm)
-    }
-
-    private fun getEQPath(entry: Entry): String {
-        return "results/${entry.source}/${entry.formDirectory}/${entry.label}/${entry.label} ParametricEQ.txt"
-    }
 }

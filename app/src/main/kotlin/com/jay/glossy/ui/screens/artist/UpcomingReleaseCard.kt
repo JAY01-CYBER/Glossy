@@ -42,6 +42,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
+import com.jay.glossy.constants.toLocalDate
 import com.jay.glossy.upcoming.ReleaseType
 import com.jay.glossy.upcoming.UpcomingRelease
 import java.time.format.DateTimeFormatter
@@ -65,7 +66,7 @@ fun UpcomingReleaseCard(
 ) {
     val accent = MaterialTheme.colorScheme.primary
     val shape = RoundedCornerShape(18.dp)
-    val date = release.releaseDate.format(DateTimeFormatter.ofPattern("d MMM yyyy", Locale.getDefault()))
+    val date = release.releaseDate.toLocalDate().format(DateTimeFormatter.ofPattern("d MMM yyyy", Locale.getDefault()))
     val typeLabel = stringResource(release.type.labelRes())
     val subtitle =
         release.trackCount?.let { count ->

@@ -8,6 +8,9 @@ package com.jay.glossy.upcoming
 import android.content.Context
 import android.os.SystemClock
 import com.jay.glossy.BuildConfig
+import com.jay.glossy.constants.CalendarDate
+import com.jay.glossy.constants.parseCalendarDate
+import com.jay.glossy.constants.toCalendarDate
 import dagger.hilt.android.qualifiers.ApplicationContext
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.okhttp.OkHttp
@@ -106,7 +109,7 @@ class UpcomingReleaseRepository
                     // "coming today" card on the page.
                     val stillUpcoming =
                         cached.release == null ||
-                            (release != null && release.releaseDate.isAfter(LocalDate.now()))
+                            (release != null && release.releaseDate.isAfter(LocalDate.now().toCalendarDate()))
                     if (stillUpcoming) return@withContext Result.success(release)
                 }
 
@@ -121,7 +124,7 @@ class UpcomingReleaseRepository
                     // Offline or MusicBrainz is down: an expired answer is
                     // still better than making the card vanish mid-session.
                     val stale = cacheMutex.withLock { loadCacheLocked()[cacheKey]?.release?.toModel() }
-                    if (stale != null && stale.releaseDate.isAfter(LocalDate.now())) {
+                    if (stale != null && stale.releaseDate.isAfter(LocalDate.now().toCalendarDate())) {
                         Result.success(stale)
                     } else {
                         Result.failure(throwable)
@@ -131,7 +134,7 @@ class UpcomingReleaseRepository
 
         private suspend fun lookupUpcomingRelease(artistName: String): UpcomingRelease? {
             val artistId = findArtistId(artistName) ?: return null
-            val today = LocalDate.now()
+            val today = LocalDate.now().toCalendarDate()
 
             val nearest =
                 fetchUpcomingReleaseGroups(artistId)
@@ -364,10 +367,7 @@ class UpcomingReleaseRepository
         }
     }
 
-private fun parseCompleteDate(value: String?): LocalDate? {
-    if (value.isNullOrBlank() || value.length != 10) return null
-    return runCatching { LocalDate.parse(value) }.getOrNull()
-}
+private fun parseCompleteDate(value: String?): CalendarDate? = parseCalendarDate(value)
 
 /**
  * An announced release group before its track count is known. Kept separate
@@ -376,7 +376,7 @@ private fun parseCompleteDate(value: String?): LocalDate? {
 private data class ReleaseCandidate(
     val musicBrainzId: String,
     val title: String,
-    val releaseDate: LocalDate,
+    val releaseDate: CalendarDate,
     val primaryType: String?,
 )
 
@@ -411,7 +411,7 @@ private fun UpcomingRelease.toCached(): CachedRelease =
     )
 
 private fun CachedRelease.toModel(): UpcomingRelease? {
-    val date = runCatching { LocalDate.parse(releaseDate) }.getOrNull() ?: return null
+    val date = parseCalendarDate(releaseDate) ?: return null
     val releaseType = runCatching { ReleaseType.valueOf(type) }.getOrNull() ?: return null
     return UpcomingRelease(
         musicBrainzId = musicBrainzId,

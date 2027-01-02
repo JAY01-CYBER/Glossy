@@ -5,9 +5,8 @@
 
 package com.jay.glossy.upcoming
 
-import java.text.Normalizer
-import java.time.LocalDate
-import java.util.Locale
+import com.jay.glossy.constants.CalendarDate
+import com.jay.glossy.extensions.normalizeForSearch
 
 /**
  * An announced release that is not out yet.
@@ -21,7 +20,7 @@ data class UpcomingRelease(
     val musicBrainzId: String,
     val title: String,
     val artistName: String,
-    val releaseDate: LocalDate,
+    val releaseDate: CalendarDate,
     val type: ReleaseType,
     val trackCount: Int?,
 ) {
@@ -42,7 +41,6 @@ enum class ReleaseType {
     SINGLE,
 }
 
-private val DIACRITICS = Regex("\\p{Mn}+")
 private val NON_ALPHANUMERIC = Regex("[^a-z0-9]+")
 private val TOPIC_SUFFIX = Regex("""\s*-\s*topic\s*$""", RegexOption.IGNORE_CASE)
 private val VEVO_SUFFIX = Regex("""\s*vevo\s*$""", RegexOption.IGNORE_CASE)
@@ -52,10 +50,8 @@ private val VEVO_SUFFIX = Regex("""\s*vevo\s*$""", RegexOption.IGNORE_CASE)
  * diacritics, punctuation, ampersands and spacing are all ignored.
  */
 fun normalizeForComparison(value: String): String =
-    Normalizer
-        .normalize(value, Normalizer.Form.NFD)
-        .replace(DIACRITICS, "")
-        .lowercase(Locale.ROOT)
+    value
+        .normalizeForSearch()
         .replace("&", " and ")
         .replace(NON_ALPHANUMERIC, " ")
         .trim()
