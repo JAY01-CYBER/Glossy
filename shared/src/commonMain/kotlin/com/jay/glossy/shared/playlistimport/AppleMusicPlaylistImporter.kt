@@ -20,7 +20,6 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.longOrNull
-import meow.nyx.spotlib.PlaylistMeta
 import kotlin.io.encoding.Base64
 import kotlin.time.Clock
 
@@ -456,4 +455,10 @@ object AppleMusicPlaylistImporter {
     }
 }
 
-private fun <T> Result<T>.meow(): Result<T> = this
+data class PlaylistMeta(
+    val uri: String,
+    val name: String,
+    val owner: String = "",
+    val trackCount: Int = 0,
+    val image: String? = null,
+)

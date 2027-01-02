@@ -17,7 +17,7 @@ import kotlin.time.Clock
 
 expect class DiscordLock()
 
-expect fun <T> discordSynchronized(
+inline expect fun <T> discordSynchronized(
     lock: DiscordLock,
     block: () -> T,
 ): T
@@ -132,8 +132,8 @@ internal fun isAllowedRemoteArtworkUrl(url: String): Boolean {
     return true
 }
 
-internal fun hasHttpTransportFailureInCauseChain(throwable: Throwable?): Boolean {
-    var current = throwable
+internal fun Throwable.hasHttpTransportFailureInCauseChain(): Boolean {
+    var current: Throwable? = this
     var depth = 0
     while (current != null && depth < 12) {
         val name = current::class.simpleName.orEmpty()
@@ -151,6 +151,3 @@ internal fun hasHttpTransportFailureInCauseChain(throwable: Throwable?): Boolean
     }
     return false
 }
-
-internal fun Throwable.hasHttpTransportFailureInCauseChain(): Boolean =
-    hasHttpTransportFailureInCauseChain(this)

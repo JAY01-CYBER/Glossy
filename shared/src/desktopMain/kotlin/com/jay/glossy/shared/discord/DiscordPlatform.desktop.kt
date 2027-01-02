@@ -19,7 +19,7 @@ actual val platformOs: String =
 
 actual class DiscordLock actual constructor()
 
-actual fun <T> discordSynchronized(
+actual inline fun <T> discordSynchronized(
     lock: DiscordLock,
     block: () -> T,
 ): T = kotlin.synchronized(lock, block)

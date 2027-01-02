@@ -15,7 +15,7 @@ actual class DiscordLock actual constructor() {
     internal val native = NSRecursiveLock()
 }
 
-actual fun <T> discordSynchronized(
+actual inline fun <T> discordSynchronized(
     lock: DiscordLock,
     block: () -> T,
 ): T {
