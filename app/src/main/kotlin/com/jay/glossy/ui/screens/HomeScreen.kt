@@ -144,6 +144,7 @@ import com.jay.glossy.LocalGlassBackdrop
 import com.jay.glossy.ui.component.GlossyAlbumCard
 import com.jay.glossy.ui.component.GlossyChipRow
 import com.jay.glossy.ui.component.GlossyCompactSongRow
+import com.jay.glossy.ui.component.GlossyDailyDrop
 import com.jay.glossy.ui.component.liquidGlassSurface
 import com.jay.glossy.ui.theme.GlossyDimens
 import com.jay.glossy.constants.ShowFeaturedCarouselKey
@@ -183,6 +184,7 @@ import com.jay.glossy.ui.component.shimmer.ShimmerHost
 import com.jay.glossy.ui.component.shimmer.TextPlaceholder
 import com.jay.glossy.ui.menu.AlbumMenu
 import com.jay.glossy.ui.menu.ArtistMenu
+import com.jay.glossy.ui.menu.DailyDropMenu
 import com.jay.glossy.ui.menu.SongMenu
 import com.jay.glossy.ui.menu.YouTubeAlbumMenu
 import com.jay.glossy.ui.menu.YouTubeArtistMenu
@@ -650,135 +652,6 @@ fun CommunityPlaylistCard(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
-@Composable
-fun DailyDiscoverCard(
-    dailyDiscover: com.jay.glossy.viewmodels.DailyDiscoverItem,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val database = LocalDatabase.current
-    val playCount by database.getLifetimePlayCount(dailyDiscover.recommendation.id).collectAsStateWithLifecycle(initialValue = 0)
-    val menuState = LocalMenuState.current
-    val haptic = LocalHapticFeedback.current
-    val context = LocalContext.current
-
-    val song = dailyDiscover.recommendation as? SongItem
-    val playsString = stringResource(R.string.plays)
-
-    Card(
-        modifier =
-            modifier
-                .fillMaxSize()
-                .clip(RoundedCornerShape(28.dp))
-                .combinedClickable(
-                    onClick = onClick,
-                    onLongClick = {
-                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                        if (song != null) {
-                            menuState.show {
-                                YouTubeSongMenu(
-                                    song = song,
-                                    onDismiss = { menuState.dismiss() },
-                                )
-                            }
-                        }
-                    },
-                ),
-        colors =
-            CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.surfaceVariant,
-            ),
-        shape = RoundedCornerShape(28.dp),
-    ) {
-        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-            val thumb = dailyDiscover.recommendation.thumbnail?.resize(1080, 1080)
-            AsyncImage(
-                model = remember(thumb) {
-                    ImageRequest.Builder(context).data(thumb).memoryCachePolicy(CachePolicy.ENABLED).crossfade(200).build()
-                },
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize(),
-            )
-
-            if (maxWidth > 200.dp) {
-                Box(
-                    modifier =
-                        Modifier
-                            .fillMaxSize()
-                            .background(
-                                brush =
-                                    Brush.verticalGradient(
-                                        colors =
-                                            listOf(
-                                                Color.Black.copy(alpha = 0.3f),
-                                                Color.Transparent,
-                                                Color.Black.copy(alpha = 0.6f),
-                                                Color.Black.copy(alpha = 0.9f),
-                                            ),
-                                    ),
-                            ),
-                )
-
-                Column(
-                    modifier =
-                        Modifier
-                            .fillMaxSize()
-                            .padding(24.dp),
-                    verticalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    Column {
-                        Text(
-                            text = dailyDiscover.recommendation.title,
-                            style = MaterialTheme.typography.titleMedium,
-                            color = Color.White,
-                        )
-                        Text(
-                            text =
-                                buildString {
-                                    append((dailyDiscover.recommendation as? SongItem)?.artists?.joinToArtistString(" ${stringResource(R.string.and)} ") { it.name } ?: "")
-                                    if (playCount > 0) {
-                                        append(" | $playCount $playsString")
-                                    }
-                                },
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = Color.White.copy(alpha = 0.7f),
-                        )
-                    }
-
-                    val messages =
-                        listOf(
-                            R.string.daily_discover_sounds_like,
-                            R.string.daily_discover_because_you_listen_to,
-                            R.string.daily_discover_similar_to,
-                            R.string.daily_discover_based_on,
-                            R.string.daily_discover_for_fans_of,
-                        )
-                    val messageRes =
-                        remember(dailyDiscover.seed.id) {
-                            messages[kotlin.math.abs(dailyDiscover.seed.id.hashCode()) % messages.size]
-                        }
-
-                    Text(
-                        text =
-                            stringResource(
-                                messageRes,
-                                "${dailyDiscover.seed.title} • ${dailyDiscover.seed.artists.joinToArtistString(" ${stringResource(R.string.and)} ") { it.name }}",
-                            ),
-                        style = MaterialTheme.typography.bodySmall,
-                        fontWeight = FontWeight.Medium,
-                        color = Color.White.copy(alpha = 0.6f),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-            }
-        }
-    }
-}
-
-
 @OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun HomeScreen(
@@ -1065,7 +938,7 @@ fun HomeScreen(
                         // The card is the greeting and the name only: the top
                         // bar above it already carries the account and Listen
                         // Together actions.
-                        GreetingSection(userName = finalName, glassBackdrop = glassBackdrop)
+                        GreetingSection(userName = finalName)
                     }
                 }
 
@@ -1319,11 +1192,6 @@ fun HomeScreen(
                                                 MaterialTheme.colorScheme.surfaceContainerLow,
                                             )
                                         )
-                                    // Translucent body for the glass card: the wallpaper
-                                    // refracts through the rim and body while the footer
-                                    // keeps enough surface tone to hold its copy.
-                                    val cardGlassTint =
-                                        MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.38f)
 
                                     Box(
                                         modifier = Modifier
@@ -1344,17 +1212,7 @@ fun HomeScreen(
                                                 spotColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.40f),
                                             )
                                             .clip(cardShape)
-                                            .then(
-                                                if (glassBackdrop != null) {
-                                                    Modifier.liquidGlassSurface(
-                                                        backdrop = glassBackdrop,
-                                                        shape = cardShape,
-                                                        tint = cardGlassTint,
-                                                    )
-                                                } else {
-                                                    Modifier.background(cardBrush)
-                                                },
-                                            )
+                                            .background(cardBrush)
                                             .border(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.26f), cardShape)
                                             .combinedClickable(
                                                 onClick = {
@@ -2067,12 +1925,20 @@ fun HomeScreen(
                         }
 
                         HomeSection.DailyDiscover -> {
-                            dailyDiscover?.takeIf { it.isNotEmpty() }?.let { discoverList ->
+                            // "Not for me" sends a pick away for the rest of the
+                            // day; the set the card swipes through is the day's
+                            // list minus those.
+                            val dismissedDailyDiscoverIds by viewModel.dailyDiscoverDismissed.collectAsStateWithLifecycle()
+                            val visibleDailyDiscover =
+                                remember(dailyDiscover, dismissedDailyDiscoverIds) {
+                                    dailyDiscover?.filterNot { it.recommendation.id in dismissedDailyDiscoverIds }.orEmpty()
+                                }
+                            visibleDailyDiscover.takeIf { it.isNotEmpty() }?.let { discoverList ->
                                 item(key = "daily_discover_title", contentType = "section_header") {
                                     Box(modifier = Modifier.animateItem()) {
                                         NavigationTitle(
-                                            title = stringResource(R.string.your_daily_discover),
-                                            label = "DISCOVER NEW MUSIC",
+                                            title = stringResource(R.string.daily_drop_title),
+                                            label = stringResource(R.string.daily_drop_label),
                                             onPlayAllClick = {
                                                 val queueItems = discoverList.mapNotNull { (it.recommendation as? SongItem)?.toMediaMetadata() }
                                                 if (queueItems.isNotEmpty()) {
@@ -2084,34 +1950,43 @@ fun HomeScreen(
                                 }
 
                                 item(key = "daily_discover_content", contentType = "daily_discover") {
-                                    Box(
-                                        modifier = Modifier.animateItem().fillMaxWidth().height(340.dp).padding(horizontal = 16.dp),
-                                        contentAlignment = Alignment.Center,
-                                    ) {
-                                        val carouselState = rememberCarouselState { discoverList.size }
-                                        HorizontalMultiBrowseCarousel(
-                                            state = carouselState,
-                                            preferredItemWidth = 320.dp,
-                                            itemSpacing = 16.dp,
-                                            modifier = Modifier.fillMaxWidth().height(320.dp),
-                                        ) { i ->
-                                            val item = discoverList[i]
-                                            DailyDiscoverCard(
-                                                dailyDiscover = item,
-                                                onClick = {
-                                                    val song = item.recommendation as? SongItem
-                                                    val mediaMetadata = song?.toMediaMetadata()
-                                                    if (mediaMetadata != null) {
-                                                        playerConnection.playQueue(
-                                                            if (autoRadioQueue) YouTubeQueue(song.endpoint ?: WatchEndpoint(videoId = song.id), mediaMetadata)
-                                                            else ListQueue(title = song.title, items = listOf(song.toMediaItem()))
-                                                        )
-                                                    }
-                                                },
-                                                modifier = Modifier.clip(MaterialTheme.shapes.extraLarge),
-                                            )
-                                        }
-                                    }
+                                    GlossyDailyDrop(
+                                        items = discoverList,
+                                        onClick = { item ->
+                                            val song = item.recommendation as? SongItem
+                                            val mediaMetadata = song?.toMediaMetadata()
+                                            if (mediaMetadata != null) {
+                                                playerConnection.playQueue(
+                                                    if (autoRadioQueue) YouTubeQueue(song.endpoint ?: WatchEndpoint(videoId = song.id), mediaMetadata)
+                                                    else ListQueue(title = song.title, items = listOf(song.toMediaItem())),
+                                                )
+                                            }
+                                        },
+                                        onLongClick = { item ->
+                                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                            (item.recommendation as? SongItem)?.let { song ->
+                                                menuState.show {
+                                                    DailyDropMenu(
+                                                        song = song,
+                                                        onDismiss = { menuState.dismiss() },
+                                                        onNotForMe = { viewModel.dismissDailyDiscover(song.id) },
+                                                    )
+                                                }
+                                            }
+                                        },
+                                        onMoreClick = { item ->
+                                            (item.recommendation as? SongItem)?.let { song ->
+                                                menuState.show {
+                                                    DailyDropMenu(
+                                                        song = song,
+                                                        onDismiss = { menuState.dismiss() },
+                                                        onNotForMe = { viewModel.dismissDailyDiscover(song.id) },
+                                                    )
+                                                }
+                                            }
+                                        },
+                                        modifier = Modifier.animateItem(),
+                                    )
                                     Spacer(modifier = Modifier.height(24.dp))
                                 }
                             }

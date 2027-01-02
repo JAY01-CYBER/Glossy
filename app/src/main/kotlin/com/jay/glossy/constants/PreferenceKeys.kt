@@ -514,6 +514,13 @@ val ShowAudioFormatKey = booleanPreferencesKey("showAudioFormat")
  */
 val LosslessSourceKey = stringPreferencesKey("losslessSource")
 
+/**
+ * Whether to try the Internet Archive as a lossless source when the primary
+ * source has nothing. Off by default: querying a public third-party service
+ * for every track should be an explicit opt-in.
+ */
+val LosslessInternetArchiveKey = booleanPreferencesKey("losslessInternetArchive")
+
 val AudioOffload = booleanPreferencesKey("enableOffload")
 val AudioTrackPlaybackParamsKey = booleanPreferencesKey("audioTrackPlaybackParams")
 

@@ -18,6 +18,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
@@ -40,6 +41,7 @@ import com.jay.glossy.R
 import com.jay.glossy.constants.AudioQuality
 import com.jay.glossy.constants.AudioQualityKey
 import com.jay.glossy.constants.DefaultAudioQuality
+import com.jay.glossy.constants.LosslessInternetArchiveKey
 import com.jay.glossy.constants.LosslessSourceKey
 import com.jay.glossy.lossless.LosslessOutput
 import com.jay.glossy.lossless.LosslessSource
@@ -74,6 +76,7 @@ fun LosslessSettings(navController: NavController) {
 
     val (audioQuality, _) = rememberEnumPreference(AudioQualityKey, DefaultAudioQuality)
     val (source, onSourceChange) = rememberPreference(LosslessSourceKey, "")
+    val (useInternetArchive, onInternetArchiveChange) = rememberPreference(LosslessInternetArchiveKey, false)
 
     var showSourceDialog by remember { mutableStateOf(false) }
     var report by remember { mutableStateOf(LosslessOutput.report(context)) }
@@ -81,6 +84,10 @@ fun LosslessSettings(navController: NavController) {
     LaunchedEffect(source) {
         LosslessSource.configure(source)
         report = LosslessOutput.report(context)
+    }
+
+    LaunchedEffect(useInternetArchive) {
+        LosslessSource.useInternetArchive = useInternetArchive
     }
 
     val builtInHost = LosslessSource.builtInHost()
@@ -239,6 +246,25 @@ fun LosslessSettings(navController: NavController) {
                         onClick = {
                             onSourceChange("")
                             LosslessSource.configure(null)
+                        },
+                    ),
+                    Material3SettingsItem(
+                        icon = painterResource(R.drawable.cloud),
+                        title = { Text("Internet Archive fallback") },
+                        description = {
+                            Text(
+                                if (useInternetArchive) {
+                                    "Searching the Internet Archive when the primary source has no master"
+                                } else {
+                                    "Off — the Archive is a free public service and is not used by default"
+                                },
+                            )
+                        },
+                        trailingContent = {
+                            Switch(
+                                checked = useInternetArchive,
+                                onCheckedChange = onInternetArchiveChange,
+                            )
                         },
                     ),
                 ),

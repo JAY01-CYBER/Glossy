@@ -59,8 +59,6 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.jay.glossy.constants.SearchSource
-import com.jay.glossy.LocalGlassBackdrop
-import com.jay.glossy.ui.component.liquidGlassSurface
 import com.jay.glossy.ui.theme.GlossyDimens
 import com.jay.glossy.ui.theme.GlossyPalette
 
@@ -119,8 +117,6 @@ internal fun SearchHeaderBar(
     val bottomPadding by animateDpAsState(if (active) 8.dp else 18.dp, morph, label = "searchHeaderBottom")
     val sidePadding by animateDpAsState(if (active) 4.dp else GlossyDimens.ScreenPadding, morph, label = "searchHeaderSide")
     val fieldHeight by animateDpAsState(if (active) 48.dp else 56.dp, morph, label = "searchHeaderField")
-    val glassBackdrop = LocalGlassBackdrop.current
-    val fieldShape = RoundedCornerShape(GlossyDimens.CornerPill)
 
     val containerColor by animateColorAsState(
         targetValue =
@@ -135,10 +131,9 @@ internal fun SearchHeaderBar(
     val fieldColor by animateColorAsState(
         targetValue =
             if (active) {
-                (if (pureBlack) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.surfaceContainerHigh)
-                    .let { if (glassBackdrop != null) it.copy(alpha = 0.55f) else it }
+                if (pureBlack) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.surfaceContainerHigh
             } else {
-                GlossyPalette.Chip.let { if (glassBackdrop != null) it.copy(alpha = 0.55f) else it }
+                GlossyPalette.Chip
             },
         animationSpec = colorMorph,
         label = "searchHeaderFieldColor",
@@ -194,18 +189,8 @@ internal fun SearchHeaderBar(
                     Modifier
                         .weight(1f)
                         .fillMaxHeight()
-                        .clip(fieldShape)
-                        .then(
-                            if (glassBackdrop != null) {
-                                Modifier.liquidGlassSurface(
-                                    backdrop = glassBackdrop,
-                                    shape = fieldShape,
-                                    tint = fieldColor,
-                                )
-                            } else {
-                                Modifier.background(fieldColor)
-                            },
-                        )
+                        .clip(RoundedCornerShape(GlossyDimens.CornerPill))
+                        .background(fieldColor)
                         .padding(start = 18.dp, end = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {

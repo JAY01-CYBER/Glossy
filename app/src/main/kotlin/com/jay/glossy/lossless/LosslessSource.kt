@@ -222,6 +222,14 @@ object LosslessSource {
     private var moduleUrl: String? = builtInUrl
 
     /**
+     * Whether to query the Internet Archive as a secondary source when the
+     * primary source has nothing. Off by default; enabled by the Lossless
+     * settings screen when the user turns on the toggle.
+     */
+    @Volatile
+    var useInternetArchive: Boolean = false
+
+    /**
      * Whether [moduleUrl] is a BitChord addon. The pair holds the URL that was
      * probed and the answer; a null answer is a real answer ("not an addon").
      * A positive answer stands for the life of the setting; a negative one is
@@ -318,15 +326,29 @@ object LosslessSource {
                 }
 
             val stream = answer.stream
-            if (stream == null) {
-                record(track, answer.failure ?: "The source had no master for this track")
-                return@withContext null
+            if (stream != null) {
+                remember(videoId, stream)
+                record(track, stream.summary())
+                Timber.tag(TAG).d("Lossless master for $videoId: ${stream.badge}")
+                return@withContext stream
             }
 
-            remember(videoId, stream)
-            record(track, stream.summary())
-            Timber.tag(TAG).d("Lossless master for $videoId: ${stream.badge}")
-            stream
+            // Primary source had nothing — try Internet Archive when the user
+            // has opted in. Its URLs stay valid long, so the result goes into
+            // the same cache and is reused like any other master.
+            if (useInternetArchive) {
+                Timber.tag(TAG).d("Primary source empty for $videoId — trying Internet Archive")
+                val archiveStream = InternetArchiveSource.resolve(title, artist, durationSeconds)
+                if (archiveStream != null) {
+                    remember(videoId, archiveStream)
+                    record(track, archiveStream.summary())
+                    Timber.tag(TAG).d("Internet Archive master for $videoId: ${archiveStream.badge}")
+                    return@withContext archiveStream
+                }
+            }
+
+            record(track, answer.failure ?: "The source had no master for this track")
+            null
         }
 
     private fun LosslessStream.summary(): String =

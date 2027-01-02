@@ -33,7 +33,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.jay.glossy.LocalNavController
-import com.jay.glossy.LocalGlassBackdrop
 import com.jay.glossy.constants.ChipSortTypeKey
 import com.jay.glossy.constants.LibraryFilter
 import com.jay.glossy.ui.component.GlossyChipRow
@@ -73,7 +72,6 @@ private val LibraryShortcuts = listOf(
 @Composable
 fun LibraryScreen() {
     val navController = LocalNavController.current
-    val glassBackdrop = LocalGlassBackdrop.current
     var filterType by rememberEnumPreference(ChipSortTypeKey, LibraryFilter.PLAYLISTS)
 
     var showOverflowMenu by remember { mutableStateOf(false) }
@@ -201,7 +199,6 @@ fun LibraryScreen() {
                 ),
                 currentValue = filterType,
                 onValueUpdate = { filterType = it },
-                glassBackdrop = glassBackdrop,
             )
 
         }

@@ -125,6 +125,14 @@ class HomeViewModel @Inject constructor(
 
     val quickPicks = MutableStateFlow<List<Song>?>(null)
     val dailyDiscover = MutableStateFlow<List<DailyDiscoverItem>?>(null)
+    /**
+     * Recommendations the user sent away with "Not for me" today. The set
+     * lives here rather than in the composable so it survives the card's own
+     * recomposition and a configuration change; it is cleared whenever the
+     * day's picks are fetched again.
+     */
+    private val dismissedDailyDiscoverIds = MutableStateFlow<Set<String>>(emptySet())
+    val dailyDiscoverDismissed: StateFlow<Set<String>> = dismissedDailyDiscoverIds
     val forgottenFavorites = MutableStateFlow<List<Song>?>(null)
     val keepListening = MutableStateFlow<List<LocalItem>?>(null)
     val similarRecommendations = MutableStateFlow<List<SimilarRecommendation>?>(null)
@@ -448,6 +456,16 @@ class HomeViewModel @Inject constructor(
             }.forEach { it.join() }
         }
         dailyDiscover.value = items.toList().distinctBy { it.recommendation.id }.shuffled()
+        dismissedDailyDiscoverIds.value = emptySet()
+    }
+
+    /**
+     * "Not for me": sends one of today's picks away. The card is removed from
+     * the set for the rest of the day — nothing is persisted, so a fresh set
+     * tomorrow starts clean.
+     */
+    fun dismissDailyDiscover(recommendationId: String) {
+        dismissedDailyDiscoverIds.value = dismissedDailyDiscoverIds.value + recommendationId
     }
 
     /**

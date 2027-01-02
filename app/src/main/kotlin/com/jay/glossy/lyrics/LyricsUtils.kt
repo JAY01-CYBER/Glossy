@@ -11,7 +11,6 @@ import android.text.format.DateUtils
 import com.atilika.kuromoji.ipadic.Tokenizer
 import com.github.promeg.pinyinhelper.Pinyin
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.withContext
 import java.util.Locale
 
@@ -581,7 +580,7 @@ object LyricsUtils {
                     }
                 }
                 
-                list.add(LyricsEntry(time, text, words, agent = agent, isBackground = isBackground))
+                list.add(LyricsEntry(time, text, words, agent, isBackground))
             }
         } catch (e: Exception) {
             // If JSON parsing fails, return empty list

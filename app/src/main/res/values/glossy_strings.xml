@@ -65,6 +65,16 @@
     <string name="glossy_you">you</string>
     <!-- Home — the eyebrow on the opening card -->
     <string name="glossy_hero_eyebrow">The daily edit</string>
+    <!-- Home — the Daily Drop card: badge, section heading and the menu sheet -->
+    <string name="daily_drop_badge">Today\'s pick</string>
+    <string name="daily_drop_title">Daily Drop</string>
+    <string name="daily_drop_label">One song, chosen today</string>
+    <string name="daily_drop_menu">Daily Drop options</string>
+    <string name="daily_drop_not_for_me">Not for me</string>
+    <string name="daily_drop_not_for_me_desc">Swap this pick for another from today\'s set</string>
+    <string name="daily_drop_single">Single</string>
+    <string name="daily_drop_min">%1$d min</string>
+    <string name="daily_drop_position">Pick %1$d of %2$d</string>
     <!-- Mix — the eyebrow above the title -->
     <string name="glossy_mix_eyebrow">Your sound, reimagined</string>
     <!-- Mix — the page title, filters, featured card and empty state -->

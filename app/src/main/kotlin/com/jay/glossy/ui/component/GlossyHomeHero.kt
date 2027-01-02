@@ -4,9 +4,10 @@
  *
  * The two pieces that open the home feed in the design:
  *
- *  - [GlossyDailyHero], the full-bleed editorial card: an eyebrow on a dark
- *    pill at the top, the track's name set large over a scrim at the bottom,
- *    and one round play button in the corner.
+ *  - [GlossyDailyDrop], the full-bleed "Daily Drop" card: artwork edge to
+ *    edge, a badge and a menu button at the top, a line saying why the song
+ *    is here, and one round play button in the corner. The picks of the day
+ *    swipe through it, with a row of dots underneath.
  *  - [GlossyMixCard], the two-across mix tile of the "Made for …" shelf: cover
  *    with its own label, title and caption underneath.
  *
@@ -16,13 +17,15 @@
 
 package com.jay.glossy.ui.component
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
@@ -31,12 +34,16 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -60,36 +67,144 @@ import com.jay.glossy.viewmodels.DailyDiscoverItem
 import com.metrolist.innertube.models.SongItem
 
 /**
- * The home's opening card: one recommendation, given the whole width.
- *
- * It replaces the carousel tile that used to hold the same data — same
- * [item], same [onClick] — with the single-card treatment of the design, so
- * the page starts on one strong image instead of a row of half-visible ones.
+ * The "why" line of the Daily Drop card: one of the daily-discover messages,
+ * chosen from the seed so a given pick always says the same thing.
  */
 @Composable
-fun GlossyDailyHero(
+fun dailyDropReason(item: DailyDiscoverItem): String {
+    val messages =
+        listOf(
+            R.string.daily_discover_sounds_like,
+            R.string.daily_discover_because_you_listen_to,
+            R.string.daily_discover_similar_to,
+            R.string.daily_discover_based_on,
+            R.string.daily_discover_for_fans_of,
+        )
+    val messageRes =
+        remember(item.seed.id) {
+            messages[kotlin.math.abs(item.seed.id.hashCode()) % messages.size]
+        }
+    val seedName =
+        remember(item.seed.id) {
+            "${item.seed.title} • ${item.seed.artists.joinToArtistString(" ${stringResource(R.string.and)} ") { it.name }}"
+        }
+    return stringResource(messageRes, seedName)
+}
+
+/**
+ * One day's picks as a single full-bleed card the listener swipes through.
+ *
+ * [items] is the day's set, already filtered for anything sent away with
+ * "Not for me"; [onDismiss] is handed the pick to swap out. After a
+ * dismissal the pager settles on a pick that still exists, so the card never
+ * rests on an empty page.
+ */
+@Composable
+fun GlossyDailyDrop(
+    items: List<DailyDiscoverItem>,
+    onClick: (DailyDiscoverItem) -> Unit,
+    onLongClick: (DailyDiscoverItem) -> Unit,
+    onMoreClick: (DailyDiscoverItem) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    if (items.isEmpty()) return
+
+    val pagerState = rememberPagerState(pageCount = { items.size })
+
+    // A dismissed pick shifts every later one down a slot; keep the settled
+    // page on a real pick rather than letting it run off the end.
+    LaunchedEffect(items.size) {
+        if (pagerState.currentPage >= items.size) {
+            pagerState.scrollToPage(items.size - 1)
+        }
+    }
+
+    Column(modifier = modifier.fillMaxWidth()) {
+        HorizontalPager(
+            state = pagerState,
+            // The page is the full width; the 24dp side padding is the
+            // screen's own, so neighbours peek in at the edges as in the
+            // design rather than sitting in a gutter.
+            contentPadding = PaddingValues(horizontal = GlossyDimens.ScreenPadding),
+            pageSpacing = 12.dp,
+            modifier = Modifier.fillMaxWidth(),
+        ) { page ->
+            val item = items[page]
+            GlossyDailyDropCard(
+                item = item,
+                onClick = { onClick(item) },
+                onLongClick = { onLongClick(item) },
+                onMoreClick = { onMoreClick(item) },
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+
+        // Dots: one per pick, the current one stretched to a bar.
+        if (items.size > 1) {
+            Row(
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(top = 12.dp, bottom = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(7.dp, Alignment.CenterHorizontally),
+            ) {
+                repeat(items.size) { index ->
+                    val active = index == pagerState.settledPage
+                    Box(
+                        modifier =
+                            Modifier
+                                .height(6.dp)
+                                .width(if (active) 18.dp else 6.dp)
+                                .clip(RoundedCornerShape(3.dp))
+                                .background(
+                                    if (active) GlossyPalette.Accent else GlossyPalette.TextMuted.copy(alpha = 0.45f),
+                                ),
+                    )
+                }
+            }
+        }
+    }
+}
+
+/**
+ * One pick of the day: the artwork edge to edge, a badge and the round menu
+ * button at the top, and — over a scrim — the reason the song is here, its
+ * name, its artist, and one big play button.
+ */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+fun GlossyDailyDropCard(
     item: DailyDiscoverItem,
     onClick: () -> Unit,
+    onLongClick: () -> Unit,
+    onMoreClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val song = item.recommendation as? SongItem
-    val artists = remember(item.recommendation.id) {
-        song?.artists?.joinToArtistString(" · ") { it.name }.orEmpty()
-    }
+    val artists =
+        remember(item.recommendation.id) {
+            song?.artists?.joinToArtistString(" · ") { it.name }.orEmpty()
+        }
+    val reason = dailyDropReason(item)
+    val menuLabel = stringResource(R.string.daily_drop_menu)
 
     // Captured here rather than inside the draw lambdas: palette reads are
     // composition-only.
     val accent = GlossyPalette.Accent
     val onAccent = GlossyPalette.OnAccent
     val shape = RoundedCornerShape(GlossyDimens.CornerHero)
+    val pill = RoundedCornerShape(GlossyDimens.CornerPill)
 
     Box(
         modifier =
             modifier
-                .fillMaxSize()
+                .height(392.dp)
                 .clip(shape)
                 .background(GlossyPalette.Row)
-                .clickable(onClick = onClick),
+                .combinedClickable(
+                    onClick = onClick,
+                    onLongClick = onLongClick,
+                ),
     ) {
         AsyncImage(
             model = item.recommendation.thumbnail,
@@ -98,71 +213,171 @@ fun GlossyDailyHero(
             modifier = Modifier.fillMaxSize(),
         )
 
-        // Two washes, as in the design: a light one under the eyebrow so the
-        // pill never floats on a bright sleeve, and a heavy one under the
-        // title so the words stay white whatever the artwork does.
+        // The design's wash: clear across the artwork so it reads edge to
+        // edge, then heavy under the words so they stay legible whatever the
+        // sleeve does.
         Box(
             modifier =
                 Modifier
                     .fillMaxSize()
                     .background(
                         Brush.verticalGradient(
-                            colors =
-                                listOf(
-                                    Color.Black.copy(alpha = 0.42f),
-                                    Color.Transparent,
-                                    Color.Black.copy(alpha = 0.80f),
-                                ),
+                            0f to Color.Black.copy(alpha = 0.10f),
+                            0.26f to Color.Black.copy(alpha = 0.0f),
+                            0.54f to Color.Black.copy(alpha = 0.42f),
+                            0.78f to Color.Black.copy(alpha = 0.80f),
+                            1f to Color.Black.copy(alpha = 0.92f),
                         ),
                     ),
         )
 
-        Column(
-            modifier = Modifier.fillMaxSize().padding(20.dp),
-            verticalArrangement = Arrangement.SpaceBetween,
+        // Top row: the badge on the left, the menu button on the right.
+        Row(
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .padding(start = 16.dp, end = 14.dp, top = 14.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
         ) {
             Row(
                 modifier =
                     Modifier
-                        .clip(RoundedCornerShape(999.dp))
-                        .background(Color.Black.copy(alpha = 0.42f))
-                        .padding(horizontal = 12.dp, vertical = 7.dp),
+                        .clip(pill)
+                        .background(Color.Black.copy(alpha = 0.55f))
+                        .border(GlossyDimens.Hairline, Color.White.copy(alpha = 0.14f), pill)
+                        .padding(horizontal = 11.dp, vertical = 7.dp),
                 verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
+                Box(
+                    modifier =
+                        Modifier
+                            .size(6.dp)
+                            .clip(CircleShape)
+                            .background(accent),
+                )
                 Text(
-                    text = stringResource(R.string.glossy_hero_eyebrow),
-                    fontSize = 9.5.sp,
-                    lineHeight = 12.sp,
-                    fontWeight = FontWeight.Medium,
-                    letterSpacing = 1.4.sp,
+                    text = stringResource(R.string.daily_drop_badge),
+                    fontSize = 11.sp,
+                    lineHeight = 14.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    letterSpacing = 1.5.sp,
                     color = Color.White,
                     maxLines = 1,
                 )
             }
 
-            Column(modifier = Modifier.padding(end = 62.dp)) {
-                // The design's editorial headline: 35 with a 108% line box and
-                // slightly tight tracking — the one headline at that scale, so
-                // it stays the loudest thing under the eyebrow.
+            Box(
+                modifier =
+                    Modifier
+                        .size(34.dp)
+                        .clip(CircleShape)
+                        .background(Color.Black.copy(alpha = 0.55f))
+                        .border(GlossyDimens.Hairline, Color.White.copy(alpha = 0.14f), CircleShape)
+                        .clickable(onClickLabel = menuLabel, onClick = onMoreClick),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    painter = painterResource(R.drawable.more_horiz),
+                    contentDescription = menuLabel,
+                    tint = Color.White,
+                    modifier = Modifier.size(16.dp),
+                )
+            }
+        }
+
+        // The words, bottom-left; the play button sits bottom-right.
+        Column(
+            modifier =
+                Modifier
+                    .align(Alignment.BottomStart)
+                    .padding(start = 20.dp, end = 92.dp, bottom = 20.dp),
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(7.dp),
+            ) {
+                Icon(
+                    painter = painterResource(R.drawable.explore_outlined),
+                    contentDescription = null,
+                    tint = accent,
+                    modifier = Modifier.size(14.dp),
+                )
                 Text(
-                    text = item.recommendation.title,
-                    fontSize = 35.sp,
-                    lineHeight = 38.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    letterSpacing = (-0.6).sp,
-                    color = Color.White,
-                    maxLines = 2,
+                    text = reason,
+                    fontSize = 12.sp,
+                    lineHeight = 15.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = accent,
+                    maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-                if (artists.isNotBlank()) {
-                    Spacer(Modifier.height(6.dp))
-                    Text(
-                        text = artists,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = Color.White.copy(alpha = 0.78f),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
+            }
+            Spacer(Modifier.height(10.dp))
+            Text(
+                text = item.recommendation.title,
+                fontSize = 31.sp,
+                lineHeight = 33.sp,
+                fontWeight = FontWeight.SemiBold,
+                letterSpacing = (-0.8).sp,
+                color = Color.White,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            if (artists.isNotBlank()) {
+                Spacer(Modifier.height(5.dp))
+                Text(
+                    text = artists,
+                    fontSize = 14.5.sp,
+                    lineHeight = 18.sp,
+                    color = Color.White.copy(alpha = 0.78f),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            // "3 min · Single · 2024" — whatever of it the item knows.
+            val meta =
+                remember(song?.duration, song?.album?.name, song?.year) {
+                    buildList {
+                        song?.duration?.takeIf { it > 0 }?.let {
+                            add(stringResource(R.string.daily_drop_min, (it / 60).coerceAtLeast(1)))
+                        }
+                        val album = song?.album?.name
+                        if (album.isNullOrBlank()) {
+                            add(stringResource(R.string.daily_drop_single))
+                        } else {
+                            add(album)
+                        }
+                        song?.year?.takeIf { it > 0 }?.let { add(it.toString()) }
+                    }
+                }
+            if (meta.isNotEmpty()) {
+                Spacer(Modifier.height(10.dp))
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    meta.forEachIndexed { index, part ->
+                        if (index > 0) {
+                            Box(
+                                modifier =
+                                    Modifier
+                                        .size(3.dp)
+                                        .clip(CircleShape)
+                                        .background(Color.White.copy(alpha = 0.35f)),
+                            )
+                        }
+                        Text(
+                            text = part,
+                            fontSize = 12.sp,
+                            lineHeight = 15.sp,
+                            fontWeight = if (index == 0) FontWeight.Medium else FontWeight.Normal,
+                            color = Color.White.copy(alpha = if (index == 0) 0.92f else 0.62f),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
                 }
             }
         }
@@ -172,9 +387,12 @@ fun GlossyDailyHero(
                 Modifier
                     .align(Alignment.BottomEnd)
                     .padding(18.dp)
-                    .size(48.dp)
+                    .size(60.dp)
                     .clip(CircleShape)
                     .background(accent)
+                    // A soft ring around the button, as in the design, so it
+                    // sits on the artwork rather than in it.
+                    .border(6.dp, accent.copy(alpha = 0.14f), CircleShape)
                     .clickable(onClick = onClick),
             contentAlignment = Alignment.Center,
         ) {
@@ -182,7 +400,7 @@ fun GlossyDailyHero(
                 painter = painterResource(R.drawable.play),
                 contentDescription = stringResource(R.string.play),
                 tint = onAccent,
-                modifier = Modifier.size(22.dp),
+                modifier = Modifier.size(24.dp),
             )
         }
     }

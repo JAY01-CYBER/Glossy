@@ -247,6 +247,7 @@ internal object InternetArchiveSource {
             sampleRateHz = best.sampleRate?.let { normaliseSampleRate(it) } ?: 0,
             bitrate = 0,
             expiresInSeconds = 3600,
+            provider = "Internet Archive",
         )
     }
 

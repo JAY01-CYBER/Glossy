@@ -10,6 +10,7 @@ import com.jay.glossy.R
 
 import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -129,7 +130,6 @@ import com.metrolist.innertube.models.SongItem
 import com.metrolist.innertube.models.YTItem
 import com.jay.glossy.LocalDatabase
 import com.jay.glossy.LocalDownloadUtil
-import com.jay.glossy.LocalGlassBackdrop
 import com.jay.glossy.LocalNavController
 import com.jay.glossy.LocalPlayerConnection
 import com.jay.glossy.constants.CropAlbumArtKey
@@ -380,12 +380,10 @@ inline fun ListItem(
     // mode. Everything fades in rather than snapping, so the highlight feels
     // like it is settling onto the row.
     val tiled = LocalListRowsTiled.current
-    val glassBackdrop = LocalGlassBackdrop.current
     val tileColor by animateColorAsState(
         when {
             isSelected == true -> MaterialTheme.colorScheme.primary.copy(alpha = 0.18f)
             isActive -> MaterialTheme.colorScheme.primary.copy(alpha = 0.10f)
-            tiled && glassBackdrop != null -> MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.58f)
             tiled -> MaterialTheme.colorScheme.surfaceContainer
             else -> Color.Transparent
         },
@@ -398,17 +396,7 @@ inline fun ListItem(
                 .fillMaxWidth()
                 .padding(horizontal = 6.dp, vertical = 3.dp)
                 .clip(ListTileShape)
-                .then(
-                    if (glassBackdrop != null && tiled) {
-                        Modifier.liquidGlassSurface(
-                            backdrop = glassBackdrop,
-                            shape = ListTileShape,
-                            tint = tileColor,
-                        )
-                    } else {
-                        Modifier.background(tileColor)
-                    },
-                )
+                .background(tileColor)
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -1491,12 +1479,10 @@ fun YouTubeListItem(
     // retired. It now draws nothing until it is playing, selected, or the list
     // it belongs to asked for tiles.
     val tiled = LocalListRowsTiled.current
-    val glassBackdrop = LocalGlassBackdrop.current
     val tileColor by animateColorAsState(
         when {
             isSelected -> MaterialTheme.colorScheme.primary.copy(alpha = 0.18f)
             isActive -> MaterialTheme.colorScheme.primary.copy(alpha = 0.10f)
-            tiled && glassBackdrop != null -> MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.58f)
             tiled -> MaterialTheme.colorScheme.surfaceContainer
             else -> Color.Transparent
         },
@@ -1510,17 +1496,7 @@ fun YouTubeListItem(
                     .fillMaxWidth()
                     .padding(horizontal = 6.dp, vertical = 3.dp)
                     .clip(ListTileShape)
-                    .then(
-                        if (glassBackdrop != null && tiled) {
-                            Modifier.liquidGlassSurface(
-                                backdrop = glassBackdrop,
-                                shape = ListTileShape,
-                                tint = tileColor,
-                            )
-                        } else {
-                            Modifier.background(tileColor)
-                        },
-                    )
+                    .background(tileColor)
             ) {
                 Row(
                     modifier = Modifier
@@ -1919,25 +1895,34 @@ fun ItemThumbnail(
             }
         }
 
-        if (isActive) {
+        // Match LocalThumbnail: the overlay fades in rather than popping, and
+        // the visualizer and paused play glyph swap with a short crossfade.
+        AnimatedVisibility(
+            visible = isActive,
+            enter = fadeIn(tween(250)),
+            exit = fadeOut(tween(250))
+        ) {
             Box(
                 contentAlignment = Alignment.Center,
                 modifier = Modifier
                     .fillMaxSize()
                     .background(Color.Black.copy(alpha = 0.5f), shape)
             ) {
-                if (isPlaying) {
-                    AppleMusicVisualizer(
-                        color = Color.White,
-                        modifier = Modifier.size(24.dp)
-                    )
-                } else {
-                    Icon(
-                        painter = painterResource(R.drawable.play),
-                        contentDescription = null,
-                        tint = Color.White,
-                        modifier = Modifier.size(24.dp)
-                    )
+                Crossfade(targetState = isPlaying, animationSpec = tween(200), label = "thumbnailActiveContent") {
+                        playingState ->
+                    if (playingState) {
+                        AppleMusicVisualizer(
+                            color = Color.White,
+                            modifier = Modifier.size(24.dp)
+                        )
+                    } else {
+                        Icon(
+                            painter = painterResource(R.drawable.play),
+                            contentDescription = null,
+                            tint = Color.White,
+                            modifier = Modifier.size(24.dp)
+                        )
+                    }
                 }
             }
         }
