@@ -43,11 +43,25 @@ import com.metrolist.innertube.models.SongItem
 import com.metrolist.innertube.models.YouTubeClient
 import com.metrolist.innertube.models.response.PlayerResponse
 import kotlinx.coroutines.CancellationException
-import java.util.Locale
-import java.util.concurrent.ConcurrentHashMap
+import kotlin.concurrent.atomics.AtomicReference
+import kotlin.concurrent.atomics.ExperimentalAtomicApi
+import kotlin.time.Clock
 
+@OptIn(ExperimentalAtomicApi::class)
 object YouTubeCanvasProvider {
-    private val cache = ConcurrentHashMap<String, CacheEntry>()
+    private val cache = AtomicReference<Map<String, CacheEntry>>(emptyMap())
+
+    private fun cacheLookup(key: String): CacheEntry? = cache.load()[key]
+
+    private fun cacheStore(key: String, entry: CacheEntry) {
+        while (true) {
+            val current = cache.load()
+            val next = current + (key to entry)
+            if (cache.compareAndSet(current, next)) return
+        }
+    }
+
+    private fun nowMs(): Long = Clock.System.now().toEpochMilliseconds()
 
     private data class CacheEntry(
         val value: CanvasArtwork?,
@@ -99,8 +113,8 @@ object YouTubeCanvasProvider {
         album: String? = null,
         videoId: String? = null,
     ): CanvasArtwork? {
-        val key = "$song|$artist|${album ?: ""}".lowercase(Locale.ROOT)
-        cache[key]?.takeIf { it.expiresAtMs > System.currentTimeMillis() }?.let { return it.value }
+        val key = "$song|$artist|${album ?: ""}".lowercase()
+        cacheLookup(key)?.takeIf { it.expiresAtMs > nowMs() }?.let { return it.value }
 
         // The track's own video first. The app is already playing a YouTube
         // video id, and for any song YouTube Music carries as a real video —
@@ -111,27 +125,27 @@ object YouTubeCanvasProvider {
         // animate, and those fall through to the search below.
         videoId?.let { id ->
             getTrackVideoCanvas(id, song, artist)?.let { result ->
-                cache[key] = CacheEntry(result, System.currentTimeMillis() + CACHE_TTL_MS)
+                cacheStore(key, CacheEntry(result, nowMs() + CACHE_TTL_MS))
                 return result
             }
         }
 
         for (query in buildSearchQueries(song, artist)) {
             searchAndExtractVideoUrl(query, song, artist)?.let { result ->
-                cache[key] = CacheEntry(result, System.currentTimeMillis() + CACHE_TTL_MS)
+                cacheStore(key, CacheEntry(result, nowMs() + CACHE_TTL_MS))
                 return result
             }
         }
 
         // Remember the empty answer briefly so a song with no canvas is not
         // re-searched on every play.
-        cache[key] = CacheEntry(null, System.currentTimeMillis() + NEGATIVE_CACHE_TTL_MS)
+        cacheStore(key, CacheEntry(null, nowMs() + NEGATIVE_CACHE_TTL_MS))
         return null
     }
 
     /** Drops every remembered answer, positive and negative. */
     fun clearCache() {
-        cache.clear()
+        cache.store(emptyMap())
     }
 
     /**
@@ -341,8 +355,8 @@ object YouTubeCanvasProvider {
         uploader: String,
         artist: String,
     ): Boolean {
-        val channel = uploader.lowercase(Locale.ROOT)
-        if (artist.isNotBlank() && channel.contains(artist.lowercase(Locale.ROOT))) return true
+        val channel = uploader.lowercase()
+        if (artist.isNotBlank() && channel.contains(artist.lowercase())) return true
         if (channel.endsWith("vevo")) return true
         if (channel.endsWith("topic")) return true
         return false

@@ -11,28 +11,10 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.withContext
-import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import timber.log.Timber
 import javax.inject.Inject
 import javax.inject.Singleton
-
-/**
- * Saved EQ Profile with metadata
- */
-@Serializable
-data class SavedEQProfile(
-    val id: String,                       // Unique identifier
-    val name: String,                     // Display name
-    val deviceModel: String,              // e.g., "Sony WH-1000XM4"
-    val bands: List<ParametricEQBand>,    // EQ bands
-    val preamp: Double = 0.0,             // Preamp gain in dB
-    val source: String = "unknown",       // Measurement source (e.g., oratory1990, crinacle)
-    val rig: String = "unknown",          // Measurement rig (e.g., HMS II.3, GRAS 43AG-7)
-    val isCustom: Boolean = false,        // Whether this is a custom imported profile
-    val isActive: Boolean = false,        // Whether this profile is currently active
-    val addedTimestamp: Long = System.currentTimeMillis()
-)
 
 /**
  * Repository for managing EQ profiles
