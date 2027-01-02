@@ -456,7 +456,4 @@ object AppleMusicPlaylistImporter {
     }
 }
 
-private data class PlaylistMeta(val title: String, val description: String? = null, val coverUrl: String? = null)
 private fun <T> Result<T>.meow(): Result<T> = this
-private val JsonObject.durationMs: Long?
-    get() = (this["duration_ms"] as? kotlinx.serialization.json.JsonPrimitive)?.content?.toLongOrNull()
