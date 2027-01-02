@@ -200,6 +200,7 @@ fun BackupAndRestore(
                 PlaylistImportManager.CsvTrack(
                     title = song.song.title,
                     artist = song.artists.joinToString(", ") { it.name },
+                    videoId = song.song.id.takeIf { it.isNotBlank() },
                 )
             }
             reviewBundles = listOf(
@@ -339,6 +340,7 @@ fun BackupAndRestore(
                     PlaylistImportManager.CsvTrack(
                         title = s.song.title,
                         artist = s.artists.joinToString(", ") { it.name },
+                        videoId = s.song.id.takeIf { it.isNotBlank() },
                     )
                 }
                 reviewBundles = listOf(

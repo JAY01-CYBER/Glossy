@@ -357,7 +357,7 @@ object GlossyPlaylistImportController {
             ?.trim()
             .orEmpty()
         val strippedTitle = stripDecorations(rawTitle)
-        val expectedDurationSec: Int? = track.durationSeconds
+        val expectedDurationSec: Int? = track.durationSeconds?.toInt()
 
         val queries = buildList {
             if (rawArtist.isNotBlank()) add("$rawTitle $rawArtist")
