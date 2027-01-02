@@ -5,6 +5,12 @@
 
 package com.jay.glossy.ui.screens.settings.integrations
 
+import androidx.compose.runtime.collectAsState
+import com.jay.glossy.constants.ListenBrainzApiUrlKey
+import com.jay.glossy.shared.scrobble.PendingScrobbleStore
+import com.jay.glossy.shared.scrobble.ScrobbleProvider
+import com.jay.glossy.shared.scrobble.SharedScrobbleEngine
+
 import com.jay.glossy.LocalPlayerAwareWindowInsets
 import com.jay.glossy.R
 import com.jay.glossy.constants.EnableListenBrainzKey
@@ -63,6 +69,11 @@ fun ListenBrainzSettingsScreen(
     val (enabled, onEnabledChange) = rememberPreference(EnableListenBrainzKey, false)
     val (token, onTokenChange) = rememberPreference(ListenBrainzTokenKey, "")
     val (username, onUsernameChange) = rememberPreference(ListenBrainzUsernameKey, "")
+    val (apiUrl, onApiUrlChange) = rememberPreference(ListenBrainzApiUrlKey, "")
+    val pendingAll by PendingScrobbleStore.pending.collectAsState()
+    val pendingLbCount = pendingAll.count { it.provider == ScrobbleProvider.LISTEN_BRAINZ }
+    var apiUrlInput by rememberSaveable { mutableStateOf(apiUrl) }
+    var isFlushingPending by remember { mutableStateOf(false) }
 
     var tokenInput by rememberSaveable { mutableStateOf(token) }
     var statusMessage by rememberSaveable { mutableStateOf<String?>(null) }
@@ -138,6 +149,21 @@ fun ListenBrainzSettingsScreen(
             modifier = Modifier.fillMaxWidth(),
         )
 
+        Spacer(Modifier.height(12.dp))
+
+        OutlinedTextField(
+            value = apiUrlInput,
+            onValueChange = {
+                apiUrlInput = it
+                statusMessage = null
+            },
+            label = { Text("Custom API URL (optional)") },
+            placeholder = { Text(ListenBrainz.DEFAULT_API_ROOT) },
+            supportingText = { Text("Leave blank for ListenBrainz, or enter a compatible server (e.g. Sonosphere, Maloja, Koito)") },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth(),
+        )
+
         Spacer(Modifier.height(8.dp))
 
         Row(
@@ -156,9 +182,17 @@ fun ListenBrainzSettingsScreen(
                     }
                     isChecking = true
                     statusMessage = null
+                    val normalizedUrl = ListenBrainz.normalizeApiRoot(apiUrlInput)
+                    if (normalizedUrl == null) {
+                        statusMessage = "Invalid API URL (must start with http:// or https://)"
+                        return@Button
+                    }
                     coroutineScope.launch {
-                        ListenBrainz.validateToken(trimmed)
+                        ListenBrainz.validateToken(trimmed, apiRoot = normalizedUrl)
                             .onSuccess { validatedUser ->
+                                val storedUrl = if (apiUrlInput.isBlank()) "" else normalizedUrl
+                                onApiUrlChange(storedUrl)
+                                ListenBrainz.customApiRoot = storedUrl
                                 onTokenChange(trimmed)
                                 onUsernameChange(validatedUser)
                                 statusMessage = savedMessage
@@ -182,6 +216,39 @@ fun ListenBrainzSettingsScreen(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
+        }
+
+        if (pendingLbCount > 0) {
+            Spacer(Modifier.height(16.dp))
+            Material3SettingsGroup(
+                title = "Offline Queue",
+                items = listOf(
+                    Material3SettingsItem(
+                        icon = painterResource(R.drawable.sync),
+                        title = { Text("Retry Pending Scrobbles ($pendingLbCount)") },
+                        description = { Text(if (isFlushingPending) "Syncing queued scrobbles..." else "Queued while offline; tap to send now") },
+                        enabled = !isFlushingPending && hasToken,
+                        onClick = {
+                            isFlushingPending = true
+                            coroutineScope.launch {
+                                SharedScrobbleEngine.flushPendingDirectly(
+                                    lastFmEnabled = false,
+                                    listenBrainzToken = token,
+                                )
+                                isFlushingPending = false
+                            }
+                        },
+                    ),
+                    Material3SettingsItem(
+                        icon = painterResource(R.drawable.delete),
+                        title = { Text("Clear Queued Scrobbles") },
+                        description = { Text("Discard $pendingLbCount unsent ListenBrainz scrobbles") },
+                        onClick = {
+                            coroutineScope.launch { PendingScrobbleStore.clear(ScrobbleProvider.LISTEN_BRAINZ) }
+                        },
+                    ),
+                ),
+            )
         }
 
         Spacer(Modifier.height(24.dp))

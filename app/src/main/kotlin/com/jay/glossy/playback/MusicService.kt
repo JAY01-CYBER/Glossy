@@ -7,6 +7,9 @@
 
 package com.jay.glossy.playback
 
+import com.jay.glossy.constants.ListenBrainzApiUrlKey
+import com.jay.glossy.shared.scrobble.ListenBrainz
+
 import com.jay.glossy.R
 
 import android.app.ForegroundServiceStartNotAllowedException
@@ -1387,7 +1390,9 @@ class MusicService :
                             scrobbleDelayPercent = delayPercent,
                             scrobbleDelaySeconds = delaySeconds,
                         )
+                    scrobbleManager?.lastFmEnabled = dataStore.get(EnableLastFMScrobblingKey, false)
                     scrobbleManager?.useNowPlaying = dataStore.get(LastFMUseNowPlaying, false)
+                    ListenBrainz.customApiRoot = dataStore.get(ListenBrainzApiUrlKey, "")
                     val listenBrainzEnabled = dataStore.get(EnableListenBrainzKey, false)
                     scrobbleManager?.listenBrainzToken =
                         if (listenBrainzEnabled) {
@@ -1416,6 +1421,22 @@ class MusicService :
             .distinctUntilChanged()
             .collectLatest(scope) {
                 scrobbleManager?.listenBrainzToken = it
+                scrobbleManager?.flushPending(force = false)
+            }
+
+        dataStore.data
+            .map { it[EnableLastFMScrobblingKey] ?: false }
+            .distinctUntilChanged()
+            .collectLatest(scope) {
+                scrobbleManager?.lastFmEnabled = it
+                if (it) scrobbleManager?.flushPending(force = false)
+            }
+
+        dataStore.data
+            .map { it[ListenBrainzApiUrlKey] ?: "" }
+            .distinctUntilChanged()
+            .collectLatest(scope) {
+                ListenBrainz.customApiRoot = it
             }
 
         dataStore.data

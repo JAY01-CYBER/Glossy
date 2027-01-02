@@ -14,6 +14,8 @@ import io.ktor.client.request.setBody
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
+import io.ktor.http.URLProtocol
+import io.ktor.http.Url
 import io.ktor.http.contentType
 import io.ktor.http.isSuccess
 import io.ktor.serialization.kotlinx.json.json
@@ -28,19 +30,29 @@ import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 import kotlinx.serialization.json.putJsonObject
+import kotlin.concurrent.Volatile
 
 /**
- * Minimal ListenBrainz client used for "now playing" updates and scrobbling.
- * All calls authenticate with the user's personal ListenBrainz token.
+ * KMP ListenBrainz-compatible client used for "now playing" updates and scrobbling.
+ * Supports ListenBrainz, Sonosphere, Maloja, Koito, and self-hosted endpoints via [customApiRoot].
  */
 object ListenBrainz {
-    private const val SUBMIT_URL = "https://api.listenbrainz.org/1/submit-listens"
-    private const val VALIDATE_URL = "https://api.listenbrainz.org/1/validate-token"
+    const val DEFAULT_API_ROOT = "https://api.listenbrainz.org/1"
+    const val SONOSPHERE_API_ROOT = "https://sonosphere.fm/1"
+
+    @Volatile
+    var customApiRoot: String = ""
 
     class ListenBrainzException(
-        val statusCode: Int,
+        statusCode: Int,
         message: String,
-    ) : Exception(message)
+        retryAfterMs: Long? = null,
+    ) : ScrobbleApiException(
+            message = message,
+            disposition = scrobbleStatusDisposition(statusCode),
+            statusCode = statusCode,
+            retryAfterMs = retryAfterMs,
+        )
 
     private val json =
         Json {
@@ -55,17 +67,34 @@ object ListenBrainz {
         }
     }
 
+    /** Returns a normalized http(s) API root, [DEFAULT_API_ROOT] when blank, or null if invalid. */
+    fun normalizeApiRoot(input: String): String? {
+        val trimmed = input.trim().trimEnd('/')
+        if (trimmed.isEmpty()) return DEFAULT_API_ROOT
+        val url = runCatching { Url(trimmed) }.getOrNull() ?: return null
+        if (url.protocol != URLProtocol.HTTPS && url.protocol != URLProtocol.HTTP) return null
+        if (url.host.isBlank() || !trimmed.startsWith("${url.protocol.name}://", ignoreCase = true)) return null
+        return trimmed
+    }
+
+    fun resolvedApiRoot(override: String? = null): String =
+        normalizeApiRoot(override ?: customApiRoot) ?: DEFAULT_API_ROOT
+
     /** Returns the ListenBrainz user name for [token], or fails if the token is invalid. */
-    suspend fun validateToken(token: String): Result<String> =
+    suspend fun validateToken(
+        token: String,
+        apiRoot: String = resolvedApiRoot(),
+    ): Result<String> =
         try {
             val response =
-                client.get(VALIDATE_URL) {
+                client.get("$apiRoot/validate-token") {
                     header(HttpHeaders.Authorization, "Token $token")
                 }
             if (!response.status.isSuccess()) {
                 throw ListenBrainzException(
-                    response.status.value,
-                    "ListenBrainz token validation failed (HTTP ${response.status.value})",
+                    statusCode = response.status.value,
+                    message = "ListenBrainz token validation failed (HTTP ${response.status.value})",
+                    retryAfterMs = parseRetryAfter(response.headers[HttpHeaders.RetryAfter]),
                 )
             }
             val body = json.parseToJsonElement(response.bodyAsText()).jsonObject
@@ -85,6 +114,7 @@ object ListenBrainz {
         track: String,
         album: String? = null,
         durationMs: Long? = null,
+        apiRoot: String = resolvedApiRoot(),
     ): Result<Unit> =
         submit(
             token = token,
@@ -94,6 +124,7 @@ object ListenBrainz {
             track = track,
             album = album,
             durationMs = durationMs,
+            apiRoot = apiRoot,
         )
 
     suspend fun scrobble(
@@ -103,6 +134,7 @@ object ListenBrainz {
         album: String? = null,
         durationMs: Long? = null,
         listenedAt: Long,
+        apiRoot: String = resolvedApiRoot(),
     ): Result<Unit> =
         submit(
             token = token,
@@ -112,6 +144,7 @@ object ListenBrainz {
             track = track,
             album = album,
             durationMs = durationMs,
+            apiRoot = apiRoot,
         )
 
     private suspend fun submit(
@@ -122,6 +155,7 @@ object ListenBrainz {
         track: String,
         album: String?,
         durationMs: Long?,
+        apiRoot: String,
     ): Result<Unit> =
         try {
             val metadata =
@@ -150,15 +184,16 @@ object ListenBrainz {
                     putJsonArray("payload") { add(listen) }
                 }
             val response =
-                client.post(SUBMIT_URL) {
+                client.post("$apiRoot/submit-listens") {
                     header(HttpHeaders.Authorization, "Token $token")
                     contentType(ContentType.Application.Json)
                     setBody(payload.toString())
                 }
             if (!response.status.isSuccess()) {
                 throw ListenBrainzException(
-                    response.status.value,
-                    "ListenBrainz request failed (HTTP ${response.status.value}): ${response.bodyAsText()}",
+                    statusCode = response.status.value,
+                    message = "ListenBrainz request failed (HTTP ${response.status.value}): ${response.bodyAsText().take(256)}",
+                    retryAfterMs = parseRetryAfter(response.headers[HttpHeaders.RetryAfter]),
                 )
             }
             Result.success(Unit)

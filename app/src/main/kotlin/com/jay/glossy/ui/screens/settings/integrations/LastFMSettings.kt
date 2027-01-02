@@ -5,6 +5,11 @@
 
 package com.jay.glossy.ui.screens.settings.integrations
 
+import androidx.compose.runtime.collectAsState
+import com.jay.glossy.shared.scrobble.PendingScrobbleStore
+import com.jay.glossy.shared.scrobble.ScrobbleProvider
+import com.jay.glossy.shared.scrobble.SharedScrobbleEngine
+
 import com.jay.glossy.R
 
 import androidx.compose.foundation.layout.Arrangement
@@ -213,6 +218,7 @@ fun LastFMSettings(
                                         lastfmUsername = auth.session.name
                                         lastfmSession = auth.session.key
                                         LastFM.sessionKey = auth.session.key
+                                        SharedScrobbleEngine.markLastFmSessionExpired(false)
 
                                         // Switch back to main thread to update UI
                                         coroutineScope.launch(Dispatchers.Main) {
@@ -589,6 +595,25 @@ fun LastFMSettings(
 
         Spacer(Modifier.height(8.dp))
 
+        val pendingScrobbles by PendingScrobbleStore.pending.collectAsState()
+        val pendingLastFmCount = pendingScrobbles.count { it.provider == ScrobbleProvider.LAST_FM }
+        val sessionExpired by SharedScrobbleEngine.lastFmSessionExpired.collectAsState()
+        var isFlushingLastFm by remember { mutableStateOf(false) }
+
+        if (sessionExpired) {
+            Material3SettingsGroup(
+                title = "Session Warning",
+                items = listOf(
+                    Material3SettingsItem(
+                        icon = painterResource(R.drawable.warning),
+                        title = { Text("Last.fm session expired") },
+                        description = { Text("Sign in again to resume scrobbling queued tracks") },
+                    )
+                )
+            )
+            Spacer(Modifier.height(8.dp))
+        }
+
         Material3SettingsGroup(
             title = stringResource(R.string.scrobbling_configuration),
             items = listOf(
@@ -609,6 +634,30 @@ fun LastFMSettings(
                     description = { Text(makeTimeString((scrobbleDelaySeconds * 1000).toLong())) },
                     onClick = { showScrobbleDelaySecondsDialog = true },
                     icon = painterResource(R.drawable.timer)
+                ),
+                Material3SettingsItem(
+                    title = { Text("Offline Scrobble Queue") },
+                    description = {
+                        Text(
+                            when {
+                                isFlushingLastFm -> "Syncing queued scrobbles..."
+                                pendingLastFmCount > 0 -> "$pendingLastFmCount queued offline — tap to retry now"
+                                else -> "All scrobbles synced"
+                            }
+                        )
+                    },
+                    enabled = pendingLastFmCount > 0 && !isFlushingLastFm && lastfmSession.isNotBlank(),
+                    onClick = {
+                        isFlushingLastFm = true
+                        coroutineScope.launch {
+                            SharedScrobbleEngine.flushPendingDirectly(
+                                lastFmEnabled = true,
+                                listenBrainzToken = null,
+                            )
+                            isFlushingLastFm = false
+                        }
+                    },
+                    icon = painterResource(R.drawable.sync)
                 ),
             )
         )

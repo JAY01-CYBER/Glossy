@@ -1,5 +1,11 @@
 package com.metrolist.lastfm
 
+import io.ktor.client.statement.HttpResponse
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.intOrNull
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+
 import com.metrolist.lastfm.models.Authentication
 import com.metrolist.lastfm.models.LastFmError
 import com.metrolist.lastfm.models.TokenResponse
@@ -112,16 +118,39 @@ object LastFM {
         override fun toString(): String = "LastFmException(code=$code, message=$message)"
     }
 
+    private fun requireSessionKey(): String =
+        sessionKey?.takeIf { it.isNotBlank() }
+            ?: throw LastFmException(9, "Invalid session key - Please re-authenticate")
+
+    private suspend fun verifyResponse(response: HttpResponse): HttpResponse {
+        val bodyText = runCatching { response.bodyAsText() }.getOrDefault("")
+        val parsedError =
+            runCatching {
+                val obj = json.parseToJsonElement(bodyText).jsonObject
+                val errCode = obj["error"]?.jsonPrimitive?.intOrNull
+                val errMsg = obj["message"]?.jsonPrimitive?.contentOrNull
+                if (errCode != null) errCode to (errMsg ?: "Last.fm error $errCode") else null
+            }.getOrNull()
+        if (parsedError != null) {
+            throw LastFmException(parsedError.first, parsedError.second)
+        }
+        if (!response.status.isSuccess()) {
+            throw LastFmException(-response.status.value, "Last.fm HTTP ${response.status.value}")
+        }
+        return response
+    }
+
     suspend fun updateNowPlaying(
         artist: String, track: String,
         album: String? = null, trackNumber: Int? = null, duration: Int? = null
     ) = runCatching {
-        client.post {
+        val sk = requireSessionKey()
+        val response = client.post {
             lastfmParams(
                 method = "track.updateNowPlaying",
                 apiKey = API_KEY,
                 secret = SECRET,
-                sessionKey = sessionKey!!,
+                sessionKey = sk,
                 extra = buildMap {
                     put("artist", artist)
                     put("track", track)
@@ -132,18 +161,20 @@ object LastFM {
             )
             parameter("format", "json")
         }
+        verifyResponse(response)
     }
 
     suspend fun scrobble(
         artist: String, track: String, timestamp: Long,
         album: String? = null, trackNumber: Int? = null, duration: Int? = null
     ) = runCatching {
-        client.post {
+        val sk = requireSessionKey()
+        val response = client.post {
             lastfmParams(
                 method = "track.scrobble",
                 apiKey = API_KEY,
                 secret = SECRET,
-                sessionKey = sessionKey!!,
+                sessionKey = sk,
                 extra = buildMap {
                     put("artist[0]", artist)
                     put("track[0]", track)
@@ -155,19 +186,20 @@ object LastFM {
             )
             parameter("format", "json")
         }
+        verifyResponse(response)
     }
-
 
     suspend fun setLoveStatus(
         artist: String, track: String, love: Boolean
     ) = runCatching {
+        val sk = requireSessionKey()
         val method = if (love) "track.love" else "track.unlove"
-        client.post {
+        val response = client.post {
             lastfmParams(
                 method = method,
                 apiKey = API_KEY,
                 secret = SECRET,
-                sessionKey = sessionKey!!,
+                sessionKey = sk,
                 extra = buildMap {
                     put("artist", artist)
                     put("track", track)
@@ -175,6 +207,7 @@ object LastFM {
             )
             parameter("format", "json")
         }
+        verifyResponse(response)
     }
 
     // API keys passed from the app module (loaded from BuildConfig/GitHub Secrets)

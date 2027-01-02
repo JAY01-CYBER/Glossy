@@ -1333,3 +1333,8 @@ val AppleMusicArtistVideoResolutionKey = stringPreferencesKey("appleMusicArtistV
 val MusicVideoQualityKey = stringPreferencesKey("musicVideoQuality")
 val YouTubeCanvasQualityKey = stringPreferencesKey("youtubeCanvasQuality")
 val MusicVideoCacheJsonKey = stringPreferencesKey("musicVideoCacheJson")
+
+// Metrolist KMP parity keys (Scrobble)
+val ListenBrainzApiUrlKey = stringPreferencesKey("listenBrainzApiUrl")
+val PendingScrobblesJsonKey = stringPreferencesKey("pendingScrobblesJson")
+val LastFmSessionExpiredKey = booleanPreferencesKey("lastFmSessionExpired")

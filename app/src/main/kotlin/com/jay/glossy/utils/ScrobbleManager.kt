@@ -5,169 +5,89 @@
 
 package com.jay.glossy.utils
 
-import com.jay.glossy.R
-
-import com.jay.glossy.shared.scrobble.ListenBrainz
-import com.metrolist.lastfm.LastFM
+import com.jay.glossy.shared.scrobble.ScrobbleTrack
+import com.jay.glossy.shared.scrobble.SharedScrobbleEngine
 import com.metrolist.models.MediaMetadata
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
-import kotlin.math.min
 
 class ScrobbleManager(
-    private val scope: CoroutineScope,
-    var minSongDuration: Int = 30,
-    var scrobbleDelayPercent: Float = 0.5f,
-    var scrobbleDelaySeconds: Int = 50
+    scope: CoroutineScope,
+    minSongDuration: Int = 30,
+    scrobbleDelayPercent: Float = 0.5f,
+    scrobbleDelaySeconds: Int = 50,
 ) {
-    private var scrobbleJob: Job? = null
-    private var scrobbleRemainingMillis: Long = 0L
-    private var scrobbleTimerStartedAt: Long = 0L
-    private var songStartedAt: Long = 0L
-    private var songStarted = false
-    var useNowPlaying = true
-    var listenBrainzToken: String? = null
+    private val engine =
+        SharedScrobbleEngine(
+            scope = scope,
+            minSongDuration = minSongDuration,
+            scrobbleDelayPercent = scrobbleDelayPercent,
+            scrobbleDelaySeconds = scrobbleDelaySeconds,
+            onError = { reportException(it) },
+        )
 
-    fun destroy() {
-        scrobbleJob?.cancel()
-        scrobbleRemainingMillis = 0L
-        scrobbleTimerStartedAt = 0L
-        songStartedAt = 0L
-        songStarted = false
-    }
-
-    fun onSongStart(metadata: MediaMetadata?, duration: Long? = null) {
-        if (metadata == null) return
-        songStartedAt = System.currentTimeMillis() / 1000
-        songStarted = true
-        startScrobbleTimer(metadata, duration)
-        if (useNowPlaying) {
-            updateNowPlaying(metadata)
+    var minSongDuration: Int
+        get() = engine.minSongDuration
+        set(value) {
+            engine.minSongDuration = value
         }
-        updateListenBrainzNowPlaying(metadata)
-    }
 
-    fun onSongResume(metadata: MediaMetadata) {
-        resumeScrobbleTimer(metadata)
-    }
-
-    fun onSongPause() {
-        pauseScrobbleTimer()
-    }
-
-    fun onSongStop() {
-        stopScrobbleTimer()
-        songStarted = false
-    }
-
-    private fun startScrobbleTimer(metadata: MediaMetadata, duration: Long? = null) {
-        scrobbleJob?.cancel()
-        val duration = duration?.toInt()?.div(1000) ?: metadata.duration
-
-        if (duration <= minSongDuration) return
-
-        val threshold = duration * 1000L * scrobbleDelayPercent
-        scrobbleRemainingMillis = min(threshold.toLong(), scrobbleDelaySeconds * 1000L)
-
-        if (scrobbleRemainingMillis <= 0) {
-            scrobbleSong(metadata)
-            return
+    var scrobbleDelayPercent: Float
+        get() = engine.scrobbleDelayPercent
+        set(value) {
+            engine.scrobbleDelayPercent = value
         }
-        scrobbleTimerStartedAt = System.currentTimeMillis()
-        scrobbleJob = scope.launch {
-            delay(scrobbleRemainingMillis)
-            scrobbleSong(metadata)
-            scrobbleJob = null
-        }
-    }
 
-    private fun pauseScrobbleTimer() {
-        scrobbleJob?.cancel()
-        if (scrobbleTimerStartedAt != 0L) {
-            val elapsed = System.currentTimeMillis() - scrobbleTimerStartedAt
-            scrobbleRemainingMillis -= elapsed
-            if (scrobbleRemainingMillis < 0) scrobbleRemainingMillis = 0
-            scrobbleTimerStartedAt = 0L
-        } else {
+    var scrobbleDelaySeconds: Int
+        get() = engine.scrobbleDelaySeconds
+        set(value) {
+            engine.scrobbleDelaySeconds = value
         }
-    }
 
-    private fun resumeScrobbleTimer(metadata: MediaMetadata) {
-        if (scrobbleRemainingMillis <= 0) return
-        scrobbleJob?.cancel()
-        scrobbleTimerStartedAt = System.currentTimeMillis()
-        scrobbleJob = scope.launch {
-            delay(scrobbleRemainingMillis)
-            scrobbleSong(metadata)
-            scrobbleJob = null
+    var useNowPlaying: Boolean
+        get() = engine.useNowPlaying
+        set(value) {
+            engine.useNowPlaying = value
         }
-    }
 
-    private fun stopScrobbleTimer() {
-        scrobbleJob?.cancel()
-        scrobbleJob = null
-        scrobbleRemainingMillis = 0
-    }
-
-    private fun scrobbleSong(metadata: MediaMetadata) {
-        val listenBrainz = listenBrainzToken?.takeIf { it.isNotBlank() }
-        scope.launch {
-            LastFM.scrobble(
-                artist = metadata.artists.joinToString { it.name },
-                track = metadata.title,
-                duration = metadata.duration,
-                timestamp = songStartedAt,
-                album = metadata.album?.title,
-            )
-            if (listenBrainz != null) {
-                ListenBrainz.scrobble(
-                    token = listenBrainz,
-                    artist = metadata.artists.joinToString { it.name },
-                    track = metadata.title,
-                    album = metadata.album?.title,
-                    durationMs = metadata.duration.takeIf { it > 0 }?.times(1000L),
-                    listenedAt = songStartedAt,
-                ).onFailure { reportException(it) }
-            }
+    var lastFmEnabled: Boolean
+        get() = engine.lastFmEnabled
+        set(value) {
+            engine.lastFmEnabled = value
         }
-    }
 
-    private fun updateNowPlaying(metadata: MediaMetadata) {
-        scope.launch {
-            LastFM.updateNowPlaying(
-                artist = metadata.artists.joinToString { it.name },
-                track = metadata.title,
-                album = metadata.album?.title,
-                duration = metadata.duration
-            )
+    var listenBrainzToken: String?
+        get() = engine.listenBrainzToken
+        set(value) {
+            engine.listenBrainzToken = value
         }
-    }
 
-    private fun updateListenBrainzNowPlaying(metadata: MediaMetadata) {
-        val listenBrainz = listenBrainzToken?.takeIf { it.isNotBlank() } ?: return
-        scope.launch {
-            ListenBrainz.submitNowPlaying(
-                token = listenBrainz,
-                artist = metadata.artists.joinToString { it.name },
-                track = metadata.title,
-                album = metadata.album?.title,
-                durationMs = metadata.duration.takeIf { it > 0 }?.times(1000L),
-            ).onFailure { reportException(it) }
-        }
-    }
+    fun destroy() = engine.destroy()
 
-    fun onPlayerStateChanged(isPlaying: Boolean, metadata: MediaMetadata?, duration: Long? = null) {
-        if (metadata == null) return
-        if (isPlaying) {
-            if (!songStarted) {
-                onSongStart(metadata, duration)
-            } else {
-                onSongResume(metadata)
-            }
-        } else {
-            onSongPause()
-        }
-    }
+    fun flushPending(force: Boolean = true) = engine.triggerFlush(force)
+
+    fun onSongStart(
+        metadata: MediaMetadata?,
+        duration: Long? = null,
+    ) = engine.onSongStart(metadata?.toScrobbleTrack(), duration)
+
+    fun onSongResume(metadata: MediaMetadata) = engine.onSongResume(metadata.toScrobbleTrack())
+
+    fun onSongPause() = engine.onSongPause()
+
+    fun onSongStop() = engine.onSongStop()
+
+    fun onPlayerStateChanged(
+        isPlaying: Boolean,
+        metadata: MediaMetadata?,
+        duration: Long? = null,
+    ) = engine.onPlayerStateChanged(isPlaying, metadata?.toScrobbleTrack(), duration)
+
+    private fun MediaMetadata.toScrobbleTrack(): ScrobbleTrack =
+        ScrobbleTrack(
+            id = id,
+            title = title,
+            artist = artists.joinToString { it.name },
+            album = album?.title,
+            durationSec = duration,
+        )
 }
