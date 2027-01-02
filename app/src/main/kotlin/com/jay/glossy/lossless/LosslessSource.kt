@@ -26,7 +26,8 @@ import okhttp3.Request
 import timber.log.Timber
 
 /**
- * A lossless master, handed over by a source module.
+ * A lossless master, handed over by a source module or one of the built-in
+ * catalogues.
  *
  * `url` is a direct FLAC/ALAC stream; the rest describes it, so the player can
  * name what is playing instead of guessing from a MIME type it never saw.
@@ -38,6 +39,8 @@ data class LosslessStream(
     val sampleRateHz: Int = 0,
     val bitrate: Int = 0,
     val expiresInSeconds: Int = LOSSLESS_DEFAULT_EXPIRY_SECONDS,
+    /** `Arcod`, `Kuwo`, or empty when the source module did not say. */
+    val provider: String = "",
 ) {
     /** The container Media3's extractors expect for [codec]. */
     val mimeType: String
@@ -45,7 +48,6 @@ data class LosslessStream(
             when (codec.uppercase(Locale.ROOT)) {
                 "ALAC", "M4A", "MP4", "AAC" -> "audio/mp4"
                 "WAV", "PCM" -> "audio/wav"
-                "AIFF" -> "audio/aiff"
                 "MP3" -> "audio/mpeg"
                 "OGG", "OPUS", "VORBIS" -> "audio/ogg"
                 else -> "audio/flac"
@@ -105,9 +107,18 @@ private data class AddonSource(
  * a lossy Opus master, so a real lossless copy has to come from somewhere the
  * app cannot host itself. There is deliberately no folder to scan and no index
  * to keep: the source is asked per track, its answer is cached until the URL
- * expires, and when it has nothing — or the build carries none —
- * `AudioQuality.LOSSLESS` falls back to YouTube's best audio, so choosing the
- * tier can never leave a song silent.
+ * expires, and when it has nothing — or the build carries none — `AudioQuality.LOSSLESS`
+ * falls back to YouTube's best audio, so choosing the tier can never leave a
+ * song silent.
+ *
+ * ## No endpoint configured
+ *
+ * When neither a saved URL nor a build endpoint exists, the lane uses the
+ * built-in [BuiltInLossless] lookups (Arcod and Kuwo). Each candidate is checked
+ * against the track and its FLAC header before it is played; a track neither
+ * catalogue has still falls back to YouTube. Saving a URL switches the lane
+ * back to that source, so the built-in catalogues never run behind a module
+ * the listener chose.
  *
  * ## The two source shapes
  *
@@ -195,8 +206,8 @@ object LosslessSource {
      *
      * Supplied by `local.properties` or the build environment, never by the
      * source tree: an endpoint is deployment detail, not a library the listener
-     * or the repository should have to maintain. Null leaves the lane on
-     * YouTube's best stream until a listener saves an override.
+     * or the repository should have to maintain. Null leaves the lane on the
+     * built-in Arcod + Kuwo lookups until a listener saves an override.
      */
     private val builtInUrl: String? =
         BuildConfig.LOSSLESS_SOURCE_URL
@@ -209,14 +220,6 @@ object LosslessSource {
     /** The source in use: the build's endpoint until a saved URL overrides it. */
     @Volatile
     private var moduleUrl: String? = builtInUrl
-
-    /**
-     * Whether to query the Internet Archive as a secondary source when the
-     * primary source has nothing. Off by default; enabled by the Lossless
-     * settings screen when the user turns on the toggle.
-     */
-    @Volatile
-    var useInternetArchive: Boolean = false
 
     /**
      * Whether [moduleUrl] is a BitChord addon. The pair holds the URL that was
@@ -255,7 +258,8 @@ object LosslessSource {
      */
     fun configure(url: String?) {
         // Blank or malformed means "no override", not "no lossless": the
-        // build's endpoint takes over whenever it has one.
+        // build's endpoint takes over whenever it has one, and the built-in
+        // lookups otherwise.
         val override = url?.trim()?.takeIf {
             it.startsWith("http://", ignoreCase = true) || it.startsWith("https://", ignoreCase = true)
         }
@@ -270,8 +274,11 @@ object LosslessSource {
     /** The host to name in settings, so a URL need not be shown. */
     fun hostOf(url: String): String? = url.trim().toHttpUrlOrNull()?.host
 
-    /** The build's endpoint host, or null when listeners must supply their own. */
+    /** The build's endpoint host, or null when no endpoint is compiled in. */
     fun builtInHost(): String? = builtInUrl?.let(::hostOf)
+
+    /** Names the automatic providers used when no endpoint or override is set. */
+    fun automaticProvidersLabel(): String = BuiltInLossless.DISPLAY_NAME
 
     /**
      * The master for a track, or null when there is none.
@@ -287,65 +294,43 @@ object LosslessSource {
     ): LosslessStream? =
         withContext(Dispatchers.IO) {
             val track = title?.takeIf { it.isNotBlank() } ?: videoId
-
-            // Cache check first, regardless of which source filled it last time.
             cached(videoId)?.let {
-                record(track, "${it.badge} (cached)")
+                record(track, "${it.summary()} (cached)")
                 return@withContext it
             }
 
             val base = moduleUrl
-            if (base == null) {
-                // No primary source: try the Internet Archive when opted in,
-                // then give up with a note so the settings screen can explain it.
-                if (useInternetArchive) {
-                    Timber.tag(TAG).d("No primary source for $videoId — trying Internet Archive")
-                    val archiveStream = InternetArchiveSource.resolve(title, artist, durationSeconds)
-                    if (archiveStream != null) {
-                        remember(videoId, archiveStream)
-                        record(track, "${archiveStream.badge} (Internet Archive)")
-                        return@withContext archiveStream
-                    }
-                }
-                record(track, "No source configured")
-                return@withContext null
-            }
-
-            val addon = addonFor(base)
             val answer =
-                if (addon != null) {
-                    Timber.tag(TAG).d("Lossless source is a BitChord addon at ${addon.baseUrl}")
-                    resolveAddon(addon, videoId, title, artist, durationSeconds)
+                if (base == null) {
+                    val builtIn = BuiltInLossless.resolve(title, artist, durationSeconds)
+                    Answer(
+                        stream = builtIn.stream,
+                        failure = builtIn.failure.takeIf { builtIn.stream == null && it.isNotBlank() },
+                    )
                 } else {
-                    resolveDirect(base, videoId, title, artist, durationSeconds)
+                    val addon = addonFor(base)
+                    if (addon != null) {
+                        Timber.tag(TAG).d("Lossless source is a BitChord addon at ${addon.baseUrl}")
+                        resolveAddon(addon, videoId, title, artist, durationSeconds)
+                    } else {
+                        resolveDirect(base, videoId, title, artist, durationSeconds)
+                    }
                 }
 
             val stream = answer.stream
-            if (stream != null) {
-                remember(videoId, stream)
-                record(track, stream.badge)
-                Timber.tag(TAG).d("Lossless master for $videoId: ${stream.badge}")
-                return@withContext stream
+            if (stream == null) {
+                record(track, answer.failure ?: "The source had no master for this track")
+                return@withContext null
             }
 
-            // Primary source had nothing — try Internet Archive when the user
-            // has opted in. The Archive is queried per track and its URLs do not
-            // expire quickly, so its answer goes into the same cache.
-            if (useInternetArchive) {
-                Timber.tag(TAG).d("Primary source empty for $videoId — trying Internet Archive")
-                val archiveStream = InternetArchiveSource.resolve(title, artist, durationSeconds)
-                if (archiveStream != null) {
-                    remember(videoId, archiveStream)
-                    record(track, "${archiveStream.badge} (Internet Archive)")
-                    Timber.tag(TAG).d("Internet Archive master for $videoId: ${archiveStream.badge}")
-                    return@withContext archiveStream
-                }
-                Timber.tag(TAG).d("Internet Archive had nothing for $videoId")
-            }
-
-            record(track, answer.failure ?: "The source had no master for this track")
-            null
+            remember(videoId, stream)
+            record(track, stream.summary())
+            Timber.tag(TAG).d("Lossless master for $videoId: ${stream.badge}")
+            stream
         }
+
+    private fun LosslessStream.summary(): String =
+        provider.takeIf { it.isNotBlank() }?.let { "$badge · $it" } ?: badge
 
     private fun record(track: String, outcome: String) {
         _lastCheck.value = Check(track, outcome)

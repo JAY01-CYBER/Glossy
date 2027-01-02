@@ -114,7 +114,6 @@ import com.jay.glossy.constants.AudioOffload
 import com.jay.glossy.constants.AudioQuality
 import com.jay.glossy.constants.AudioQualityKey
 import com.jay.glossy.constants.DefaultAudioQuality
-import com.jay.glossy.constants.LosslessInternetArchiveKey
 import com.jay.glossy.constants.LosslessSourceKey
 import com.jay.glossy.lossless.LosslessSource
 import com.jay.glossy.constants.CanvasOnMobileDataKey
@@ -731,11 +730,7 @@ class MusicService :
         // first stream is resolved: the resolver asks it for a master on every
         // track while the tier is Lossless, and an endpoint read a moment later
         // would leave the first songs streaming for no visible reason.
-        startupPrefs?.let { prefs ->
-            LosslessSource.configure(prefs[LosslessSourceKey])
-            LosslessSource.useInternetArchive =
-                prefs[LosslessInternetArchiveKey] ?: false
-        }
+        startupPrefs?.let { LosslessSource.configure(it[LosslessSourceKey]) }
 
         // 3. Connect the processor to the service
         // handled in createExoPlayer
@@ -929,47 +924,6 @@ class MusicService :
                     val currentPosition = player.currentPosition
                     val wasPlaying = player.isPlaying
                     val currentIndex = player.currentMediaItemIndex
-
-                    // Switching to LOSSLESS: drop stale lossy cache entries from
-                    // every queued song so none of them replay an old URL.
-                    if (newQuality == AudioQuality.LOSSLESS) {
-                        // Warn the user if no lossless source is configured.
-                        val hasSource = com.jay.glossy.lossless.LosslessSource.builtInHost() != null ||
-                            dataStore.data.first()[LosslessSourceKey]?.isNotBlank() == true ||
-                            dataStore.data.first()[LosslessInternetArchiveKey] == true
-                        if (!hasSource) {
-                            Toast.makeText(
-                                this@MusicService,
-                                getString(R.string.lossless_no_source_toast),
-                                Toast.LENGTH_LONG,
-                            ).show()
-                        }
-                        synchronized(losslessFetchedIds) { losslessFetchedIds.clear() }
-                        player.mediaItems.forEach { item ->
-                            val id = item.mediaId
-                            songUrlCache.remove(id)
-                            runBlocking(Dispatchers.IO) {
-                                try {
-                                    playerCache.removeResource(id)
-                                } catch (_: Exception) { }
-                            }
-                            bypassCacheForQualityChange.add(id)
-                        }
-                        Timber.tag(TAG).i("LOSSLESS: cleared losslessFetchedIds and all player cache for queue")
-                        player.stop()
-                        player.seekTo(currentIndex, currentPosition)
-                        player.prepare()
-                        if (wasPlaying) {
-                            player.play()
-                        }
-                        return@collect
-                    }
-
-                    // Switching away from LOSSLESS: clear the fetched set too so
-                    // a later switch back to LOSSLESS retries every song.
-                    if (oldQuality == AudioQuality.LOSSLESS) {
-                        synchronized(losslessFetchedIds) { losslessFetchedIds.clear() }
-                    }
 
                     Timber.tag(TAG).i("RELOADING STREAM: $mediaId at position ${currentPosition}ms")
 
@@ -1253,10 +1207,12 @@ class MusicService :
 
                 player.removeListener(this)
                 sleepTimer?.let { player.removeListener(it) }
-                playerNormalizationProcessors.remove(player)
+                val oldNormalizationProcessor = playerNormalizationProcessors.remove(player)
                 playerSilenceProcessors.remove(player)
-                playerStereoWideners.remove(player)
+                val oldStereoWidener = playerStereoWideners.remove(player)
                 player.release()
+                oldNormalizationProcessor?.release()
+                oldStereoWidener?.release()
 
                 val newPlayer = createExoPlayer()
                 newPlayer.addListener(this@MusicService)
@@ -4169,6 +4125,8 @@ class MusicService :
                     streamUrl to System.currentTimeMillis() + (nonNullPlayback.streamExpiresInSeconds * 1000L)
 
                 if (audioQuality == AudioQuality.LOSSLESS) {
+                    // One source lookup per song per session: later chunks and
+                    // repeats use the caches this fetch just wrote.
                     markLosslessFetched(mediaId)
                 }
 
@@ -4561,12 +4519,14 @@ class MusicService :
         mediaSession?.release()
         player.removeListener(this)
         sleepTimer?.let { player.removeListener(it) }
-        playerNormalizationProcessors.remove(player)
+        val oldNormalizationProcessor = playerNormalizationProcessors.remove(player)
         playerSilenceProcessors.remove(player)
-        playerStereoWideners.remove(player)
+        val oldStereoWidener = playerStereoWideners.remove(player)
         controllerFuture?.let { MediaController.releaseFuture(it) }
         controllerFuture = null
         player.release()
+        oldNormalizationProcessor?.release()
+        oldStereoWidener?.release()
         scope.cancel()
         super.onDestroy()
         shutdownDeferred.complete(Unit)
@@ -5127,9 +5087,11 @@ class MusicService :
             secPlayer.playWhenReady = true
         } catch (e: Exception) {
             Timber.tag(TAG).e(e, "Failed to prepare secondary player for crossfade")
-            playerNormalizationProcessors.remove(secPlayer)
-            playerStereoWideners.remove(secPlayer)
+            val secNormalizationProcessor = playerNormalizationProcessors.remove(secPlayer)
+            val secStereoWidener = playerStereoWideners.remove(secPlayer)
             secPlayer.release()
+            secNormalizationProcessor?.release()
+            secStereoWidener?.release()
             secondaryPlayer = null
             return
         }
@@ -5246,11 +5208,14 @@ class MusicService :
     }
 
     private fun cleanupCrossfade(fadingPlayerSessionId: Int = C.AUDIO_SESSION_ID_UNSET) {
-        fadingPlayer?.let { playerNormalizationProcessors.remove(it) }
-        fadingPlayer?.let { playerStereoWideners.remove(it) }
-        fadingPlayer?.stop()
-        fadingPlayer?.clearMediaItems()
-        fadingPlayer?.release()
+        val fading = fadingPlayer
+        val normalizationProcessor = fading?.let { playerNormalizationProcessors.remove(it) }
+        val stereoWidener = fading?.let { playerStereoWideners.remove(it) }
+        fading?.stop()
+        fading?.clearMediaItems()
+        fading?.release()
+        normalizationProcessor?.release()
+        stereoWidener?.release()
         fadingPlayer = null
         isCrossfading = false
         applyEffectiveVolume()

@@ -40,7 +40,6 @@ import com.jay.glossy.R
 import com.jay.glossy.constants.AudioQuality
 import com.jay.glossy.constants.AudioQualityKey
 import com.jay.glossy.constants.DefaultAudioQuality
-import com.jay.glossy.constants.LosslessInternetArchiveKey
 import com.jay.glossy.constants.LosslessSourceKey
 import com.jay.glossy.lossless.LosslessOutput
 import com.jay.glossy.lossless.LosslessSource
@@ -58,8 +57,9 @@ import com.jay.glossy.utils.rememberPreference
  * The lane works the way BitChord's does: a source turns a track into a
  * FLAC/ALAC master, and when it has nothing — or the build carries none — the
  * player keeps the best stream YouTube offered. A build can carry its endpoint,
- * so there is no folder to point at and nothing to keep in sync: the lossless
- * tier is a choice in Audio quality, not a library the listener has to build.
+ * or the lane falls back to the built-in Arcod and Kuwo lookups, so there is
+ * no folder to point at and nothing to keep in sync: the lossless tier is a
+ * choice in Audio quality, not a library the listener has to build.
  *
  * The screen therefore has three things to say: which tier is selected, where
  * masters come from, and whether the output path can carry them. The last one
@@ -74,24 +74,21 @@ fun LosslessSettings(navController: NavController) {
 
     val (audioQuality, _) = rememberEnumPreference(AudioQualityKey, DefaultAudioQuality)
     val (source, onSourceChange) = rememberPreference(LosslessSourceKey, "")
-    val (useInternetArchive, onInternetArchiveChange) = rememberPreference(LosslessInternetArchiveKey, false)
 
     var showSourceDialog by remember { mutableStateOf(false) }
     var report by remember { mutableStateOf(LosslessOutput.report(context)) }
 
-    LaunchedEffect(source, useInternetArchive) {
+    LaunchedEffect(source) {
         LosslessSource.configure(source)
-        LosslessSource.useInternetArchive = useInternetArchive
         report = LosslessOutput.report(context)
     }
 
     val builtInHost = LosslessSource.builtInHost()
-    val usingBuiltIn = builtInHost != null && source.isBlank()
+    val automaticLabel = LosslessSource.automaticProvidersLabel()
     // The last thing the source said. A lossy stream under the Lossless tier is
     // otherwise indistinguishable from a slow start, so the screen names it and
     // the badge no longer has to carry the whole explanation.
     val lastCheck by LosslessSource.lastCheck.collectAsState()
-    val fallingBack = audioQuality == AudioQuality.LOSSLESS && source.isBlank() && builtInHost == null && !useInternetArchive
 
     val qualityLabel =
         when (audioQuality) {
@@ -109,7 +106,7 @@ fun LosslessSettings(navController: NavController) {
             initialTextFieldValue = TextFieldValue(text = source),
             keyboardType = KeyboardType.Uri,
             // Blank is valid: it means "no override" — the build's endpoint
-            // when it carries one, YouTube's best stream otherwise.
+            // when it carries one, the built-in Arcod + Kuwo lookups otherwise.
             isInputValid = { it.isBlank() || it.startsWith("http://") || it.startsWith("https://") },
             onDone = { value ->
                 onSourceChange(value.trim())
@@ -144,49 +141,37 @@ fun LosslessSettings(navController: NavController) {
         )
         Text(
             text =
-                if (usingBuiltIn) {
-                    "A FLAC or ALAC master, fetched through the built-in source. When it has " +
-                        "nothing for a track, the player falls back to the best audio YouTube serves — " +
-                        "so choosing Lossless never leaves a song silent, and there is nothing to set up."
-                } else {
-                    "A FLAC or ALAC master, fetched through a source module. When the module has " +
-                        "nothing for a track, the player falls back to the best audio YouTube serves — " +
-                        "so choosing Lossless never leaves a song silent, and there is no folder to keep " +
-                        "in sync."
+                when {
+                    source.isNotBlank() ->
+                        "A FLAC or ALAC master, fetched through a source module. When the module has " +
+                            "nothing for a track, the player falls back to the best audio YouTube serves — " +
+                            "so choosing Lossless never leaves a song silent, and there is no folder to keep " +
+                            "in sync."
+                    builtInHost != null ->
+                        "A FLAC or ALAC master, fetched through the built-in source. When it has " +
+                            "nothing for a track, the player falls back to the best audio YouTube serves — " +
+                            "so choosing Lossless never leaves a song silent, and there is nothing to set up."
+                    else -> stringResource(R.string.lossless_builtin_intro)
                 },
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(bottom = 8.dp),
         )
 
-        if (fallingBack || lastCheck != null) {
+        val check = lastCheck
+        if (check != null) {
             Spacer(Modifier.height(18.dp))
 
             Material3SettingsGroup(
                 title = "Status",
                 items =
-                    buildList {
-                        if (fallingBack) {
-                            add(
-                                Material3SettingsItem(
-                                    icon = painterResource(R.drawable.info),
-                                    title = { Text(stringResource(R.string.lossless_fallback_title)) },
-                                    description = { Text(stringResource(R.string.lossless_fallback_desc)) },
-                                    showChevron = true,
-                                    onClick = { showSourceDialog = true },
-                                ),
-                            )
-                        }
-                        lastCheck?.let { check ->
-                            add(
-                                Material3SettingsItem(
-                                    icon = painterResource(R.drawable.graphic_eq),
-                                    title = { Text(stringResource(R.string.lossless_last_check_title)) },
-                                    description = { Text("${check.track} \u2192 ${check.outcome}") },
-                                ),
-                            )
-                        }
-                    },
+                    listOf(
+                        Material3SettingsItem(
+                            icon = painterResource(R.drawable.graphic_eq),
+                            title = { Text(stringResource(R.string.lossless_last_check_title)) },
+                            description = { Text("${check.track} \u2192 ${check.outcome}") },
+                        ),
+                    ),
             )
         }
 
@@ -205,8 +190,8 @@ fun LosslessSettings(navController: NavController) {
                                     audioQuality != AudioQuality.LOSSLESS ->
                                         "$qualityLabel · turn on Lossless for masters"
                                     source.isNotBlank() -> "$qualityLabel · source first"
-                                    usingBuiltIn -> "$qualityLabel · built-in source"
-                                    else -> "$qualityLabel · YouTube's best"
+                                    builtInHost != null -> "$qualityLabel · built-in source"
+                                    else -> "$qualityLabel · $automaticLabel"
                                 },
                             )
                         },
@@ -227,15 +212,11 @@ fun LosslessSettings(navController: NavController) {
                         title = { Text("Lossless source") },
                         description = {
                             Text(
-                                when {
-                                    source.isNotBlank() -> {
-                                        val host = LosslessSource.hostOf(source) ?: source
-                                        "$host · sends videoId, title, artist and duration; expects a FLAC/ALAC URL."
-                                    }
-                                    builtInHost != null ->
-                                        "Built in · $builtInHost · nothing to configure; a URL here overrides it."
-                                    else ->
-                                        "Not configured — Lossless uses YouTube's best stream (lossy)."
+                                if (source.isNotBlank()) {
+                                    val host = LosslessSource.hostOf(source) ?: source
+                                    "$host · sends videoId, title, artist and duration; expects a FLAC/ALAC URL."
+                                } else {
+                                    stringResource(R.string.lossless_builtin_desc, builtInHost ?: automaticLabel)
                                 },
                             )
                         },
@@ -247,10 +228,10 @@ fun LosslessSettings(navController: NavController) {
                         title = { Text("Clear source") },
                         description = {
                             Text(
-                                if (builtInHost != null) {
-                                    "Use the built-in source."
+                                if (source.isNotBlank()) {
+                                    stringResource(R.string.lossless_clear_builtin_auto)
                                 } else {
-                                    "Fall back to YouTube's best audio."
+                                    "Currently using the built-in automatic lookup."
                                 },
                             )
                         },
@@ -258,20 +239,6 @@ fun LosslessSettings(navController: NavController) {
                         onClick = {
                             onSourceChange("")
                             LosslessSource.configure(null)
-                        },
-                    ),
-                    Material3SettingsItem(
-                        icon = painterResource(R.drawable.language),
-                        title = { Text(stringResource(R.string.lossless_internet_archive_title)) },
-                        description = { Text(stringResource(R.string.lossless_internet_archive_desc)) },
-                        trailingContent = {
-                            androidx.compose.material3.Switch(
-                                checked = useInternetArchive,
-                                onCheckedChange = {
-                                    onInternetArchiveChange(it)
-                                    LosslessSource.useInternetArchive = it
-                                },
-                            )
                         },
                     ),
                 ),
