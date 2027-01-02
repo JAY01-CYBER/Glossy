@@ -338,20 +338,20 @@ fun GlossyDailyDropCard(
                 )
             }
             // "3 min · Single · 2024" — whatever of it the item knows.
-            val meta =
-                remember(song?.duration, song?.album?.name) {
-                    buildList {
-                        song?.duration?.takeIf { it > 0 }?.let {
-                            add(stringResource(R.string.daily_drop_min, (it / 60).coerceAtLeast(1)))
-                        }
-                        val album = song?.album?.name
-                        if (album.isNullOrBlank()) {
-                            add(stringResource(R.string.daily_drop_single))
-                        } else {
-                            add(album)
-                        }
-                    }
+            val durationSec = song?.duration?.takeIf { it > 0 }
+            val durationText = if (durationSec != null) {
+                stringResource(R.string.daily_drop_min, (durationSec / 60).coerceAtLeast(1))
+            } else {
+                null
+            }
+            val singleText = stringResource(R.string.daily_drop_single)
+            val albumName = song?.album?.name
+            val meta = remember(durationText, albumName, singleText) {
+                buildList {
+                    durationText?.let { add(it) }
+                    add(albumName?.takeIf { it.isNotBlank() } ?: singleText)
                 }
+            }
             if (meta.isNotEmpty()) {
                 Spacer(Modifier.height(10.dp))
                 Row(

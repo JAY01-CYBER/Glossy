@@ -7,8 +7,8 @@ package com.jay.glossy.ui.component
 
 import com.jay.glossy.R
 import androidx.annotation.DrawableRes
-import androidx.compose.animation.animateFloatAsState
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image

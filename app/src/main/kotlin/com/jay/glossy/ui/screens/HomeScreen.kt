@@ -676,6 +676,7 @@ fun HomeScreen(
     val homePage by viewModel.homePage.collectAsStateWithLifecycle()
     val explorePage by viewModel.explorePage.collectAsStateWithLifecycle()
     val dailyDiscover by viewModel.dailyDiscover.collectAsStateWithLifecycle()
+    val dismissedDailyDiscoverIds by viewModel.dailyDiscoverDismissed.collectAsStateWithLifecycle()
     val communityPlaylists by viewModel.communityPlaylists.collectAsStateWithLifecycle()
 
     val allLocalItems by viewModel.allLocalItems.collectAsStateWithLifecycle()
@@ -1928,7 +1929,6 @@ fun HomeScreen(
                             // "Not for me" sends a pick away for the rest of the
                             // day; the set the card swipes through is the day's
                             // list minus those.
-                            val dismissedDailyDiscoverIds by viewModel.dailyDiscoverDismissed.collectAsStateWithLifecycle()
                             val visibleDailyDiscover =
                                 dailyDiscover?.filterNot { it.recommendation.id in dismissedDailyDiscoverIds }.orEmpty()
                             visibleDailyDiscover.takeIf { it.isNotEmpty() }?.let { discoverList ->
