@@ -94,6 +94,9 @@ data class SongItem(
     val podcastId: String? = null,
     val canonicalTitle: String? = null,
     val canonicalArtists: List<ArtistTiny>? = null,
+    val isUnavailable: Boolean = false,
+    val explicitness: Boolean? = null,
+    val trackNumber: Int? = null,
 ) : YTItem {
     val isPodcast: Boolean
         get() = podcastId != null || parseMusicVideoType(musicVideoType) == MusicVideoType.PODCAST_EPISODE
@@ -104,6 +107,9 @@ val SongItem.isVideoSong: Boolean
 
 val SongItem.isLive: Boolean
     get() = isLiveType(musicVideoType) && duration?.let { it > 0L } != true
+
+val SongItem.artworkExplicitness: Boolean?
+    get() = if (isExplicit) true else explicitness
 
 val SongItem.isOfficialMusicVideo: Boolean
     get() = isOfficialVideoType(musicVideoType)
