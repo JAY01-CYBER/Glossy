@@ -79,8 +79,8 @@ import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import com.jay.glossy.R
 import com.jay.glossy.db.entities.Playlist
-import com.jay.glossy.ui.utils.ExpressiveMotion
-import com.jay.glossy.ui.utils.expressiveStaggerEntrance
+import com.jay.glossy.shared.ui.components.ExpressiveMotion
+import com.jay.glossy.shared.ui.components.expressiveStaggerEntrance
 
 private enum class ImportDestinationKind {
     LOCAL,
@@ -965,5 +965,136 @@ fun PlaylistImportProgressCard(
                 }
             },
         )
+    }
+}
+
+
+@Composable
+fun FileOrTextImportSheet(
+    onPickFile: () -> Unit,
+    onImportText: (String) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val context = LocalContext.current
+    val clipboard = remember(context) {
+        context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+    }
+    var rawText by remember { mutableStateOf("") }
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .imePadding()
+                .navigationBarsPadding()
+                .verticalScroll(rememberScrollState())
+                .padding(start = 24.dp, end = 24.dp, bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(18.dp),
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(44.dp)
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(MaterialTheme.colorScheme.primaryContainer),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_import_file_text),
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                        modifier = Modifier.size(22.dp),
+                    )
+                }
+                Spacer(Modifier.width(14.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "File or text",
+                        style = MaterialTheme.typography.headlineSmall,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    Text(
+                        text = "Import CSV, TSV, M3U, M3U8, JSON files or paste a track list.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+
+            Button(
+                onClick = {
+                    onDismiss()
+                    onPickFile()
+                },
+                modifier = Modifier.fillMaxWidth(),
+                shapes = ButtonDefaults.shapes(),
+            ) {
+                Text("Choose playlist file")
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                HorizontalDivider(modifier = Modifier.weight(1f))
+                Text(
+                    text = "or paste text",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                HorizontalDivider(modifier = Modifier.weight(1f))
+            }
+
+            OutlinedTextField(
+                value = rawText,
+                onValueChange = { rawText = it },
+                label = { Text("Paste songs, CSV, M3U, or JSON") },
+                placeholder = { Text("Artist - Song Title\nArtist 2 - Song 2") },
+                minLines = 3,
+                maxLines = 6,
+                shape = MaterialTheme.shapes.large,
+                trailingIcon = {
+                    TextButton(
+                        onClick = {
+                            val pasted =
+                                clipboard
+                                    ?.primaryClip
+                                    ?.takeIf { it.itemCount > 0 }
+                                    ?.getItemAt(0)
+                                    ?.coerceToText(context)
+                                    ?.toString()
+                            if (!pasted.isNullOrBlank()) {
+                                rawText = pasted
+                            }
+                        },
+                        shapes = ButtonDefaults.shapes(),
+                    ) {
+                        Text("Paste")
+                    }
+                },
+                modifier = Modifier.fillMaxWidth(),
+            )
+
+            FilledTonalButton(
+                enabled = rawText.isNotBlank(),
+                onClick = {
+                    val content = rawText.trim()
+                    onDismiss()
+                    onImportText(content)
+                },
+                modifier = Modifier.fillMaxWidth(),
+                shapes = ButtonDefaults.shapes(),
+            ) {
+                Text("Parse & review")
+            }
+        }
     }
 }
