@@ -1930,9 +1930,7 @@ fun HomeScreen(
                             // list minus those.
                             val dismissedDailyDiscoverIds by viewModel.dailyDiscoverDismissed.collectAsStateWithLifecycle()
                             val visibleDailyDiscover =
-                                remember(dailyDiscover, dismissedDailyDiscoverIds) {
-                                    dailyDiscover?.filterNot { it.recommendation.id in dismissedDailyDiscoverIds }.orEmpty()
-                                }
+                                dailyDiscover?.filterNot { it.recommendation.id in dismissedDailyDiscoverIds }.orEmpty()
                             visibleDailyDiscover.takeIf { it.isNotEmpty() }?.let { discoverList ->
                                 item(key = "daily_discover_title", contentType = "section_header") {
                                     Box(modifier = Modifier.animateItem()) {

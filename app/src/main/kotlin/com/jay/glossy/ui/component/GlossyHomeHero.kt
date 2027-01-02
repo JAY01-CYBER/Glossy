@@ -84,9 +84,10 @@ fun dailyDropReason(item: DailyDiscoverItem): String {
         remember(item.seed.id) {
             messages[kotlin.math.abs(item.seed.id.hashCode()) % messages.size]
         }
+    val andStr = stringResource(R.string.and)
     val seedName =
-        remember(item.seed.id) {
-            "${item.seed.title} • ${item.seed.artists.joinToArtistString(" ${stringResource(R.string.and)} ") { it.name }}"
+        remember(item.seed.id, andStr) {
+            "${item.seed.title} • ${item.seed.artists.joinToArtistString(" $andStr ") { it.name }}"
         }
     return stringResource(messageRes, seedName)
 }
@@ -338,7 +339,7 @@ fun GlossyDailyDropCard(
             }
             // "3 min · Single · 2024" — whatever of it the item knows.
             val meta =
-                remember(song?.duration, song?.album?.name, song?.year) {
+                remember(song?.duration, song?.album?.name) {
                     buildList {
                         song?.duration?.takeIf { it > 0 }?.let {
                             add(stringResource(R.string.daily_drop_min, (it / 60).coerceAtLeast(1)))
@@ -349,7 +350,6 @@ fun GlossyDailyDropCard(
                         } else {
                             add(album)
                         }
-                        song?.year?.takeIf { it > 0 }?.let { add(it.toString()) }
                     }
                 }
             if (meta.isNotEmpty()) {
