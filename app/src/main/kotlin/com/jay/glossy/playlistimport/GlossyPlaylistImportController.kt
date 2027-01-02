@@ -10,7 +10,9 @@ import com.jay.glossy.db.entities.Playlist
 import com.jay.glossy.db.entities.PlaylistEntity
 import com.jay.glossy.db.entities.PlaylistSongMap
 import com.jay.glossy.shared.playlistimport.KmpTrackScoring
+import com.jay.glossy.shared.playlistimport.PlaylistImportJobState
 import com.jay.glossy.shared.playlistimport.PlaylistImportManager
+import com.jay.glossy.shared.playlistimport.PreparedPlaylistBundle
 import com.metrolist.innertube.YouTube
 import com.metrolist.innertube.models.SongItem
 import com.metrolist.models.toMediaMetadata
@@ -33,52 +35,11 @@ import java.time.LocalDateTime
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicInteger
 
-data class PreparedPlaylistBundle(
-    val id: String,
-    val title: String,
-    val source: String,
-    val tracks: List<PlaylistImportManager.CsvTrack>,
-    val preResolvedSongs: Map<Int, SongItem> = emptyMap(),
-)
-
 sealed interface ImportDestination {
     data class NewLocal(val title: String) : ImportDestination
     data class NewSynced(val title: String) : ImportDestination
     data object Favorites : ImportDestination
     data class Existing(val playlist: Playlist) : ImportDestination
-}
-
-sealed interface PlaylistImportJobState {
-    data object Idle : PlaylistImportJobState
-
-    data class Fetching(
-        val source: String,
-        val detail: String,
-    ) : PlaylistImportJobState
-
-    data class Importing(
-        val source: String,
-        val targetName: String,
-        val processed: Int,
-        val total: Int,
-        val matched: Int,
-        val currentTrack: String,
-        val playlistIndex: Int = 1,
-        val playlistTotal: Int = 1,
-    ) : PlaylistImportJobState
-
-    data class Completed(
-        val source: String,
-        val targetName: String,
-        val matched: Int,
-        val total: Int,
-        val unmatched: List<PlaylistImportManager.CsvTrack>,
-    ) : PlaylistImportJobState
-
-    data class Failed(
-        val source: String,
-        val message: String,
-    ) : PlaylistImportJobState
 }
 
 object GlossyPlaylistImportController {
@@ -88,6 +49,11 @@ object GlossyPlaylistImportController {
 
     // Cross-playlist match cache so duplicate songs across playlists resolve instantaneously
     private val matchCache = ConcurrentHashMap<String, SongItem>()
+    private val preResolvedById = ConcurrentHashMap<String, SongItem>()
+
+    fun seedPreResolved(items: List<SongItem>) {
+        items.forEach { preResolvedById[it.id] = it }
+    }
 
     @Volatile
     private var activeJob: Job? = null
@@ -179,7 +145,7 @@ object GlossyPlaylistImportController {
                     val resolved: List<Pair<Int, SongItem?>> = coroutineScope {
                         tracks.mapIndexed { index, track ->
                             async(Dispatchers.IO) {
-                                val pre = bundle.preResolvedSongs[index]
+                                val pre = track.videoId?.let { preResolvedById[it] }
                                 val key = KmpTrackScoring.cacheKey(track)
                                 val match = pre ?: matchCache[key] ?: searchSemaphore.withPermit {
                                     findBestYouTubeMatch(track)?.also { found ->

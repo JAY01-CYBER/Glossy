@@ -33,7 +33,7 @@ import com.jay.glossy.ui.component.IconButton
 import com.jay.glossy.ui.component.IntegrationCard
 import com.jay.glossy.ui.component.IntegrationCardItem
 import com.jay.glossy.ui.utils.backToMain
-import com.jay.glossy.ui.utils.expressiveStaggerEntrance
+import com.jay.glossy.shared.ui.components.expressiveStaggerEntrance
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable

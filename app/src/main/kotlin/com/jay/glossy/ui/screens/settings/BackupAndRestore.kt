@@ -15,8 +15,10 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -79,14 +81,12 @@ import com.jay.glossy.backup.BackupMergeSummary
 import com.jay.glossy.constants.InnerTubeCookieKey
 import com.jay.glossy.db.entities.Song
 import com.jay.glossy.playlistimport.AccountLoginProvider
-import com.jay.glossy.playlistimport.AccountPlaylistChoice
 import com.jay.glossy.playlistimport.FileOrTextImportSheet
 import com.jay.glossy.playlistimport.GlossyPlaylistImportController
 import com.jay.glossy.playlistimport.ImportDestinationSheet
 import com.jay.glossy.playlistimport.MultiPlaylistPickerSheet
 import com.jay.glossy.playlistimport.PlaylistImportProgressCard
 import com.jay.glossy.playlistimport.PlaylistTrackReviewSheet
-import com.jay.glossy.playlistimport.PreparedPlaylistBundle
 import com.jay.glossy.playlistimport.ProviderAccountLoginFlow
 import com.jay.glossy.playlistimport.ProviderChoiceSheet
 import com.jay.glossy.playlistimport.ProviderLoginCredentials
@@ -97,7 +97,12 @@ import com.jay.glossy.shared.musiclink.PendingPlaylistImport
 import com.jay.glossy.shared.playlistimport.AppleMusicPlaylistImporter
 import com.jay.glossy.shared.playlistimport.KmpPlaylistImporter
 import com.jay.glossy.shared.playlistimport.PlaylistImportManager
+import com.jay.glossy.shared.playlistimport.AccountPlaylistChoice
+import com.jay.glossy.shared.playlistimport.KmpImportProvider
+import com.jay.glossy.shared.playlistimport.PreparedPlaylistBundle
 import com.jay.glossy.shared.playlistimport.UniversalPlaylistParser
+import com.jay.glossy.shared.playlistimport.detectKmpImportProvider
+import com.jay.glossy.shared.playlistimport.extractYouTubePlaylistId
 import com.jay.glossy.shared.spotifyimport.KmpSpotifyAccountImporter
 import com.jay.glossy.shared.tidalimport.TidalImportManager
 import com.jay.glossy.shared.ui.components.ExpressiveExpandableToggleCard
@@ -175,7 +180,7 @@ fun BackupAndRestore(
     // Metrolist sheet flow state
     var activeChoiceProviderName by rememberSaveable { mutableStateOf<String?>(null) }
     val activeChoiceProvider = activeChoiceProviderName?.let { name ->
-        PlaylistImportProvider.entries.firstOrNull { it.name == name }
+        KmpImportProvider.entries.firstOrNull { it.name == name }
     }
     var prefillUrl by rememberSaveable { mutableStateOf("") }
     var choiceError by remember { mutableStateOf<String?>(null) }
@@ -234,7 +239,7 @@ fun BackupAndRestore(
         }
     }
 
-    fun openProviderSheet(provider: PlaylistImportProvider, initialUrl: String = "") {
+    fun openProviderSheet(provider: KmpImportProvider, initialUrl: String = "") {
         prefillUrl = initialUrl
         choiceError = null
         activeChoiceProviderName = provider.name
@@ -283,7 +288,7 @@ fun BackupAndRestore(
         }
     }
 
-    fun handleUrlSubmitted(provider: PlaylistImportProvider, rawUrl: String) {
+    fun handleUrlSubmitted(provider: KmpImportProvider, rawUrl: String) {
         val trimmedUrl = rawUrl.trim()
         if (trimmedUrl.isBlank()) return
         GlossyPlaylistImportController.setFetching(
@@ -302,13 +307,12 @@ fun BackupAndRestore(
                                 videoId = item.id,
                             )
                         }
-                        val preResolved = queue.mapIndexed { idx, item -> idx to item }.toMap()
+                        GlossyPlaylistImportController.seedPreResolved(queue)
                         PreparedPlaylistBundle(
                             id = "yt_$ytListId",
                             title = "YouTube Music Playlist",
                             source = "YouTube Music",
                             tracks = tracks,
-                            preResolvedSongs = preResolved,
                         )
                     }
                 } else {
@@ -381,7 +385,7 @@ fun BackupAndRestore(
 
     LaunchedEffect(Unit) {
         PendingPlaylistImport.take()?.let { pendingUrl ->
-            openProviderSheet(detectPlaylistImportProvider(pendingUrl), initialUrl = pendingUrl)
+            openProviderSheet(detectKmpImportProvider(pendingUrl), initialUrl = pendingUrl)
         }
         val ran = AutoBackupManager.runIfDue(context, viewModel.database)
         if (ran) {
@@ -657,37 +661,37 @@ fun BackupAndRestore(
                     title = "Spotify",
                     description = "Connect your account (including Liked Songs) or paste a Spotify link",
                     icon = painterResource(R.drawable.ic_brand_spotify),
-                    onClick = { openProviderSheet(PlaylistImportProvider.SPOTIFY) },
+                    onClick = { openProviderSheet(KmpImportProvider.SPOTIFY) },
                 ),
                 ExpressiveSettingsEntry(
                     title = "Apple Music",
                     description = "Connect your account or paste an Apple Music link",
                     icon = painterResource(R.drawable.ic_brand_apple_music),
-                    onClick = { openProviderSheet(PlaylistImportProvider.APPLE_MUSIC) },
+                    onClick = { openProviderSheet(KmpImportProvider.APPLE_MUSIC) },
                 ),
                 ExpressiveSettingsEntry(
                     title = "YouTube Music",
                     description = "Import public playlists from YouTube or YouTube Music links",
                     icon = painterResource(R.drawable.ic_brand_youtube_music),
-                    onClick = { openProviderSheet(PlaylistImportProvider.YOUTUBE_MUSIC) },
+                    onClick = { openProviderSheet(KmpImportProvider.YOUTUBE_MUSIC) },
                 ),
                 ExpressiveSettingsEntry(
                     title = "Deezer",
                     description = "Connect your account or paste a Deezer link",
                     icon = painterResource(R.drawable.ic_brand_deezer),
-                    onClick = { openProviderSheet(PlaylistImportProvider.DEEZER) },
+                    onClick = { openProviderSheet(KmpImportProvider.DEEZER) },
                 ),
                 ExpressiveSettingsEntry(
                     title = "Tidal",
                     description = "Connect your account or paste a Tidal link",
                     icon = painterResource(R.drawable.ic_brand_tidal),
-                    onClick = { openProviderSheet(PlaylistImportProvider.TIDAL) },
+                    onClick = { openProviderSheet(KmpImportProvider.TIDAL) },
                 ),
                 ExpressiveSettingsEntry(
                     title = "Amazon Music",
                     description = "Connect your account or paste an Amazon Music link",
                     icon = painterResource(R.drawable.ic_brand_amazon_music),
-                    onClick = { openProviderSheet(PlaylistImportProvider.AMAZON_MUSIC) },
+                    onClick = { openProviderSheet(KmpImportProvider.AMAZON_MUSIC) },
                 ),
                 ExpressiveSettingsEntry(
                     title = "File or text",
@@ -744,7 +748,7 @@ fun BackupAndRestore(
         ProviderChoiceSheet(
             title = provider.displayName,
             description = provider.prompt,
-            iconRes = provider.iconRes,
+            iconRes = provider.iconRes(),
             accountActionLabel = if (provider.supportsAccountLogin) "Connect ${provider.displayName} account" else null,
             linkLabel = provider.fieldLabel,
             linkHint = provider.urlHint,
@@ -753,20 +757,20 @@ fun BackupAndRestore(
             onConnectAccount = if (provider.supportsAccountLogin) {
                 {
                     when (provider) {
-                        PlaylistImportProvider.SPOTIFY -> openSpotifyAccountPicker()
-                        PlaylistImportProvider.APPLE_MUSIC -> {
+                        KmpImportProvider.SPOTIFY -> openSpotifyAccountPicker()
+                        KmpImportProvider.APPLE_MUSIC -> {
                             accountAuthError = null
                             activeLoginProvider = AccountLoginProvider.APPLE_MUSIC
                         }
-                        PlaylistImportProvider.DEEZER -> {
+                        KmpImportProvider.DEEZER -> {
                             accountAuthError = null
                             activeLoginProvider = AccountLoginProvider.DEEZER
                         }
-                        PlaylistImportProvider.TIDAL -> {
+                        KmpImportProvider.TIDAL -> {
                             accountAuthError = null
                             activeLoginProvider = AccountLoginProvider.TIDAL
                         }
-                        PlaylistImportProvider.AMAZON_MUSIC -> {
+                        KmpImportProvider.AMAZON_MUSIC -> {
                             accountAuthError = null
                             activeLoginProvider = AccountLoginProvider.AMAZON_MUSIC
                         }
@@ -1374,82 +1378,15 @@ private fun AutoBackupSnapshotRow(
     }
 }
 
-private enum class PlaylistImportProvider(
-    val displayName: String,
-    val prompt: String,
-    val fieldLabel: String,
-    val urlHint: String,
-    val iconRes: Int,
-    val supportsAccountLogin: Boolean,
-) {
-    SPOTIFY(
-        displayName = "Spotify",
-        prompt = "Connect your Spotify account (includes Liked Songs & private playlists) or paste a public link.",
-        fieldLabel = "Paste Spotify playlist link",
-        urlHint = "https://open.spotify.com/playlist/...",
-        iconRes = R.drawable.ic_brand_spotify,
-        supportsAccountLogin = true,
-    ),
-    APPLE_MUSIC(
-        displayName = "Apple Music",
-        prompt = "Connect your Apple Music account for private libraries or paste a public link.",
-        fieldLabel = "Paste Apple Music link",
-        urlHint = "https://music.apple.com/.../playlist/...",
-        iconRes = R.drawable.ic_brand_apple_music,
-        supportsAccountLogin = true,
-    ),
-    YOUTUBE_MUSIC(
-        displayName = "YouTube Music",
-        prompt = "Import public playlists from YouTube or YouTube Music links.",
-        fieldLabel = "Paste YouTube Music link",
-        urlHint = "https://music.youtube.com/playlist?list=...",
-        iconRes = R.drawable.ic_brand_youtube_music,
-        supportsAccountLogin = false,
-    ),
-    DEEZER(
-        displayName = "Deezer",
-        prompt = "Connect your Deezer account for private libraries or paste a public link.",
-        fieldLabel = "Paste Deezer link",
-        urlHint = "https://www.deezer.com/playlist/...",
-        iconRes = R.drawable.ic_brand_deezer,
-        supportsAccountLogin = true,
-    ),
-    TIDAL(
-        displayName = "Tidal",
-        prompt = "Connect your Tidal account for private libraries or paste a public link.",
-        fieldLabel = "Paste a Tidal link",
-        urlHint = "https://tidal.com/playlist/...",
-        iconRes = R.drawable.ic_brand_tidal,
-        supportsAccountLogin = true,
-    ),
-    AMAZON_MUSIC(
-        displayName = "Amazon Music",
-        prompt = "Connect your Amazon Music account for private libraries or paste a public link.",
-        fieldLabel = "Paste an Amazon Music link",
-        urlHint = "https://music.amazon.com/playlists/...",
-        iconRes = R.drawable.ic_brand_amazon_music,
-        supportsAccountLogin = true,
-    ),
-}
-
-private fun detectPlaylistImportProvider(url: String): PlaylistImportProvider {
-    val lower = url.lowercase()
-    return when {
-        "apple.com" in lower -> PlaylistImportProvider.APPLE_MUSIC
-        "youtube.com" in lower || "youtu.be" in lower -> PlaylistImportProvider.YOUTUBE_MUSIC
-        "deezer." in lower -> PlaylistImportProvider.DEEZER
-        "tidal.com" in lower -> PlaylistImportProvider.TIDAL
-        "amazon." in lower -> PlaylistImportProvider.AMAZON_MUSIC
-        else -> PlaylistImportProvider.SPOTIFY
+private fun KmpImportProvider.iconRes(): Int =
+    when (this) {
+        KmpImportProvider.SPOTIFY -> R.drawable.ic_brand_spotify
+        KmpImportProvider.APPLE_MUSIC -> R.drawable.ic_brand_apple_music
+        KmpImportProvider.YOUTUBE_MUSIC -> R.drawable.ic_brand_youtube_music
+        KmpImportProvider.DEEZER -> R.drawable.ic_brand_deezer
+        KmpImportProvider.TIDAL -> R.drawable.ic_brand_tidal
+        KmpImportProvider.AMAZON_MUSIC -> R.drawable.ic_brand_amazon_music
     }
-}
-
-private fun extractYouTubePlaylistId(rawUrl: String): String? {
-    val lower = rawUrl.lowercase()
-    if ("youtube.com" !in lower && "youtu.be" !in lower) return null
-    val uri = runCatching { android.net.Uri.parse(rawUrl) }.getOrNull() ?: return null
-    return uri.getQueryParameter("list")?.takeIf { it.isNotBlank() }
-}
 
 private fun resolveDocumentDisplayName(context: android.content.Context, uri: android.net.Uri): String {
     context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->

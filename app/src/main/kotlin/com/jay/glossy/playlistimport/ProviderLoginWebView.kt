@@ -17,7 +17,6 @@ import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
@@ -102,13 +101,6 @@ sealed interface ProviderLoginCredentials {
     data class AmazonMusic(val cookie: String, val marketplaceHost: String) : ProviderLoginCredentials
 }
 
-data class AccountPlaylistChoice(
-    val id: String,
-    val name: String,
-    val trackCount: Int,
-    val imageUrl: String?,
-    val isLikedSongs: Boolean = false,
-)
 
 @Composable
 fun ProviderAccountLoginFlow(
@@ -509,7 +501,7 @@ private fun ExpressiveProviderLoginWebView(
                             },
                         )
 
-                        AnimatedVisibility(
+                        androidx.compose.animation.AnimatedVisibility(
                             visible = isPageLoading && pageError == null && authenticationError == null,
                             enter = fadeIn(),
                             exit = fadeOut(),
@@ -520,7 +512,7 @@ private fun ExpressiveProviderLoginWebView(
                             LinearWavyProgressIndicator(modifier = Modifier.fillMaxWidth())
                         }
 
-                        AnimatedVisibility(
+                        androidx.compose.animation.AnimatedVisibility(
                             visible = isAuthenticating && pageError == null && authenticationError == null,
                             enter = fadeIn() + scaleIn(initialScale = 0.92f),
                             exit = fadeOut() + scaleOut(targetScale = 0.92f),
