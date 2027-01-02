@@ -5,30 +5,11 @@
 
 package com.jay.glossy.extensions
 
-import com.jay.glossy.R
-
 import androidx.sqlite.db.SimpleSQLiteQuery
 import java.net.InetSocketAddress
 import java.net.InetSocketAddress.createUnresolved
-import java.text.Normalizer
-
-private val combiningDiacriticalMarksRegex = "\\p{Mn}+".toRegex()
 
 fun String.toSQLiteQuery(): SimpleSQLiteQuery = SimpleSQLiteQuery(this)
-
-fun String.normalizeForSearch(): String =
-    Normalizer
-        .normalize(this.trim(), Normalizer.Form.NFD)
-        .replace(combiningDiacriticalMarksRegex, "")
-        .lowercase()
-
-fun matchesNormalizedQuery(normalizedQuery: String, vararg values: String?): Boolean {
-    val q = normalizedQuery.trim()
-    if (q.isBlank()) return true
-    return values.any { value ->
-        value?.normalizeForSearch()?.contains(q) == true
-    }
-}
 
 fun String.toInetSocketAddress(): InetSocketAddress {
     val (host, port) = split(":")
