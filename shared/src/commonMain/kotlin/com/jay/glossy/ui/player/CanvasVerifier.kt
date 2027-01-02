@@ -43,21 +43,30 @@
  * `CanvasResolver.raceAllProviders`.
  */
 
+@file:OptIn(kotlin.concurrent.atomics.ExperimentalAtomicApi::class)
+
 package com.jay.glossy.ui.player
 
+import io.ktor.client.HttpClient
+import io.ktor.client.HttpClientConfig
+import io.ktor.client.plugins.HttpTimeout
+import io.ktor.client.request.header
+import io.ktor.client.request.prepareGet
+import io.ktor.client.request.prepareHead
+import io.ktor.http.HttpHeaders
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.withContext
-import java.net.HttpURLConnection
-import java.net.URL
-import java.util.Collections
-import java.util.Locale
+import kotlin.concurrent.atomics.AtomicReference
+import kotlin.concurrent.atomics.ExperimentalAtomicApi
+import kotlin.time.Clock
 
 /** How one provider's answer scored against the song that was asked for. */
-internal enum class CanvasMatch {
+enum class CanvasMatch {
     /** The clip's own name and artist agree with the song. */
     MATCHED,
 
@@ -97,7 +106,7 @@ enum class CanvasUrlHealth {
     UNPLAYABLE,
 }
 
-internal object CanvasVerifier {
+object CanvasVerifier {
     /**
      * How alike two names must be before the clip is taken to be this song's.
      * Both numbers are on a token-overlap scale where identical names score 1.0
@@ -135,10 +144,6 @@ internal object CanvasVerifier {
     private const val UnplayableTtlMillis = 5L * 60L * 1000L
     private const val HealthLimit = 256
 
-    /** Short enough that a background probe never piles up. */
-    private const val ProbeConnectTimeoutMillis = 3_000
-    private const val ProbeReadTimeoutMillis = 4_000
-
     private class HealthEntry(
         val health: CanvasUrlHealth,
         val expiresAtMillis: Long,
@@ -152,7 +157,18 @@ internal object CanvasVerifier {
         val contentLengthBytes: Long? = null,
     )
 
-    private val healthCache = Collections.synchronizedMap(LinkedHashMap<String, HealthEntry>())
+    @OptIn(ExperimentalAtomicApi::class)
+    private val healthCache = AtomicReference<Map<String, HealthEntry>>(emptyMap())
+
+    private fun nowMs(): Long = Clock.System.now().toEpochMilliseconds()
+
+    private fun updateHealth(transform: (Map<String, HealthEntry>) -> Map<String, HealthEntry>) {
+        while (true) {
+            val current = healthCache.load()
+            val next = transform(current)
+            if (next === current || healthCache.compareAndSet(current, next)) return
+        }
+    }
 
     /**
      * The verdict for one provider's answer.
@@ -279,8 +295,8 @@ internal object CanvasVerifier {
      * not strip.
      */
     private fun similarity(a: String, b: String): Float {
-        val left = a.lowercase(Locale.ROOT).trim()
-        val right = b.lowercase(Locale.ROOT).trim()
+        val left = a.lowercase().trim()
+        val right = b.lowercase().trim()
         if (left.isEmpty() || right.isEmpty()) return 0f
         if (left == right) return 1f
 
@@ -305,14 +321,12 @@ internal object CanvasVerifier {
     fun health(url: String?): CanvasUrlHealth {
         val key = url?.trim().orEmpty()
         if (key.isEmpty()) return CanvasUrlHealth.UNKNOWN
-        synchronized(healthCache) {
-            val entry = healthCache[key] ?: return CanvasUrlHealth.UNKNOWN
-            if (entry.expiresAtMillis <= System.currentTimeMillis()) {
-                healthCache.remove(key)
-                return CanvasUrlHealth.UNKNOWN
-            }
-            return entry.health
+        val entry = healthCache.load()[key] ?: return CanvasUrlHealth.UNKNOWN
+        if (entry.expiresAtMillis <= nowMs()) {
+            updateHealth { current -> if (current[key] === entry) current - key else current }
+            return CanvasUrlHealth.UNKNOWN
         }
+        return entry.health
     }
 
     /** Records a verdict learned elsewhere — the player's own retry budget. */
@@ -324,11 +338,9 @@ internal object CanvasVerifier {
     fun contentLength(url: String?): Long? {
         val key = url?.trim().orEmpty()
         if (key.isEmpty()) return null
-        synchronized(healthCache) {
-            val entry = healthCache[key]
-            if (entry == null || entry.expiresAtMillis <= System.currentTimeMillis()) return null
-            return entry.contentLengthBytes
-        }
+        val entry = healthCache.load()[key]
+        if (entry == null || entry.expiresAtMillis <= nowMs()) return null
+        return entry.contentLengthBytes
     }
 
     private fun remember(
@@ -339,13 +351,14 @@ internal object CanvasVerifier {
         val key = url?.trim().orEmpty()
         if (key.isEmpty() || health == CanvasUrlHealth.UNKNOWN) return
         val ttl = if (health == CanvasUrlHealth.PLAYABLE) PlayableTtlMillis else UnplayableTtlMillis
-        synchronized(healthCache) {
-            if (healthCache.size >= HealthLimit) healthCache.clear()
+        val now = nowMs()
+        updateHealth { current ->
+            val retained = if (current.size >= HealthLimit) emptyMap() else current
             // A verdict learned from playback carries no size of its own, so an
             // earlier probe's size is carried over rather than wiped: the
             // preloader decides whether it may cache a clip whole on it.
-            val knownSize = contentLengthBytes ?: healthCache[key]?.contentLengthBytes
-            healthCache[key] = HealthEntry(health, System.currentTimeMillis() + ttl, knownSize)
+            val knownSize = contentLengthBytes ?: retained[key]?.contentLengthBytes
+            retained + (key to HealthEntry(health, now + ttl, knownSize))
         }
     }
 
@@ -375,82 +388,80 @@ internal object CanvasVerifier {
      * 405, 501) is not a clip that will not play, so that answers null and the
      * ranged GET below decides.
      */
-    private fun headRequest(url: String): CanvasProbe? {
-        var connection: HttpURLConnection? = null
-        return try {
-            connection = open(url, "HEAD")
-            val code = connection.responseCode
-            val contentType = connection.contentType.orEmpty()
-            when {
-                code in 200..399 ->
-                    if (contentType.startsWith("text/html", ignoreCase = true)) {
-                        CanvasProbe(CanvasUrlHealth.UNPLAYABLE)
-                    } else {
-                        CanvasProbe(
-                            CanvasUrlHealth.PLAYABLE,
-                            connection.contentLengthLong.takeIf { it > 0L },
-                        )
-                    }
+    private suspend fun headRequest(url: String): CanvasProbe? =
+        try {
+            probeHttpClient.prepareHead(url) {
+                header(HttpHeaders.UserAgent, PROBE_USER_AGENT)
+            }.execute { response ->
+                val code = response.status.value
+                val contentType = response.headers[HttpHeaders.ContentType].orEmpty()
+                when {
+                    code in 200..399 ->
+                        if (contentType.startsWith("text/html", ignoreCase = true)) {
+                            CanvasProbe(CanvasUrlHealth.UNPLAYABLE)
+                        } else {
+                            CanvasProbe(
+                                CanvasUrlHealth.PLAYABLE,
+                                response.headers[HttpHeaders.ContentLength]?.toLongOrNull()?.takeIf { it > 0L },
+                            )
+                        }
 
-                // A definitive "no such clip".
-                code == HttpURLConnection.HTTP_NOT_FOUND ||
-                    code == HttpURLConnection.HTTP_GONE -> CanvasProbe(CanvasUrlHealth.UNPLAYABLE)
+                    // A definitive "no such clip".
+                    code == 404 || code == 410 -> CanvasProbe(CanvasUrlHealth.UNPLAYABLE)
 
-                // Everything else a server can answer — 403 from a CDN that
-                // dislikes the client, 405 from one that refuses HEAD, 408, 429,
-                // any 5xx — is the server talking about the request, not about
-                // the clip. It falls through to the ranged GET instead of
-                // condemning a URL that plays perfectly well.
-                else -> null
+                    // Everything else a server can answer — 403 from a CDN that
+                    // dislikes the client, 405 from one that refuses HEAD, 408, 429,
+                    // any 5xx — is the server talking about the request, not about
+                    // the clip. It falls through to the ranged GET instead of
+                    // condemning a URL that plays perfectly well.
+                    else -> null
+                }
             }
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             null
-        } finally {
-            runCatching { connection?.disconnect() }
         }
-    }
 
     /** One byte of the clip — the smallest request that proves it is served. */
-    private fun rangedGetRequest(url: String): CanvasProbe {
-        var connection: HttpURLConnection? = null
-        return try {
-            connection =
-                open(url, "GET").apply {
-                    setRequestProperty("Range", "bytes=0-0")
+    private suspend fun rangedGetRequest(url: String): CanvasProbe =
+        try {
+            probeHttpClient.prepareGet(url) {
+                header(HttpHeaders.UserAgent, PROBE_USER_AGENT)
+                header(HttpHeaders.Range, "bytes=0-0")
+            }.execute { response ->
+                val code = response.status.value
+                val contentType = response.headers[HttpHeaders.ContentType].orEmpty()
+                when {
+                    code in 200..399 ->
+                        if (contentType.startsWith("text/html", ignoreCase = true)) {
+                            CanvasProbe(CanvasUrlHealth.UNPLAYABLE)
+                        } else {
+                            // A 206 answers with `Content-Range: bytes 0-0/<total>`,
+                            // which is the only place the total is stated when the
+                            // server refuses HEAD. A 200 to a ranged request states
+                            // it the ordinary way.
+                            CanvasProbe(
+                                CanvasUrlHealth.PLAYABLE,
+                                totalFromContentRange(response.headers[HttpHeaders.ContentRange])
+                                    ?: response.headers[HttpHeaders.ContentLength]?.toLongOrNull()?.takeIf { it > 0L },
+                            )
+                        }
+
+                    code == 404 || code == 410 -> CanvasProbe(CanvasUrlHealth.UNPLAYABLE)
+
+                    // A refusal, a rate limit or a server error is not evidence
+                    // about the clip. The player learns the truth the moment it
+                    // actually feeds the URL to a decoder.
+                    else -> CanvasProbe(CanvasUrlHealth.UNKNOWN)
                 }
-            val code = connection.responseCode
-            val contentType = connection.contentType.orEmpty()
-            when {
-                code in 200..399 ->
-                    if (contentType.startsWith("text/html", ignoreCase = true)) {
-                        CanvasProbe(CanvasUrlHealth.UNPLAYABLE)
-                    } else {
-                        // A 206 answers with `Content-Range: bytes 0-0/<total>`,
-                        // which is the only place the total is stated when the
-                        // server refuses HEAD. A 200 to a ranged request states
-                        // it the ordinary way.
-                        CanvasProbe(
-                            CanvasUrlHealth.PLAYABLE,
-                            totalFromContentRange(connection.getHeaderField("Content-Range"))
-                                ?: connection.contentLengthLong.takeIf { it > 0L },
-                        )
-                    }
-
-                code == HttpURLConnection.HTTP_NOT_FOUND ||
-                    code == HttpURLConnection.HTTP_GONE -> CanvasProbe(CanvasUrlHealth.UNPLAYABLE)
-
-                // A refusal, a rate limit or a server error is not evidence
-                // about the clip. The player learns the truth the moment it
-                // actually feeds the URL to a decoder.
-                else -> CanvasProbe(CanvasUrlHealth.UNKNOWN)
             }
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             // The request never completed: unknown, not unplayable.
             CanvasProbe(CanvasUrlHealth.UNKNOWN)
-        } finally {
-            runCatching { connection?.disconnect() }
         }
-    }
 
     /** `bytes 0-0/1234` → 1234; null for an unknown or absent total. */
     private fun totalFromContentRange(header: String?): Long? =
@@ -461,16 +472,22 @@ internal object CanvasVerifier {
             ?.toLongOrNull()
             ?.takeIf { it > 0L }
 
-    private fun open(url: String, method: String): HttpURLConnection =
-        (URL(url).openConnection() as HttpURLConnection).apply {
-            requestMethod = method
-            connectTimeout = ProbeConnectTimeoutMillis
-            readTimeout = ProbeReadTimeoutMillis
-            instanceFollowRedirects = true
-            useCaches = false
-            setRequestProperty("User-Agent", "Glossy/CanvasCheck")
-        }
 }
+
+private const val PROBE_USER_AGENT = "Glossy/CanvasCheck"
+
+private val probeHttpClient: HttpClient by lazy { createCanvasProbeHttpClient() }
+
+internal fun HttpClientConfig<*>.configureCanvasProbeClient() {
+    install(HttpTimeout) {
+        connectTimeoutMillis = 3_000
+        requestTimeoutMillis = 4_000
+        socketTimeoutMillis = 4_000
+    }
+    expectSuccess = false
+}
+
+internal expect fun createCanvasProbeHttpClient(): HttpClient
 
 /**
  * What the canvas check did, most recent first, for the Settings row that
