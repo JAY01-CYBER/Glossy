@@ -715,12 +715,12 @@ object DiscordRpcManager {
                             setError("discord_error_token_refresh_failed")
                             return@withLock
                         }
-                        if (freshLogin && gatewayAuth == GatewayAuth.NORMAL) return@synchronized null
+                        if (freshLogin && gatewayAuth == GatewayAuth.NORMAL) return@discordSynchronized null
                         saveRotation()
                         val expiresAt = unsavedRotation?.expiresAt ?: DiscordTokenStore.getExpiresAt()
                         val nowSec = DiscordClock.nowMs() / 1000
                         if (gatewayAuth != GatewayAuth.NEEDS_REFRESH && (expiresAt <= 0 || expiresAt - nowSec >= 3600)) {
-                            return@synchronized null
+                            return@discordSynchronized null
                         }
                         val remaining = listOfNotNull(refreshNotBefore, refreshRateLimit).maxOfOrNull { -it.elapsedNow() }
                         if (remaining != null && remaining.isPositive()) {

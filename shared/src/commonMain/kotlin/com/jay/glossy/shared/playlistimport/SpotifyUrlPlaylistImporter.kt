@@ -26,7 +26,6 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
-import meow.nyx.spotlib.durationMs
 import kotlin.time.Clock
 import kotlin.uuid.Uuid
 
@@ -400,4 +399,15 @@ object SpotifyUrlPlaylistImporter {
     }
 }
 
-private fun <T> Result<T>.meow(): Result<T> = this
+private fun JsonObject.durationMs(): Long? {
+    (this["durationMs"] as? kotlinx.serialization.json.JsonPrimitive)?.content?.toLongOrNull()?.let { return it }
+    (this["duration_ms"] as? kotlinx.serialization.json.JsonPrimitive)?.content?.toLongOrNull()?.let { return it }
+    (this["durationInMillis"] as? kotlinx.serialization.json.JsonPrimitive)?.content?.toLongOrNull()?.let { return it }
+    (this["duration"] as? kotlinx.serialization.json.JsonObject)?.let { duration ->
+        (duration["totalMilliseconds"] as? kotlinx.serialization.json.JsonPrimitive)?.content?.toLongOrNull()?.let { return it }
+        (duration["milliseconds"] as? kotlinx.serialization.json.JsonPrimitive)?.content?.toLongOrNull()?.let { return it }
+        (duration["ms"] as? kotlinx.serialization.json.JsonPrimitive)?.content?.toLongOrNull()?.let { return it }
+    }
+    (this["durationSeconds"] as? kotlinx.serialization.json.JsonPrimitive)?.content?.toLongOrNull()?.let { return it * 1000L }
+    return null
+}

@@ -156,7 +156,7 @@ class DiscordGateway(
                         }
                         val accepted =
                             discordSynchronized(connectionLock) {
-                                if (!isCurrent(generation) || !connectionAllowed()) return@synchronized false
+                                if (!isCurrent(generation) || !connectionAllowed()) return@discordSynchronized false
                                 session = this
                                 isOpen = true
                                 lastAckAtMs = DiscordClock.nowMs()
