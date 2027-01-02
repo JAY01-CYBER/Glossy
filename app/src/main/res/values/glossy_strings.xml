@@ -75,6 +75,8 @@
     <string name="daily_drop_single">Single</string>
     <string name="daily_drop_min">%1$d min</string>
     <string name="daily_drop_position">Pick %1$d of %2$d</string>
+    <string name="daily_drop_empty_title">Your drop is still steeping</string>
+    <string name="daily_drop_empty_desc">Like a few songs and Daily Drop will choose one for you each day.</string>
     <!-- Mix — the eyebrow above the title -->
     <string name="glossy_mix_eyebrow">Your sound, reimagined</string>
     <!-- Mix — the page title, filters, featured card and empty state -->

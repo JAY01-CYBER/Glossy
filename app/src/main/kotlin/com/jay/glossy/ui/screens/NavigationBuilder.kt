@@ -131,11 +131,8 @@ fun NavGraphBuilder.navigationBuilder(
         MixScreen(navController = navController)
     }
 
-    composable(Screens.Moods.route) {
-        MoodScreen(
-            navController = navController,
-            onBack = { navController.popBackStack() },
-        )
+    composable(Screens.DailyDrop.route) {
+        DailyDropScreen()
     }
 
     composable(Screens.Search.route) { backStackEntry ->
@@ -180,21 +177,6 @@ fun NavGraphBuilder.navigationBuilder(
 
     composable("mood_and_genres") {
         MoodAndGenresScreen(navController)
-    }
-
-    composable(
-        route = "mood/{name}",
-        arguments =
-            listOf(
-                navArgument("name") {
-                    type = NavType.StringType
-                },
-            ),
-    ) {
-        MoodMusicScreen(
-            navController = navController,
-            onBack = { navController.popBackStack() },
-        )
     }
 
     composable("account") {

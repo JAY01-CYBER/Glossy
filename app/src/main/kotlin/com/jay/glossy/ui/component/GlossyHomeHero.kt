@@ -36,6 +36,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -107,22 +108,24 @@ fun GlossyDailyDrop(
     onLongClick: (DailyDiscoverItem) -> Unit,
     onMoreClick: (DailyDiscoverItem) -> Unit,
     modifier: Modifier = Modifier,
+    pagerState: PagerState? = null,
 ) {
     if (items.isEmpty()) return
 
-    val pagerState = rememberPagerState(pageCount = { items.size })
+    val internalPagerState = rememberPagerState(pageCount = { items.size })
+    val state = pagerState ?: internalPagerState
 
     // A dismissed pick shifts every later one down a slot; keep the settled
     // page on a real pick rather than letting it run off the end.
     LaunchedEffect(items.size) {
-        if (pagerState.currentPage >= items.size) {
-            pagerState.scrollToPage(items.size - 1)
+        if (state.currentPage >= items.size) {
+            state.scrollToPage(items.size - 1)
         }
     }
 
     Column(modifier = modifier.fillMaxWidth()) {
         HorizontalPager(
-            state = pagerState,
+            state = state,
             // The page is the full width; the 24dp side padding is the
             // screen's own, so neighbours peek in at the edges as in the
             // design rather than sitting in a gutter.
@@ -150,7 +153,7 @@ fun GlossyDailyDrop(
                 horizontalArrangement = Arrangement.spacedBy(7.dp, Alignment.CenterHorizontally),
             ) {
                 repeat(items.size) { index ->
-                    val active = index == pagerState.settledPage
+                    val active = index == state.settledPage
                     Box(
                         modifier =
                             Modifier
@@ -403,6 +406,13 @@ fun GlossyDailyDropCard(
                 modifier = Modifier.size(24.dp),
             )
         }
+
+        Box(
+            modifier =
+                Modifier
+                    .matchParentSize()
+                    .border(GlossyDimens.Hairline, accent.copy(alpha = 0.26f), shape),
+        )
     }
 }
 

@@ -830,6 +830,7 @@ class MainActivity : ComponentActivity() {
                             Screens.Home.route,
                             Screens.Library.route,
                             Screens.Mix.route,
+                            Screens.DailyDrop.route,
                             Screens.ListenTogether.route,
                             "settings",
                         )

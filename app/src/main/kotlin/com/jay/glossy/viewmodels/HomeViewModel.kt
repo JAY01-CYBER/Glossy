@@ -427,7 +427,11 @@ class HomeViewModel @Inject constructor(
     private suspend fun getDailyDiscover() {
         val hideVideoSongs = context.dataStore.get(HideVideoSongsKey, false)
         val likedSongs = database.likedSongsByCreateDateAsc().first()
-        if (likedSongs.isEmpty()) return
+        if (likedSongs.isEmpty()) {
+            dailyDiscover.value = emptyList()
+            dismissedDailyDiscoverIds.value = emptySet()
+            return
+        }
 
         val seeds = likedSongs.distinctBy { it.id }.shuffled().take(5)
         val items = java.util.Collections.synchronizedList(mutableListOf<DailyDiscoverItem>())

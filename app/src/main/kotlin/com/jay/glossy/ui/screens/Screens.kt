@@ -32,11 +32,11 @@ sealed class Screens(
         route = "mix"
     )
 
-    object Moods : Screens(
-        titleId = R.string.moods,
-        iconIdInactive = R.drawable.mood,
-        iconIdActive = R.drawable.mood,
-        route = "moods"
+    object DailyDrop : Screens(
+        titleId = R.string.daily_drop_title,
+        iconIdInactive = R.drawable.daily_drop,
+        iconIdActive = R.drawable.daily_drop,
+        route = "daily_drop"
     )
 
     object Search : Screens(
@@ -62,7 +62,7 @@ sealed class Screens(
 
     companion object {
         /**
-         * The bottom bar of the new design: Home · Mix · Moods · Library.
+         * The bottom bar of the new design: Home · Mix · Daily Drop · Library.
          * Search rides the floating bar as its own pill, and Listen
          * Together stays in the top bar; all three are still reachable through
          * their routes.
@@ -71,6 +71,6 @@ sealed class Screens(
          * releases live on Home, so the tab only ever opened a second way to
          * the same browse endpoints.
          */
-        val MainScreens = listOf(Home, Mix, Moods, Library)
+        val MainScreens = listOf(Home, Mix, DailyDrop, Library)
     }
 }
