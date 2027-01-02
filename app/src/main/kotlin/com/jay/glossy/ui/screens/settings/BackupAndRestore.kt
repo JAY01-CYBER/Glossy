@@ -5,6 +5,9 @@
 
 package com.jay.glossy.ui.screens.settings
 
+import androidx.compose.runtime.LaunchedEffect
+import com.jay.glossy.shared.musiclink.PendingPlaylistImport
+
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.OutlinedTextField
 import com.jay.glossy.db.entities.ArtistEntity
@@ -120,6 +123,14 @@ fun BackupAndRestore(
     var importUrlInput by rememberSaveable { mutableStateOf("") }
     var isFetchingUrlPlaylist by remember { mutableStateOf(false) }
     var urlImportError by remember { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(Unit) {
+        PendingPlaylistImport.take()?.let { pendingUrl ->
+            importUrlInput = pendingUrl
+            urlImportError = null
+            showUrlImportDialog = true
+        }
+    }
 
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()

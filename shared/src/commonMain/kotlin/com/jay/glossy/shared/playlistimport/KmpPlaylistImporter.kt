@@ -106,7 +106,7 @@ object KmpPlaylistImporter {
             val page = YouTube.search(query, YouTube.SearchFilter.FILTER_SONG).getOrNull() ?: return null
             val candidates = page.items.filterIsInstance<InnertubeSongItem>().map { it.toMusicVideoSongItem() }
             if (candidates.isEmpty()) return null
-            return TrackMatcher.bestMatch(track, candidates) ?: candidates.firstOrNull()
+            return bestTrackMatch(track, candidates) ?: candidates.firstOrNull()
         } catch (e: CancellationException) {
             throw e
         } catch (_: Throwable) {

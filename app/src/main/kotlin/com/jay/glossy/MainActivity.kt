@@ -5,6 +5,14 @@
 
 package com.jay.glossy
 
+import com.jay.glossy.shared.musiclink.MusicLinkResolver
+import com.jay.glossy.shared.musiclink.MusicLinkTarget
+import com.jay.glossy.shared.musiclink.PendingPlaylistImport
+import com.jay.glossy.shared.musiclink.parseExternalMusicLink
+import com.jay.glossy.shared.musicvideo.AlbumItem as SharedAlbumItem
+import com.jay.glossy.shared.musicvideo.ArtistItem as SharedArtistItem
+import com.jay.glossy.shared.musicvideo.SongItem as SharedSongItem
+
 import com.jay.glossy.shared.ui.components.lyrics.LyricsTranslationSnackbar
 import com.jay.glossy.lyrics.LyricsTranslationHelper
 import com.jay.glossy.R
@@ -1852,7 +1860,8 @@ class MainActivity : ComponentActivity() {
         intent: Intent,
         navController: NavHostController,
     ) {
-        val uri = intent.data ?: intent.extras?.getString(Intent.EXTRA_TEXT)?.toUri() ?: return
+        val rawExtraText = intent.extras?.getString(Intent.EXTRA_TEXT)
+        val uri = intent.data ?: rawExtraText?.toUri() ?: return
         intent.data = null
         intent.removeExtra(Intent.EXTRA_TEXT)
         val coroutineScope = lifecycle.coroutineScope
@@ -1865,6 +1874,55 @@ class MainActivity : ComponentActivity() {
         if (!listenCode.isNullOrBlank() && isListenLink) {
             val username = dataStore.get(ListenTogetherUsernameKey, "").ifBlank { "Guest" }
             listenTogetherManager.joinRoom(listenCode, username)
+            return
+        }
+
+        val externalLink = parseExternalMusicLink(rawExtraText ?: uri.toString())
+        if (externalLink != null) {
+            coroutineScope.launch(Dispatchers.IO) {
+                runCatching { MusicLinkResolver.resolve(externalLink) }
+                    .onSuccess { target ->
+                        when (target) {
+                            is MusicLinkTarget.Item -> {
+                                when (val item = target.item) {
+                                    is SharedSongItem -> {
+                                        YouTube.queue(listOf(item.id)).onSuccess { queue ->
+                                            withContext(Dispatchers.Main) {
+                                                playerConnection?.playQueue(
+                                                    YouTubeQueue(
+                                                        WatchEndpoint(videoId = queue.firstOrNull()?.id ?: item.id),
+                                                        queue.firstOrNull()?.toMediaMetadata(),
+                                                    ),
+                                                )
+                                            }
+                                        }.onFailure { reportException(it) }
+                                    }
+                                    is SharedAlbumItem -> {
+                                        withContext(Dispatchers.Main) {
+                                            navController.navigate("album/${item.id}")
+                                        }
+                                    }
+                                    is SharedArtistItem -> {
+                                        withContext(Dispatchers.Main) {
+                                            navController.navigate("artist/${item.id}")
+                                        }
+                                    }
+                                }
+                            }
+                            is MusicLinkTarget.Playlist -> {
+                                PendingPlaylistImport.open(target.url)
+                                withContext(Dispatchers.Main) {
+                                    navController.navigate("settings/backup_restore")
+                                }
+                            }
+                            is MusicLinkTarget.Search -> {
+                                withContext(Dispatchers.Main) {
+                                    navController.navigate(SearchRoutes.resultRoute(target.query))
+                                }
+                            }
+                        }
+                    }.onFailure { reportException(it) }
+            }
             return
         }
 

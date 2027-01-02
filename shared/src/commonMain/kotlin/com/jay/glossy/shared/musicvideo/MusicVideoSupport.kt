@@ -5,6 +5,9 @@
 
 package com.jay.glossy.shared.musicvideo
 
+import com.metrolist.innertube.models.AlbumItem as InnertubeAlbumItem
+import com.metrolist.innertube.models.ArtistItem as InnertubeArtistItem
+
 import com.jay.glossy.constants.ContentCountryKey
 import com.jay.glossy.constants.ContentLanguageKey
 import com.jay.glossy.constants.MusicVideoCacheJsonKey
@@ -107,6 +110,42 @@ val SongItem.isVideoSong: Boolean
 
 val SongItem.isLive: Boolean
     get() = isLiveType(musicVideoType) && duration?.let { it > 0L } != true
+
+@Serializable
+data class AlbumItem(
+    override val id: String,
+    val playlistId: String = "",
+    override val title: String = "",
+    val artists: List<ArtistTiny> = emptyList(),
+    val year: Int? = null,
+    override val thumbnail: String? = null,
+    val isExplicit: Boolean = false,
+) : YTItem
+
+@Serializable
+data class ArtistItem(
+    override val id: String,
+    override val title: String = "",
+    override val thumbnail: String? = null,
+) : YTItem
+
+fun InnertubeAlbumItem.toMusicVideoAlbumItem(): AlbumItem =
+    AlbumItem(
+        id = browseId,
+        playlistId = playlistId,
+        title = title,
+        artists = artists?.map { ArtistTiny(id = it.id, name = it.name) }.orEmpty(),
+        year = year,
+        thumbnail = thumbnail,
+        isExplicit = explicit,
+    )
+
+fun InnertubeArtistItem.toMusicVideoArtistItem(): ArtistItem =
+    ArtistItem(
+        id = id,
+        title = title,
+        thumbnail = thumbnail,
+    )
 
 val SongItem.artworkExplicitness: Boolean?
     get() = if (isExplicit) true else explicitness
