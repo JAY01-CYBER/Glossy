@@ -7,6 +7,7 @@ package com.jay.glossy.ui.screens.settings.integrations
 
 import com.jay.glossy.R
 
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
@@ -32,6 +33,7 @@ import com.jay.glossy.ui.component.IconButton
 import com.jay.glossy.ui.component.IntegrationCard
 import com.jay.glossy.ui.component.IntegrationCardItem
 import com.jay.glossy.ui.utils.backToMain
+import com.jay.glossy.ui.utils.expressiveStaggerEntrance
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -40,9 +42,6 @@ fun IntegrationScreen(
 ) {
     val context = LocalContext.current
 
-    // Start loading the Spotify login page right away: by the time the user
-    // taps Spotify and the login screen opens, the multi-second page fetch is
-    // already well underway (or done).
     LaunchedEffect(Unit) {
         SpotifyLoginPrewarm.warm(context)
     }
@@ -53,57 +52,63 @@ fun IntegrationScreen(
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 16.dp),
     ) {
-        IntegrationCard(
-            title = "Presence",
-            items = listOf(
-                IntegrationCardItem(
-                    icon = painterResource(R.drawable.discord),
-                    title = { Text("Discord") },
-                    description = { Text("Show your current track on Discord Rich Presence") },
-                    onClick = { navController.navigate("settings/integrations/discord") },
+        Box(Modifier.expressiveStaggerEntrance(0)) {
+            IntegrationCard(
+                title = "Presence",
+                items = listOf(
+                    IntegrationCardItem(
+                        icon = painterResource(R.drawable.discord),
+                        title = { Text("Discord") },
+                        description = { Text("Show your current track on Discord Rich Presence") },
+                        onClick = { navController.navigate("settings/integrations/discord") },
+                    ),
                 ),
-            ),
-        )
+            )
+        }
 
         Spacer(Modifier.height(16.dp))
 
-        IntegrationCard(
-            title = "Scrobbling",
-            items = listOf(
-                IntegrationCardItem(
-                    icon = painterResource(R.drawable.ic_brand_lastfm),
-                    title = { Text("Last.fm") },
-                    description = { Text("Scrobble your listening history to Last.fm") },
-                    onClick = { navController.navigate("settings/integrations/lastfm") },
+        Box(Modifier.expressiveStaggerEntrance(1)) {
+            IntegrationCard(
+                title = "Scrobbling",
+                items = listOf(
+                    IntegrationCardItem(
+                        icon = painterResource(R.drawable.ic_brand_lastfm),
+                        title = { Text("Last.fm") },
+                        description = { Text("Scrobble your listening history to Last.fm") },
+                        onClick = { navController.navigate("settings/integrations/lastfm") },
+                    ),
+                    IntegrationCardItem(
+                        icon = painterResource(R.drawable.ic_brand_listenbrainz),
+                        title = { Text("ListenBrainz") },
+                        description = { Text("Track and scrobble your listens to ListenBrainz") },
+                        onClick = { navController.navigate("settings/integrations/listenbrainz") },
+                    ),
                 ),
-                IntegrationCardItem(
-                    icon = painterResource(R.drawable.ic_brand_listenbrainz),
-                    title = { Text("ListenBrainz") },
-                    description = { Text("Track and scrobble your listens to ListenBrainz") },
-                    onClick = { navController.navigate("settings/integrations/listenbrainz") },
-                ),
-            ),
-        )
+            )
+        }
 
         Spacer(Modifier.height(16.dp))
 
-        IntegrationCard(
-            title = "Music Services",
-            items = listOf(
-                IntegrationCardItem(
-                    icon = painterResource(R.drawable.ic_brand_spotify),
-                    title = { Text("Spotify") },
-                    description = { Text("Connect your Spotify account for Canvas & playlists") },
-                    onClick = { navController.navigate("settings/integrations/spotify") },
+        Box(Modifier.expressiveStaggerEntrance(2)) {
+            IntegrationCard(
+                title = "Music Services",
+                items = listOf(
+                    IntegrationCardItem(
+                        icon = painterResource(R.drawable.ic_brand_spotify),
+                        title = { Text("Spotify") },
+                        description = { Text("Connect your Spotify account for Canvas & playlists") },
+                        onClick = { navController.navigate("settings/integrations/spotify") },
+                    ),
+                    IntegrationCardItem(
+                        icon = painterResource(R.drawable.key),
+                        title = { Text("Spotify Token Login") },
+                        description = { Text("Paste your sp_dc token to enable Canvas & playlist import") },
+                        onClick = { navController.navigate("settings/integrations/spotify_token") },
+                    ),
                 ),
-                IntegrationCardItem(
-                    icon = painterResource(R.drawable.key),
-                    title = { Text("Spotify Token Login") },
-                    description = { Text("Paste your sp_dc token to enable Canvas & playlist import") },
-                    onClick = { navController.navigate("settings/integrations/spotify_token") },
-                ),
-            ),
-        )
+            )
+        }
 
         Spacer(Modifier.height(24.dp))
     }
