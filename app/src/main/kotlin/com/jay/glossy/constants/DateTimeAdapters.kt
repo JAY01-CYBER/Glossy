@@ -1,6 +1,7 @@
 package com.jay.glossy.constants
 
 import com.jay.glossy.ui.screens.OptionStats
+import java.time.LocalDate
 import java.time.LocalDateTime
 
 private fun LocalDateTime.toCalendarDateTime(): CalendarDateTime =
@@ -29,3 +30,7 @@ fun statToPeriod(
     now: LocalDateTime = LocalDateTime.now(),
 ): LocalDateTime =
     statPeriodCutoff(selection, test, now.toCalendarDateTime()).toLocalDateTime()
+
+fun LocalDate.toCalendarDate(): CalendarDate = CalendarDate(year, monthValue, dayOfMonth)
+
+fun CalendarDate.toLocalDate(): LocalDate = LocalDate.of(year, month, day)
