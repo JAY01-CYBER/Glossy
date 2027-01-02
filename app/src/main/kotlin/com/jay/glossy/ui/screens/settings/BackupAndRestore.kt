@@ -167,11 +167,11 @@ fun BackupAndRestore(
 
     var appleUserToken by remember { mutableStateOf<String?>(null) }
     var deezerManager by remember { mutableStateOf<DeezerImportManager?>(null) }
-    var deezerRawPlaylists by remember { mutableStateOf>(emptyMap()) }
+    var deezerRawPlaylists by remember { mutableStateOf(emptyList<DeezerImportManager.LoadedPlaylist>()) }
     var tidalManager by remember { mutableStateOf<TidalImportManager?>(null) }
-    var tidalRawPlaylists by remember { mutableStateOf>(emptyMap()) }
+    var tidalRawPlaylists by remember { mutableStateOf(emptyList<TidalImportManager.LoadedPlaylist>()) }
     var amazonManager by remember { mutableStateOf<AmazonMusicImportManager?>(null) }
-    var amazonRawPlaylists by remember { mutableStateOf>(emptyMap()) }
+    var amazonRawPlaylists by remember { mutableStateOf(emptyList<AmazonMusicImportManager.LoadedPlaylist>()) }
 
     DisposableEffect(Unit) {
         onDispose {
@@ -774,7 +774,7 @@ fun BackupAndRestore(
                                     val mgr = DeezerImportManager().also { it.authenticate(creds.arl) }
                                     deezerManager = mgr
                                     val pls = mgr.loadPlaylists("Liked Songs")
-                                    deezerRawPlaylists = pls.associateBy { it.id }
+                                    deezerRawPlaylists = pls
                                     pls.map {
                                         AccountPlaylistChoice(
                                             id = it.id,
@@ -790,7 +790,7 @@ fun BackupAndRestore(
                                     val mgr = TidalImportManager().also { it.authenticate(creds.sessionId, creds.userId) }
                                     tidalManager = mgr
                                     val pls = mgr.loadPlaylists("Liked Songs")
-                                    tidalRawPlaylists = pls.associateBy { it.id }
+                                    tidalRawPlaylists = pls
                                     pls.map {
                                         AccountPlaylistChoice(
                                             id = it.id,
@@ -806,7 +806,7 @@ fun BackupAndRestore(
                                     val mgr = AmazonMusicImportManager().also { it.authenticate(creds.cookie, creds.marketplaceHost) }
                                     amazonManager = mgr
                                     val pls = mgr.loadPlaylists("Liked Songs")
-                                    amazonRawPlaylists = pls.associateBy { it.id }
+                                    amazonRawPlaylists = pls
                                     pls.map {
                                         AccountPlaylistChoice(
                                             id = it.id,
@@ -861,19 +861,19 @@ fun BackupAndRestore(
 
                                 AccountLoginProvider.DEEZER -> {
                                     val mgr = deezerManager ?: error("Deezer session expired")
-                                    val raw = deezerRawPlaylists[choice.id] ?: error("Playlist not found")
+                                    val raw = deezerRawPlaylists.firstOrNull { it.id == choice.id } ?: error("Playlist not found")
                                     mgr.loadPlaylist(raw, "Liked Songs")
                                 }
 
                                 AccountLoginProvider.TIDAL -> {
                                     val mgr = tidalManager ?: error("Tidal session expired")
-                                    val raw = tidalRawPlaylists[choice.id] ?: error("Playlist not found")
+                                    val raw = tidalRawPlaylists.firstOrNull { it.id == choice.id } ?: error("Playlist not found")
                                     mgr.loadPlaylist(raw, "Liked Songs")
                                 }
 
                                 AccountLoginProvider.AMAZON_MUSIC -> {
                                     val mgr = amazonManager ?: error("Amazon Music session expired")
-                                    val raw = amazonRawPlaylists[choice.id] ?: error("Playlist not found")
+                                    val raw = amazonRawPlaylists.firstOrNull { it.id == choice.id } ?: error("Playlist not found")
                                     mgr.loadPlaylist(raw, "Liked Songs")
                                 }
                             }
