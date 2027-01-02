@@ -57,12 +57,15 @@ import com.jay.glossy.utils.get
 import com.jay.glossy.utils.reportException
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
@@ -125,6 +128,7 @@ class HomeViewModel @Inject constructor(
 
     val quickPicks = MutableStateFlow<List<Song>?>(null)
     val dailyDiscover = MutableStateFlow<List<DailyDiscoverItem>?>(null)
+    private var dailyDiscoverJob: Job? = null
     /**
      * Recommendations the user sent away with "Not for me" today. The set
      * lives here rather than in the composable so it survives the card's own
@@ -424,6 +428,29 @@ class HomeViewModel @Inject constructor(
     private var lastProcessedCookie: String? = null
     private var isProcessingAccountData = false
 
+    /**
+     * Fetches today's picks in the background. A fetch already in flight is
+     * cancelled so the latest set of liked songs wins; a failed fetch falls
+     * back to an empty set instead of leaving Daily Drop loading forever.
+     */
+    fun refreshDailyDiscover() {
+        dailyDiscoverJob?.cancel()
+        // A refresh that starts from an empty set should show the loading card
+        // rather than the "nothing yet" message; existing picks stay on screen
+        // while the next set is fetched.
+        if (dailyDiscover.value.isNullOrEmpty()) dailyDiscover.value = null
+        dailyDiscoverJob = viewModelScope.launch(Dispatchers.IO) {
+            try {
+                getDailyDiscover()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Timber.e(e, "Failed to load Daily Drop")
+                if (dailyDiscover.value == null) dailyDiscover.value = emptyList()
+            }
+        }
+    }
+
     private suspend fun getDailyDiscover() {
         val hideVideoSongs = context.dataStore.get(HideVideoSongsKey, false)
         val likedSongs = database.likedSongsByCreateDateAsc().first()
@@ -439,22 +466,35 @@ class HomeViewModel @Inject constructor(
         kotlinx.coroutines.coroutineScope {
             seeds.map { seed ->
                 launch(Dispatchers.IO) {
-                    val endpoint = YouTube.next(WatchEndpoint(videoId = seed.id)).getOrNull()?.relatedEndpoint
-                    if (endpoint != null) {
-                        YouTube.related(endpoint).onSuccess { page ->
-                            val recommendations = page.songs
-                                .filter { item ->
-                                    if (hideVideoSongs && item.isVideoSong) return@filter false
-                                    if (item.explicit) return@filter false
-                                    true
-                                }
-                                .shuffled()
+                    val nextResult =
+                        YouTube.next(WatchEndpoint(videoId = seed.id)).getOrNull() ?: return@launch
+                    val endpoint = nextResult.relatedEndpoint
+                    val relatedSongs =
+                        endpoint?.let { YouTube.related(it).getOrNull()?.songs }.orEmpty()
 
-                            val recommendation = recommendations.firstOrNull { rec -> rec.id != seed.id }
-                            if (recommendation != null) {
-                                items.add(DailyDiscoverItem(seed = seed, recommendation = recommendation, relatedEndpoint = endpoint))
+                    fun eligible(songs: List<SongItem>): List<SongItem> =
+                        songs
+                            .filter { item ->
+                                item.id != seed.id &&
+                                    !(hideVideoSongs && item.isVideoSong) &&
+                                    !item.explicit
                             }
-                        }
+                            .shuffled()
+
+                    // The Related tab is the first choice, but it can come back
+                    // empty or 404 for a valid song; the watch-next queue is
+                    // still a solid set of neighbours to fall back to.
+                    val recommendation =
+                        eligible(relatedSongs).firstOrNull()
+                            ?: eligible(nextResult.items).firstOrNull()
+                    if (recommendation != null) {
+                        items.add(
+                            DailyDiscoverItem(
+                                seed = seed,
+                                recommendation = recommendation,
+                                relatedEndpoint = endpoint,
+                            ),
+                        )
                     }
                 }
             }.forEach { it.join() }
@@ -612,6 +652,7 @@ class HomeViewModel @Inject constructor(
 
     private suspend fun load() {
         isLoading.value = true
+        refreshDailyDiscover()
         val hideExplicit = context.dataStore.get(HideExplicitKey, false)
         val hideVideoSongs = context.dataStore.get(HideVideoSongsKey, false)
         val hideYoutubeShorts = context.dataStore.get(HideYoutubeShortsKey, false)
@@ -668,7 +709,6 @@ class HomeViewModel @Inject constructor(
             .filter { it is Song || it is Album }
         isLoading.value = false
 
-        viewModelScope.launch(Dispatchers.IO) { getDailyDiscover() }
         viewModelScope.launch(Dispatchers.IO) { getCommunityPlaylists() }
 
         viewModelScope.launch(Dispatchers.IO) {
@@ -958,6 +998,20 @@ class HomeViewModel @Inject constructor(
                     if (YouTube.cookie != null && accountPlaylists.value != null) {
                         loadAccountPlaylists()
                     }
+                }
+        }
+
+        // Liking or unliking a song changes the seeds today's picks are built
+        // from. The screen's ViewModel outlives a visit to the tab, so react to
+        // the library instead of only fetching once per process: the first load
+        // already asks for picks, so skip Room's initial snapshot.
+        viewModelScope.launch(Dispatchers.IO) {
+            database.likedSongsByCreateDateAsc()
+                .map { songs -> songs.map { it.id }.sorted() }
+                .distinctUntilChanged()
+                .drop(1)
+                .collect {
+                    if (isHomeDataLoaded) refreshDailyDiscover()
                 }
         }
     }
