@@ -33,7 +33,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
@@ -42,8 +41,6 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton as M3IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -52,6 +49,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
@@ -72,37 +70,42 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.navigation.NavController
 import coil3.compose.AsyncImage
+import com.jay.glossy.LocalDatabase
 import com.jay.glossy.LocalPlayerAwareWindowInsets
 import com.jay.glossy.R
 import com.jay.glossy.backup.AutoBackupEntry
 import com.jay.glossy.backup.AutoBackupManager
-import com.jay.glossy.db.entities.ArtistEntity
+import com.jay.glossy.constants.InnerTubeCookieKey
 import com.jay.glossy.db.entities.Song
-import com.jay.glossy.db.entities.SongEntity
 import com.jay.glossy.playlistimport.AccountLoginProvider
 import com.jay.glossy.playlistimport.AccountPlaylistChoice
-import com.jay.glossy.playlistimport.AccountPlaylistPickerDialog
+import com.jay.glossy.playlistimport.GlossyPlaylistImportController
+import com.jay.glossy.playlistimport.ImportDestinationSheet
+import com.jay.glossy.playlistimport.MultiPlaylistPickerSheet
+import com.jay.glossy.playlistimport.PlaylistImportProgressCard
+import com.jay.glossy.playlistimport.PlaylistTrackReviewSheet
+import com.jay.glossy.playlistimport.PreparedPlaylistBundle
 import com.jay.glossy.playlistimport.ProviderAccountLoginFlow
+import com.jay.glossy.playlistimport.ProviderChoiceSheet
 import com.jay.glossy.playlistimport.ProviderLoginCredentials
 import com.jay.glossy.shared.amazonmusicimport.AmazonMusicImportManager
 import com.jay.glossy.shared.backup.AutoBackupFrequency
 import com.jay.glossy.shared.deezerimport.DeezerImportManager
 import com.jay.glossy.shared.musiclink.PendingPlaylistImport
 import com.jay.glossy.shared.playlistimport.AppleMusicPlaylistImporter
-import com.jay.glossy.shared.playlistimport.ImportedPlaylistData
 import com.jay.glossy.shared.playlistimport.KmpPlaylistImporter
+import com.jay.glossy.shared.playlistimport.PlaylistImportManager
 import com.jay.glossy.shared.tidalimport.TidalImportManager
 import com.jay.glossy.ui.component.DefaultDialog
 import com.jay.glossy.ui.component.IconButton
 import com.jay.glossy.ui.component.Material3SettingsGroup
 import com.jay.glossy.ui.component.Material3SettingsItem
-import com.jay.glossy.ui.menu.AddToPlaylistDialogOnline
 import com.jay.glossy.ui.menu.CsvColumnMappingDialog
 import com.jay.glossy.ui.menu.CsvImportProgressDialog
-import com.jay.glossy.ui.menu.LoadingScreen
 import com.jay.glossy.ui.utils.ExpressiveMotion
 import com.jay.glossy.ui.utils.backToMain
 import com.jay.glossy.ui.utils.expressiveStaggerEntrance
+import com.jay.glossy.utils.rememberPreference
 import com.jay.glossy.viewmodels.BackupPreviewInfo
 import com.jay.glossy.viewmodels.BackupRestoreViewModel
 import com.jay.glossy.viewmodels.ConvertedSongLog
@@ -121,15 +124,19 @@ fun BackupAndRestore(
     viewModel: BackupRestoreViewModel = hiltViewModel(),
 ) {
     val context = LocalContext.current
+    val database = LocalDatabase.current
     val coroutineScope = rememberCoroutineScope()
 
+    val innerTubeCookie by rememberPreference(InnerTubeCookieKey, "")
+    val canSyncToYouTube = innerTubeCookie.isNotEmpty()
+    val allPlaylists by remember(database) { database.playlistsByNameAsc() }.collectAsState(initial = emptyList())
+    val editablePlaylists = remember(allPlaylists) { allPlaylists.filter { it.playlist.isEditable } }
+    val importJobState by GlossyPlaylistImportController.state.collectAsState()
+
+    // Legacy CSV bridge state (routed into new Metrolist destination sheet when mapped)
     var importedTitle by remember { mutableStateOf("") }
     val importedSongs = remember { mutableStateListOf<Song>() }
     var showChoosePlaylistDialogOnline by rememberSaveable { mutableStateOf(false) }
-
-    var currentImportSong by rememberSaveable { mutableStateOf("") }
-    var isProgressStarted by rememberSaveable { mutableStateOf(false) }
-    var progressPercentage by rememberSaveable { mutableIntStateOf(0) }
 
     var csvImportState by remember { mutableStateOf<CsvImportState?>(null) }
     var showCsvColumnMapping by rememberSaveable { mutableStateOf(false) }
@@ -138,23 +145,25 @@ fun BackupAndRestore(
     val csvRecentLogs = remember { mutableStateListOf<ConvertedSongLog>() }
     var pendingCsvUri by remember { mutableStateOf<android.net.Uri?>(null) }
 
+    // Restore confirmation dialog state
     var showRestoreConfirmDialog by rememberSaveable { mutableStateOf(false) }
     var pendingRestoreUri by remember { mutableStateOf<android.net.Uri?>(null) }
     var backupPreviewInfo by remember { mutableStateOf<BackupPreviewInfo?>(null) }
     var isLoadingAccountInfo by remember { mutableStateOf(false) }
     var accountCheckFailed by remember { mutableStateOf(false) }
 
+    // Auto Backup state
     var autoBackupState by remember { mutableStateOf(AutoBackupManager.readState(context)) }
     var isRunningAutoBackup by remember { mutableStateOf(false) }
     var showSavedAutoBackups by rememberSaveable { mutableStateOf(false) }
 
-    var activeImportProviderName by rememberSaveable { mutableStateOf<String?>(null) }
-    val activeImportProvider = activeImportProviderName?.let { name ->
+    // Metrolist sheet flow state: ProviderChoice -> MultiPlaylistPicker -> Review -> Destination
+    var activeChoiceProviderName by rememberSaveable { mutableStateOf<String?>(null) }
+    val activeChoiceProvider = activeChoiceProviderName?.let { name ->
         PlaylistImportProvider.entries.firstOrNull { it.name == name }
     }
-    var importUrlInput by rememberSaveable { mutableStateOf("") }
-    var isFetchingUrlPlaylist by remember { mutableStateOf(false) }
-    var urlImportError by remember { mutableStateOf<String?>(null) }
+    var prefillUrl by rememberSaveable { mutableStateOf("") }
+    var choiceError by remember { mutableStateOf<String?>(null) }
 
     var activeLoginProvider by remember { mutableStateOf<AccountLoginProvider?>(null) }
     var isAuthenticatingAccount by remember { mutableStateOf(false) }
@@ -162,9 +171,12 @@ fun BackupAndRestore(
 
     var pickerProvider by remember { mutableStateOf<AccountLoginProvider?>(null) }
     var pickerChoices by remember { mutableStateOf<List<AccountPlaylistChoice>>(emptyList()) }
-    var isLoadingAccountTracks by remember { mutableStateOf(false) }
-    var accountPickerError by remember { mutableStateOf<String?>(null) }
+    var selectedPickerIds by remember { mutableStateOf<Set<String>>(emptySet()) }
 
+    var reviewBundles by remember { mutableStateOf<List<PreparedPlaylistBundle>>(emptyList()) }
+    var destinationBundles by remember { mutableStateOf<List<PreparedPlaylistBundle>>(emptyList()) }
+
+    // Active account session holders
     var appleUserToken by remember { mutableStateOf<String?>(null) }
     var deezerManager by remember { mutableStateOf<DeezerImportManager?>(null) }
     var deezerRawPlaylists by remember { mutableStateOf(emptyList<DeezerImportManager.LoadedPlaylist>()) }
@@ -181,37 +193,91 @@ fun BackupAndRestore(
         }
     }
 
-    fun openProviderDialog(provider: PlaylistImportProvider, prefillUrl: String = "") {
-        importUrlInput = prefillUrl
-        urlImportError = null
-        activeImportProviderName = provider.name
-    }
-
-    fun deliverImportedData(data: ImportedPlaylistData): Boolean {
-        val mapped =
-            data.tracks.mapNotNull { track ->
-                val title = track.title.trim()
-                if (title.isEmpty()) return@mapNotNull null
-                val artistList =
-                    track.artist
-                        .split(";", ",")
-                        .map { it.trim() }
-                        .filter { it.isNotEmpty() }
-                        .map { ArtistEntity(id = "", name = it) }
-                Song(
-                    song = SongEntity(
-                        id = track.videoId.orEmpty(),
-                        title = title,
-                    ),
-                    artists = artistList,
+    // Bridge CSV completion into the Metrolist Review -> Destination flow
+    LaunchedEffect(showChoosePlaylistDialogOnline) {
+        if (showChoosePlaylistDialogOnline && importedSongs.isNotEmpty()) {
+            val csvTracks = importedSongs.map { song ->
+                PlaylistImportManager.CsvTrack(
+                    title = song.song.title,
+                    artist = song.artists.joinToString(", ") { it.name },
                 )
             }
-        if (mapped.isEmpty()) return false
-        importedTitle = data.title
-        importedSongs.clear()
-        importedSongs.addAll(mapped)
-        showChoosePlaylistDialogOnline = true
-        return true
+            reviewBundles = listOf(
+                PreparedPlaylistBundle(
+                    id = "csv_${System.currentTimeMillis()}",
+                    title = importedTitle.ifBlank { "Imported CSV Playlist" },
+                    source = "CSV",
+                    tracks = csvTracks,
+                ),
+            )
+            showChoosePlaylistDialogOnline = false
+        }
+    }
+
+    fun openProviderSheet(provider: PlaylistImportProvider, initialUrl: String = "") {
+        prefillUrl = initialUrl
+        choiceError = null
+        activeChoiceProviderName = provider.name
+    }
+
+    fun handleUrlSubmitted(provider: PlaylistImportProvider, rawUrl: String) {
+        val trimmedUrl = rawUrl.trim()
+        if (trimmedUrl.isBlank()) return
+        GlossyPlaylistImportController.setFetching(
+            source = provider.displayName,
+            detail = "Loading tracks from link...",
+        )
+        coroutineScope.launch(Dispatchers.IO) {
+            val ytListId = extractYouTubePlaylistId(trimmedUrl)
+            val result: Result<PreparedPlaylistBundle> =
+                if (ytListId != null) {
+                    YouTube.queue(null, ytListId).map { queue ->
+                        val tracks = queue.map { item ->
+                            PlaylistImportManager.CsvTrack(
+                                title = item.title,
+                                artist = item.artists.joinToString(", ") { it.name },
+                                videoId = item.id,
+                            )
+                        }
+                        val preResolved = queue.mapIndexed { idx, item -> idx to item }.toMap()
+                        PreparedPlaylistBundle(
+                            id = "yt_$ytListId",
+                            title = "YouTube Music Playlist",
+                            source = "YouTube Music",
+                            tracks = tracks,
+                            preResolvedSongs = preResolved,
+                        )
+                    }
+                } else {
+                    KmpPlaylistImporter.loadFromUrl(trimmedUrl).map { data ->
+                        PreparedPlaylistBundle(
+                            id = "url_${System.currentTimeMillis()}",
+                            title = data.title.ifBlank { "${provider.displayName} Playlist" },
+                            source = provider.displayName,
+                            tracks = data.tracks,
+                        )
+                    }
+                }
+
+            withContext(Dispatchers.Main) {
+                result.onSuccess { bundle ->
+                    GlossyPlaylistImportController.clearFetchingIfActive()
+                    if (bundle.tracks.isEmpty()) {
+                        GlossyPlaylistImportController.setFailed(
+                            source = provider.displayName,
+                            message = "No tracks were found at that link.",
+                        )
+                    } else {
+                        reviewBundles = listOf(bundle)
+                    }
+                }.onFailure { err ->
+                    GlossyPlaylistImportController.setFailed(
+                        source = provider.displayName,
+                        message = err.message ?: "Failed to load playlist from ${provider.displayName}",
+                    )
+                }
+            }
+        }
     }
 
     fun triggerRestorePreview(uri: android.net.Uri) {
@@ -236,7 +302,7 @@ fun BackupAndRestore(
 
     LaunchedEffect(Unit) {
         PendingPlaylistImport.take()?.let { pendingUrl ->
-            openProviderDialog(detectPlaylistImportProvider(pendingUrl), prefillUrl = pendingUrl)
+            openProviderSheet(detectPlaylistImportProvider(pendingUrl), initialUrl = pendingUrl)
         }
         val ran = AutoBackupManager.runIfDue(context, viewModel.database)
         if (ran) {
@@ -268,10 +334,21 @@ fun BackupAndRestore(
         rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
             if (uri == null) return@rememberLauncherForActivityResult
             val result = viewModel.loadM3UOnline(context, uri)
-            importedSongs.clear()
-            importedSongs.addAll(result)
-            if (importedSongs.isNotEmpty()) {
-                showChoosePlaylistDialogOnline = true
+            if (result.isNotEmpty()) {
+                val tracks = result.map { s ->
+                    PlaylistImportManager.CsvTrack(
+                        title = s.song.title,
+                        artist = s.artists.joinToString(", ") { it.name },
+                    )
+                }
+                reviewBundles = listOf(
+                    PreparedPlaylistBundle(
+                        id = "m3u_${System.currentTimeMillis()}",
+                        title = "Imported M3U Playlist",
+                        source = "M3U",
+                        tracks = tracks,
+                    ),
+                )
             }
         }
 
@@ -287,12 +364,20 @@ fun BackupAndRestore(
             ),
         )
 
+        // Live Metrolist-style Wavy Progress & Result Card
+        PlaylistImportProgressCard(
+            state = importJobState,
+            onCancel = { GlossyPlaylistImportController.cancel() },
+            onDismiss = { GlossyPlaylistImportController.dismiss() },
+        )
+
+        // Section 1: Automatic Backup
         Column(modifier = Modifier.expressiveStaggerEntrance(0)) {
             Text(
                 text = "Automatic backup",
                 style = MaterialTheme.typography.titleSmall,
                 color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.padding(start = 12.dp, top = 8.dp, bottom = 8.dp),
+                modifier = Modifier.padding(start = 12.dp, top = 4.dp, bottom = 8.dp),
             )
             Surface(
                 shape = RoundedCornerShape(24.dp),
@@ -451,6 +536,7 @@ fun BackupAndRestore(
 
         Spacer(Modifier.height(16.dp))
 
+        // Section 2: Manual Backup & Restore
         val appName = stringResource(R.string.app_name)
         Column(modifier = Modifier.expressiveStaggerEntrance(1)) {
             Text(
@@ -490,6 +576,7 @@ fun BackupAndRestore(
 
         Spacer(Modifier.height(16.dp))
 
+        // Section 3: Metrolist Per-Platform Playlist Imports
         Column(modifier = Modifier.expressiveStaggerEntrance(2)) {
             Text(
                 text = "Playlist imports",
@@ -505,37 +592,37 @@ fun BackupAndRestore(
                             title = { Text("Spotify") },
                             description = { Text("Connect your account or paste a Spotify link") },
                             icon = painterResource(R.drawable.ic_brand_spotify),
-                            onClick = { openProviderDialog(PlaylistImportProvider.SPOTIFY) },
+                            onClick = { openProviderSheet(PlaylistImportProvider.SPOTIFY) },
                         ),
                         Material3SettingsItem(
                             title = { Text("Apple Music") },
                             description = { Text("Connect your account or paste an Apple Music link") },
                             icon = painterResource(R.drawable.ic_brand_apple_music),
-                            onClick = { openProviderDialog(PlaylistImportProvider.APPLE_MUSIC) },
+                            onClick = { openProviderSheet(PlaylistImportProvider.APPLE_MUSIC) },
                         ),
                         Material3SettingsItem(
                             title = { Text("YouTube Music") },
                             description = { Text("Import public playlists from YouTube or YouTube Music links") },
                             icon = painterResource(R.drawable.ic_brand_youtube_music),
-                            onClick = { openProviderDialog(PlaylistImportProvider.YOUTUBE_MUSIC) },
+                            onClick = { openProviderSheet(PlaylistImportProvider.YOUTUBE_MUSIC) },
                         ),
                         Material3SettingsItem(
                             title = { Text("Deezer") },
                             description = { Text("Connect your account or paste a Deezer link") },
                             icon = painterResource(R.drawable.ic_brand_deezer),
-                            onClick = { openProviderDialog(PlaylistImportProvider.DEEZER) },
+                            onClick = { openProviderSheet(PlaylistImportProvider.DEEZER) },
                         ),
                         Material3SettingsItem(
                             title = { Text("Tidal") },
                             description = { Text("Connect your account or paste a Tidal link") },
                             icon = painterResource(R.drawable.ic_brand_tidal),
-                            onClick = { openProviderDialog(PlaylistImportProvider.TIDAL) },
+                            onClick = { openProviderSheet(PlaylistImportProvider.TIDAL) },
                         ),
                         Material3SettingsItem(
                             title = { Text("Amazon Music") },
                             description = { Text("Connect your account or paste an Amazon Music link") },
                             icon = painterResource(R.drawable.ic_brand_amazon_music),
-                            onClick = { openProviderDialog(PlaylistImportProvider.AMAZON_MUSIC) },
+                            onClick = { openProviderSheet(PlaylistImportProvider.AMAZON_MUSIC) },
                         ),
                         Material3SettingsItem(
                             title = { Text(stringResource(R.string.import_online)) },
@@ -577,172 +664,49 @@ fun BackupAndRestore(
         },
     )
 
-    activeImportProvider?.let { provider ->
-        AlertDialog(
-            onDismissRequest = {
-                if (!isFetchingUrlPlaylist) {
-                    activeImportProviderName = null
-                }
-            },
-            icon = {
-                Icon(
-                    painter = painterResource(provider.iconRes),
-                    contentDescription = null,
-                    modifier = Modifier.size(24.dp),
-                )
-            },
-            title = { Text(provider.displayName) },
-            text = {
-                Column(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    Text(
-                        text = provider.prompt,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    if (provider.supportsAccountLogin) {
-                        OutlinedButton(
-                            onClick = {
-                                activeImportProviderName = null
-                                when (provider) {
-                                    PlaylistImportProvider.SPOTIFY -> navController.navigate("settings/integrations/spotify")
-                                    PlaylistImportProvider.APPLE_MUSIC -> {
-                                        accountAuthError = null
-                                        activeLoginProvider = AccountLoginProvider.APPLE_MUSIC
-                                    }
-                                    PlaylistImportProvider.DEEZER -> {
-                                        accountAuthError = null
-                                        activeLoginProvider = AccountLoginProvider.DEEZER
-                                    }
-                                    PlaylistImportProvider.TIDAL -> {
-                                        accountAuthError = null
-                                        activeLoginProvider = AccountLoginProvider.TIDAL
-                                    }
-                                    PlaylistImportProvider.AMAZON_MUSIC -> {
-                                        accountAuthError = null
-                                        activeLoginProvider = AccountLoginProvider.AMAZON_MUSIC
-                                    }
-                                    else -> Unit
-                                }
-                            },
-                            enabled = !isFetchingUrlPlaylist,
-                            modifier = Modifier.fillMaxWidth(),
-                        ) {
-                            Text("Connect ${provider.displayName} account")
+    // Step 1: Metrolist ProviderChoiceSheet (ModalBottomSheet + Connect + Paste + Start)
+    activeChoiceProvider?.let { provider ->
+        ProviderChoiceSheet(
+            title = provider.displayName,
+            description = provider.prompt,
+            iconRes = provider.iconRes,
+            accountActionLabel = if (provider.supportsAccountLogin) "Connect ${provider.displayName} account" else null,
+            linkLabel = provider.fieldLabel,
+            linkHint = provider.urlHint,
+            initialUrl = prefillUrl,
+            errorText = choiceError,
+            onConnectAccount = if (provider.supportsAccountLogin) {
+                {
+                    when (provider) {
+                        PlaylistImportProvider.SPOTIFY -> navController.navigate("settings/integrations/spotify")
+                        PlaylistImportProvider.APPLE_MUSIC -> {
+                            accountAuthError = null
+                            activeLoginProvider = AccountLoginProvider.APPLE_MUSIC
                         }
-                    }
-                    OutlinedTextField(
-                        value = importUrlInput,
-                        onValueChange = {
-                            importUrlInput = it
-                            urlImportError = null
-                        },
-                        label = { Text(provider.fieldLabel) },
-                        placeholder = { Text(provider.urlHint) },
-                        singleLine = true,
-                        enabled = !isFetchingUrlPlaylist,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                    if (isFetchingUrlPlaylist) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
-                            Spacer(Modifier.size(10.dp))
-                            Text("Fetching ${provider.displayName} tracks...", style = MaterialTheme.typography.bodySmall)
+                        PlaylistImportProvider.DEEZER -> {
+                            accountAuthError = null
+                            activeLoginProvider = AccountLoginProvider.DEEZER
                         }
-                    }
-                    urlImportError?.let { err ->
-                        Text(
-                            text = err,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.error,
-                        )
+                        PlaylistImportProvider.TIDAL -> {
+                            accountAuthError = null
+                            activeLoginProvider = AccountLoginProvider.TIDAL
+                        }
+                        PlaylistImportProvider.AMAZON_MUSIC -> {
+                            accountAuthError = null
+                            activeLoginProvider = AccountLoginProvider.AMAZON_MUSIC
+                        }
+                        else -> Unit
                     }
                 }
+            } else {
+                null
             },
-            confirmButton = {
-                TextButton(
-                    enabled = !isFetchingUrlPlaylist && importUrlInput.isNotBlank(),
-                    onClick = {
-                        val trimmedUrl = importUrlInput.trim()
-                        isFetchingUrlPlaylist = true
-                        urlImportError = null
-                        coroutineScope.launch(Dispatchers.IO) {
-                            val ytListId = extractYouTubePlaylistId(trimmedUrl)
-                            val importedResult: Result<Pair<String, List<Song>>> =
-                                if (ytListId != null) {
-                                    YouTube.queue(null, ytListId).map { queue ->
-                                        val songs = queue.map { item ->
-                                            Song(
-                                                song = SongEntity(
-                                                    id = item.id,
-                                                    title = item.title,
-                                                ),
-                                                artists = item.artists.map { artist ->
-                                                    ArtistEntity(id = artist.id.orEmpty(), name = artist.name)
-                                                },
-                                            )
-                                        }
-                                        "YouTube Music Playlist" to songs
-                                    }
-                                } else {
-                                    KmpPlaylistImporter.loadFromUrl(trimmedUrl).map { data ->
-                                        val mapped =
-                                            data.tracks.mapNotNull { track ->
-                                                val title = track.title.trim()
-                                                if (title.isEmpty()) return@mapNotNull null
-                                                val artistList =
-                                                    track.artist
-                                                        .split(";", ",")
-                                                        .map { it.trim() }
-                                                        .filter { it.isNotEmpty() }
-                                                        .map { ArtistEntity(id = "", name = it) }
-                                                Song(
-                                                    song = SongEntity(
-                                                        id = track.videoId.orEmpty(),
-                                                        title = title,
-                                                    ),
-                                                    artists = artistList,
-                                                )
-                                            }
-                                        data.title to mapped
-                                    }
-                                }
-                            withContext(Dispatchers.Main) {
-                                isFetchingUrlPlaylist = false
-                                importedResult.onSuccess { (title, mapped) ->
-                                    if (mapped.isEmpty()) {
-                                        urlImportError = "No tracks found in this playlist."
-                                    } else {
-                                        importedTitle = title
-                                        importedSongs.clear()
-                                        importedSongs.addAll(mapped)
-                                        importUrlInput = ""
-                                        activeImportProviderName = null
-                                        showChoosePlaylistDialogOnline = true
-                                    }
-                                }.onFailure { err ->
-                                    urlImportError = err.message ?: "Failed to load playlist from ${provider.displayName}"
-                                }
-                            }
-                        }
-                    },
-                ) {
-                    Text("Import")
-                }
-            },
-            dismissButton = {
-                TextButton(
-                    enabled = !isFetchingUrlPlaylist,
-                    onClick = { activeImportProviderName = null },
-                ) {
-                    Text(stringResource(android.R.string.cancel))
-                }
-            },
+            onImportLink = { link -> handleUrlSubmitted(provider, link) },
+            onDismiss = { activeChoiceProviderName = null },
         )
     }
 
+    // Step 2a: Full-screen WebView Login for Apple Music / Deezer / Tidal / Amazon Music
     activeLoginProvider?.let { loginProvider ->
         ProviderAccountLoginFlow(
             provider = loginProvider,
@@ -823,7 +787,7 @@ fun BackupAndRestore(
                         loadedResult.onSuccess { choices ->
                             activeLoginProvider = null
                             pickerChoices = choices
-                            accountPickerError = null
+                            selectedPickerIds = emptySet()
                             pickerProvider = loginProvider
                         }.onFailure { err ->
                             accountAuthError = err.message ?: "Failed to sign in to ${loginProvider.displayName}"
@@ -839,19 +803,33 @@ fun BackupAndRestore(
         )
     }
 
+    // Step 2b: Metrolist Multi-Playlist Picker Sheet
     pickerProvider?.let { pProvider ->
-        AccountPlaylistPickerDialog(
+        MultiPlaylistPickerSheet(
             provider = pProvider,
             playlists = pickerChoices,
-            isLoadingTracks = isLoadingAccountTracks,
-            errorText = accountPickerError,
-            onSelectPlaylist = { choice ->
-                isLoadingAccountTracks = true
-                accountPickerError = null
+            selectedIds = selectedPickerIds,
+            onSelectionChange = { selectedPickerIds = it },
+            onContinue = {
+                val chosen = pickerChoices.filter { it.id in selectedPickerIds }
+                pickerProvider = null
+                if (chosen.isEmpty()) return@MultiPlaylistPickerSheet
+                GlossyPlaylistImportController.setFetching(
+                    source = pProvider.displayName,
+                    detail = "Loading ${chosen.size} playlist(s)...",
+                )
                 coroutineScope.launch(Dispatchers.IO) {
-                    val trackResult: Result<ImportedPlaylistData> =
+                    val loaded = mutableListOf<PreparedPlaylistBundle>()
+                    var firstError: Throwable? = null
+                    chosen.forEachIndexed { idx, choice ->
+                        withContext(Dispatchers.Main) {
+                            GlossyPlaylistImportController.setFetching(
+                                source = pProvider.displayName,
+                                detail = "Loading ${choice.name} (${idx + 1}/${chosen.size})...",
+                            )
+                        }
                         runCatching {
-                            when (pProvider) {
+                            val data = when (pProvider) {
                                 AccountLoginProvider.APPLE_MUSIC -> {
                                     val token = appleUserToken ?: error("Apple Music session expired")
                                     AppleMusicPlaylistImporter
@@ -861,60 +839,95 @@ fun BackupAndRestore(
 
                                 AccountLoginProvider.DEEZER -> {
                                     val mgr = deezerManager ?: error("Deezer session expired")
-                                    val raw = deezerRawPlaylists.firstOrNull { it.id == choice.id } ?: error("Playlist not found")
+                                    val raw = deezerRawPlaylists.firstOrNull { it.id == choice.id }
+                                        ?: error("Playlist not found")
                                     mgr.loadPlaylist(raw, "Liked Songs")
                                 }
 
                                 AccountLoginProvider.TIDAL -> {
                                     val mgr = tidalManager ?: error("Tidal session expired")
-                                    val raw = tidalRawPlaylists.firstOrNull { it.id == choice.id } ?: error("Playlist not found")
+                                    val raw = tidalRawPlaylists.firstOrNull { it.id == choice.id }
+                                        ?: error("Playlist not found")
                                     mgr.loadPlaylist(raw, "Liked Songs")
                                 }
 
                                 AccountLoginProvider.AMAZON_MUSIC -> {
                                     val mgr = amazonManager ?: error("Amazon Music session expired")
-                                    val raw = amazonRawPlaylists.firstOrNull { it.id == choice.id } ?: error("Playlist not found")
+                                    val raw = amazonRawPlaylists.firstOrNull { it.id == choice.id }
+                                        ?: error("Playlist not found")
                                     mgr.loadPlaylist(raw, "Liked Songs")
                                 }
                             }
-                        }
-                    withContext(Dispatchers.Main) {
-                        isLoadingAccountTracks = false
-                        trackResult.onSuccess { data ->
-                            if (deliverImportedData(data)) {
-                                pickerProvider = null
-                            } else {
-                                accountPickerError = "No tracks found in ${choice.name}."
+                            if (data.tracks.isNotEmpty()) {
+                                loaded += PreparedPlaylistBundle(
+                                    id = choice.id,
+                                    title = data.title.ifBlank { choice.name },
+                                    source = pProvider.displayName,
+                                    tracks = data.tracks,
+                                )
                             }
                         }.onFailure { err ->
-                            accountPickerError = err.message ?: "Failed to load tracks from ${choice.name}"
+                            if (firstError == null) firstError = err
+                        }
+                    }
+
+                    withContext(Dispatchers.Main) {
+                        if (loaded.isNotEmpty()) {
+                            GlossyPlaylistImportController.clearFetchingIfActive()
+                            reviewBundles = loaded
+                        } else {
+                            GlossyPlaylistImportController.setFailed(
+                                source = pProvider.displayName,
+                                message = firstError?.message ?: "No tracks found in selected playlists.",
+                            )
                         }
                     }
                 }
             },
-            onDismiss = {
-                pickerProvider = null
-                accountPickerError = null
+            onDismiss = { pickerProvider = null },
+        )
+    }
+
+    // Step 3: Metrolist Track Preview Sheet
+    if (reviewBundles.isNotEmpty()) {
+        PlaylistTrackReviewSheet(
+            bundles = reviewBundles,
+            onBack = { reviewBundles = emptyList() },
+            onContinue = {
+                destinationBundles = reviewBundles
+                reviewBundles = emptyList()
             },
         )
     }
 
-    AddToPlaylistDialogOnline(
-        isVisible = showChoosePlaylistDialogOnline,
-        allowSyncing = false,
-        initialTextFieldValue = importedTitle,
-        songs = importedSongs,
-        onDismiss = { showChoosePlaylistDialogOnline = false },
-        onProgressStart = { newVal -> isProgressStarted = newVal },
-        onPercentageChange = { newPercentage -> progressPercentage = newPercentage },
-        onSongChange = { currentImportSong = it },
-    )
-
-    LoadingScreen(
-        isVisible = isProgressStarted,
-        value = progressPercentage,
-        songTitle = currentImportSong,
-    )
+    // Step 4: Metrolist Destination Bottom Sheet (Local / Favorites / YouTube Music / Existing)
+    if (destinationBundles.isNotEmpty()) {
+        ImportDestinationSheet(
+            bundles = destinationBundles,
+            editablePlaylists = editablePlaylists,
+            canSyncToYouTube = canSyncToYouTube,
+            onBack = {
+                reviewBundles = destinationBundles
+                destinationBundles = emptyList()
+            },
+            onStartSingleImport = { bundle, destination ->
+                destinationBundles = emptyList()
+                GlossyPlaylistImportController.startSingleImport(
+                    database = database,
+                    bundle = bundle,
+                    destination = destination,
+                )
+            },
+            onStartBatchImport = { bundles, resolver ->
+                destinationBundles = emptyList()
+                GlossyPlaylistImportController.startBatchImport(
+                    database = database,
+                    bundles = bundles,
+                    destinationResolver = resolver,
+                )
+            },
+        )
+    }
 
     // CSV column mapping dialog
     csvImportState?.let { state ->
@@ -1199,7 +1212,7 @@ private enum class PlaylistImportProvider(
     SPOTIFY(
         displayName = "Spotify",
         prompt = "Connect your Spotify account or paste a public Spotify playlist or album link.",
-        fieldLabel = "Spotify link",
+        fieldLabel = "Paste Spotify playlist link",
         urlHint = "https://open.spotify.com/playlist/...",
         iconRes = R.drawable.ic_brand_spotify,
         supportsAccountLogin = true,
@@ -1207,15 +1220,15 @@ private enum class PlaylistImportProvider(
     APPLE_MUSIC(
         displayName = "Apple Music",
         prompt = "Connect your Apple Music account for private libraries or paste a public link.",
-        fieldLabel = "Apple Music link",
+        fieldLabel = "Paste Apple Music link",
         urlHint = "https://music.apple.com/.../playlist/...",
         iconRes = R.drawable.ic_brand_apple_music,
         supportsAccountLogin = true,
     ),
     YOUTUBE_MUSIC(
         displayName = "YouTube Music",
-        prompt = "Paste a public YouTube or YouTube Music playlist link.",
-        fieldLabel = "YouTube Music link",
+        prompt = "Import public playlists from YouTube or YouTube Music links.",
+        fieldLabel = "Paste YouTube Music link",
         urlHint = "https://music.youtube.com/playlist?list=...",
         iconRes = R.drawable.ic_brand_youtube_music,
         supportsAccountLogin = false,
@@ -1223,7 +1236,7 @@ private enum class PlaylistImportProvider(
     DEEZER(
         displayName = "Deezer",
         prompt = "Connect your Deezer account for private libraries or paste a public link.",
-        fieldLabel = "Deezer link",
+        fieldLabel = "Paste Deezer link",
         urlHint = "https://www.deezer.com/playlist/...",
         iconRes = R.drawable.ic_brand_deezer,
         supportsAccountLogin = true,
@@ -1231,7 +1244,7 @@ private enum class PlaylistImportProvider(
     TIDAL(
         displayName = "Tidal",
         prompt = "Connect your Tidal account for private libraries or paste a public link.",
-        fieldLabel = "Tidal link",
+        fieldLabel = "Paste a Tidal link",
         urlHint = "https://tidal.com/playlist/...",
         iconRes = R.drawable.ic_brand_tidal,
         supportsAccountLogin = true,
@@ -1239,7 +1252,7 @@ private enum class PlaylistImportProvider(
     AMAZON_MUSIC(
         displayName = "Amazon Music",
         prompt = "Connect your Amazon Music account for private libraries or paste a public link.",
-        fieldLabel = "Amazon Music link",
+        fieldLabel = "Paste an Amazon Music link",
         urlHint = "https://music.amazon.com/playlists/...",
         iconRes = R.drawable.ic_brand_amazon_music,
         supportsAccountLogin = true,
