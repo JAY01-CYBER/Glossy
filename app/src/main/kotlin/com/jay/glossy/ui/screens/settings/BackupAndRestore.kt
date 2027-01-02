@@ -16,6 +16,9 @@ import com.jay.glossy.shared.playlistimport.KmpPlaylistImporter
 import kotlinx.coroutines.withContext
 
 import com.jay.glossy.R
+import com.metrolist.innertube.YouTube
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.material3.OutlinedButton
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -118,17 +121,24 @@ fun BackupAndRestore(
     var isLoadingAccountInfo by remember { mutableStateOf(false) }
     var accountCheckFailed by remember { mutableStateOf(false) }
 
-    // KMP universal URL playlist import dialog state (non-destructive addition)
-    var showUrlImportDialog by rememberSaveable { mutableStateOf(false) }
+    // Metrolist-style per-platform playlist import state
+    var activeImportProviderName by rememberSaveable { mutableStateOf<String?>(null) }
+    val activeImportProvider = activeImportProviderName?.let { name ->
+        PlaylistImportProvider.entries.firstOrNull { it.name == name }
+    }
     var importUrlInput by rememberSaveable { mutableStateOf("") }
     var isFetchingUrlPlaylist by remember { mutableStateOf(false) }
     var urlImportError by remember { mutableStateOf<String?>(null) }
 
+    fun openProviderDialog(provider: PlaylistImportProvider, prefillUrl: String = "") {
+        importUrlInput = prefillUrl
+        urlImportError = null
+        activeImportProviderName = provider.name
+    }
+
     LaunchedEffect(Unit) {
         PendingPlaylistImport.take()?.let { pendingUrl ->
-            importUrlInput = pendingUrl
-            urlImportError = null
-            showUrlImportDialog = true
+            openProviderDialog(detectPlaylistImportProvider(pendingUrl), prefillUrl = pendingUrl)
         }
     }
 
@@ -200,11 +210,19 @@ fun BackupAndRestore(
         )
 
         val appName = stringResource(R.string.app_name)
+        Text(
+            text = stringResource(R.string.backup_restore),
+            style = MaterialTheme.typography.titleSmall,
+            color = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.padding(start = 12.dp, top = 8.dp, bottom = 8.dp),
+        )
         Material3SettingsGroup(
+
             items =
                 listOf(
                     Material3SettingsItem(
                         title = { Text(stringResource(R.string.action_backup)) },
+                        description = { Text("Export your library, playlists, and settings to a backup file") },
                         icon = painterResource(R.drawable.backup),
                         onClick = {
                             val formatter = DateTimeFormatter.ofPattern("yyyyMMddHHmmss")
@@ -217,13 +235,66 @@ fun BackupAndRestore(
                     ),
                     Material3SettingsItem(
                         title = { Text(stringResource(R.string.action_restore)) },
+                        description = { Text("Restore your library and settings from a backup file") },
                         icon = painterResource(R.drawable.restore),
                         onClick = {
                             restoreLauncher.launch(arrayOf("application/octet-stream"))
                         },
                     ),
+                ),
+        )
+
+        Spacer(Modifier.height(16.dp))
+
+        Text(
+            text = "Playlist imports",
+            style = MaterialTheme.typography.titleSmall,
+            color = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.padding(start = 12.dp, top = 8.dp, bottom = 8.dp),
+        )
+        Material3SettingsGroup(
+
+            items =
+                listOf(
+                    Material3SettingsItem(
+                        title = { Text("Spotify") },
+                        description = { Text("Connect your account or paste a Spotify link") },
+                        icon = painterResource(R.drawable.ic_brand_spotify),
+                        onClick = { openProviderDialog(PlaylistImportProvider.SPOTIFY) },
+                    ),
+                    Material3SettingsItem(
+                        title = { Text("Apple Music") },
+                        description = { Text("Paste an Apple Music playlist or album link") },
+                        icon = painterResource(R.drawable.ic_brand_apple_music),
+                        onClick = { openProviderDialog(PlaylistImportProvider.APPLE_MUSIC) },
+                    ),
+                    Material3SettingsItem(
+                        title = { Text("YouTube Music") },
+                        description = { Text("Import public playlists from YouTube or YouTube Music links") },
+                        icon = painterResource(R.drawable.ic_brand_youtube_music),
+                        onClick = { openProviderDialog(PlaylistImportProvider.YOUTUBE_MUSIC) },
+                    ),
+                    Material3SettingsItem(
+                        title = { Text("Deezer") },
+                        description = { Text("Paste a Deezer playlist or album link") },
+                        icon = painterResource(R.drawable.ic_brand_deezer),
+                        onClick = { openProviderDialog(PlaylistImportProvider.DEEZER) },
+                    ),
+                    Material3SettingsItem(
+                        title = { Text("Tidal") },
+                        description = { Text("Paste a Tidal playlist or album link") },
+                        icon = painterResource(R.drawable.ic_brand_tidal),
+                        onClick = { openProviderDialog(PlaylistImportProvider.TIDAL) },
+                    ),
+                    Material3SettingsItem(
+                        title = { Text("Amazon Music") },
+                        description = { Text("Paste an Amazon Music playlist or album link") },
+                        icon = painterResource(R.drawable.ic_brand_amazon_music),
+                        onClick = { openProviderDialog(PlaylistImportProvider.AMAZON_MUSIC) },
+                    ),
                     Material3SettingsItem(
                         title = { Text(stringResource(R.string.import_online)) },
+                        description = { Text("Import tracks from an .m3u or .m3u8 playlist file") },
                         icon = painterResource(R.drawable.playlist_add),
                         onClick = {
                             importM3uLauncherOnline.launch(arrayOf("audio/*"))
@@ -231,6 +302,7 @@ fun BackupAndRestore(
                     ),
                     Material3SettingsItem(
                         title = { Text(stringResource(R.string.import_csv)) },
+                        description = { Text("Import tracks from a CSV file with column mapping") },
                         icon = painterResource(R.drawable.playlist_add),
                         onClick = {
                             importPlaylistFromCsv.launch(
@@ -238,17 +310,10 @@ fun BackupAndRestore(
                             )
                         },
                     ),
-                    Material3SettingsItem(
-                        title = { Text("Import from URL") },
-                        description = { Text("Spotify, Apple Music, Deezer, Tidal, or Amazon Music link") },
-                        icon = painterResource(R.drawable.link),
-                        onClick = {
-                            urlImportError = null
-                            showUrlImportDialog = true
-                        },
-                    ),
                 ),
         )
+
+        Spacer(Modifier.height(24.dp))
     }
 
     TopAppBar(
@@ -266,43 +331,63 @@ fun BackupAndRestore(
         },
     )
 
-    if (showUrlImportDialog) {
+    activeImportProvider?.let { provider ->
         AlertDialog(
             onDismissRequest = {
                 if (!isFetchingUrlPlaylist) {
-                    showUrlImportDialog = false
+                    activeImportProviderName = null
                 }
             },
-            title = { Text("Import Playlist from URL") },
+            icon = {
+                Icon(
+                    painter = painterResource(provider.iconRes),
+                    contentDescription = null,
+                    modifier = Modifier.size(24.dp),
+                )
+            },
+            title = { Text(provider.displayName) },
             text = {
-                Column(modifier = Modifier.fillMaxWidth()) {
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
                     Text(
-                        text = "Paste a public playlist or album link from Spotify, Apple Music, Deezer, Tidal, or Amazon Music.",
+                        text = provider.prompt,
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    Spacer(Modifier.height(12.dp))
+                    if (provider == PlaylistImportProvider.SPOTIFY) {
+                        OutlinedButton(
+                            onClick = {
+                                activeImportProviderName = null
+                                navController.navigate("settings/integrations/spotify")
+                            },
+                            enabled = !isFetchingUrlPlaylist,
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Text("Connect Spotify account")
+                        }
+                    }
                     OutlinedTextField(
                         value = importUrlInput,
                         onValueChange = {
                             importUrlInput = it
                             urlImportError = null
                         },
-                        label = { Text("Playlist or Album URL") },
+                        label = { Text(provider.fieldLabel) },
+                        placeholder = { Text(provider.urlHint) },
                         singleLine = true,
                         enabled = !isFetchingUrlPlaylist,
                         modifier = Modifier.fillMaxWidth(),
                     )
                     if (isFetchingUrlPlaylist) {
-                        Spacer(Modifier.height(12.dp))
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
                             Spacer(Modifier.size(10.dp))
-                            Text("Fetching playlist tracks...", style = MaterialTheme.typography.bodySmall)
+                            Text("Fetching ${provider.displayName} tracks...", style = MaterialTheme.typography.bodySmall)
                         }
                     }
                     urlImportError?.let { err ->
-                        Spacer(Modifier.height(8.dp))
                         Text(
                             text = err,
                             style = MaterialTheme.typography.bodySmall,
@@ -315,43 +400,65 @@ fun BackupAndRestore(
                 TextButton(
                     enabled = !isFetchingUrlPlaylist && importUrlInput.isNotBlank(),
                     onClick = {
+                        val trimmedUrl = importUrlInput.trim()
                         isFetchingUrlPlaylist = true
                         urlImportError = null
                         coroutineScope.launch(Dispatchers.IO) {
-                            val result = KmpPlaylistImporter.loadFromUrl(importUrlInput.trim())
-                            withContext(Dispatchers.Main) {
-                                isFetchingUrlPlaylist = false
-                                result.onSuccess { data ->
-                                    val mapped =
-                                        data.tracks.mapNotNull { track ->
-                                            val title = track.title.trim()
-                                            if (title.isEmpty()) return@mapNotNull null
-                                            val artistList =
-                                                track.artist
-                                                    .split(";", ",")
-                                                    .map { it.trim() }
-                                                    .filter { it.isNotEmpty() }
-                                                    .map { ArtistEntity(id = "", name = it) }
+                            val ytListId = extractYouTubePlaylistId(trimmedUrl)
+                            val importedResult: Result<Pair<String, List<Song>>> =
+                                if (ytListId != null) {
+                                    YouTube.queue(null, ytListId).map { queue ->
+                                        val songs = queue.map { item ->
                                             Song(
                                                 song = SongEntity(
-                                                    id = track.videoId.orEmpty(),
-                                                    title = title,
+                                                    id = item.id,
+                                                    title = item.title,
                                                 ),
-                                                artists = artistList,
+                                                artists = item.artists.map { artist ->
+                                                    ArtistEntity(id = artist.id.orEmpty(), name = artist.name)
+                                                },
                                             )
                                         }
+                                        "YouTube Music Playlist" to songs
+                                    }
+                                } else {
+                                    KmpPlaylistImporter.loadFromUrl(trimmedUrl).map { data ->
+                                        val mapped =
+                                            data.tracks.mapNotNull { track ->
+                                                val title = track.title.trim()
+                                                if (title.isEmpty()) return@mapNotNull null
+                                                val artistList =
+                                                    track.artist
+                                                        .split(";", ",")
+                                                        .map { it.trim() }
+                                                        .filter { it.isNotEmpty() }
+                                                        .map { ArtistEntity(id = "", name = it) }
+                                                Song(
+                                                    song = SongEntity(
+                                                        id = track.videoId.orEmpty(),
+                                                        title = title,
+                                                    ),
+                                                    artists = artistList,
+                                                )
+                                            }
+                                        data.title to mapped
+                                    }
+                                }
+                            withContext(Dispatchers.Main) {
+                                isFetchingUrlPlaylist = false
+                                importedResult.onSuccess { (title, mapped) ->
                                     if (mapped.isEmpty()) {
                                         urlImportError = "No tracks found in this playlist."
                                     } else {
-                                        importedTitle = data.title
+                                        importedTitle = title
                                         importedSongs.clear()
                                         importedSongs.addAll(mapped)
                                         importUrlInput = ""
-                                        showUrlImportDialog = false
+                                        activeImportProviderName = null
                                         showChoosePlaylistDialogOnline = true
                                     }
                                 }.onFailure { err ->
-                                    urlImportError = err.message ?: "Failed to load playlist from URL"
+                                    urlImportError = err.message ?: "Failed to load playlist from ${provider.displayName}"
                                 }
                             }
                         }
@@ -363,7 +470,7 @@ fun BackupAndRestore(
             dismissButton = {
                 TextButton(
                     enabled = !isFetchingUrlPlaylist,
-                    onClick = { showUrlImportDialog = false },
+                    onClick = { activeImportProviderName = null },
                 ) {
                     Text(stringResource(android.R.string.cancel))
                 }
@@ -606,4 +713,74 @@ fun BackupAndRestore(
             }
         }
     }
+}
+
+private enum class PlaylistImportProvider(
+    val displayName: String,
+    val prompt: String,
+    val fieldLabel: String,
+    val urlHint: String,
+    val iconRes: Int,
+) {
+    SPOTIFY(
+        displayName = "Spotify",
+        prompt = "Connect your Spotify account or paste a public Spotify playlist or album link.",
+        fieldLabel = "Spotify link",
+        urlHint = "https://open.spotify.com/playlist/...",
+        iconRes = R.drawable.ic_brand_spotify,
+    ),
+    APPLE_MUSIC(
+        displayName = "Apple Music",
+        prompt = "Paste a public Apple Music playlist or album link.",
+        fieldLabel = "Apple Music link",
+        urlHint = "https://music.apple.com/.../playlist/...",
+        iconRes = R.drawable.ic_brand_apple_music,
+    ),
+    YOUTUBE_MUSIC(
+        displayName = "YouTube Music",
+        prompt = "Paste a public YouTube or YouTube Music playlist link.",
+        fieldLabel = "YouTube Music link",
+        urlHint = "https://music.youtube.com/playlist?list=...",
+        iconRes = R.drawable.ic_brand_youtube_music,
+    ),
+    DEEZER(
+        displayName = "Deezer",
+        prompt = "Paste a public Deezer playlist or album link.",
+        fieldLabel = "Deezer link",
+        urlHint = "https://www.deezer.com/playlist/...",
+        iconRes = R.drawable.ic_brand_deezer,
+    ),
+    TIDAL(
+        displayName = "Tidal",
+        prompt = "Paste a public Tidal playlist or album link.",
+        fieldLabel = "Tidal link",
+        urlHint = "https://tidal.com/playlist/...",
+        iconRes = R.drawable.ic_brand_tidal,
+    ),
+    AMAZON_MUSIC(
+        displayName = "Amazon Music",
+        prompt = "Paste a public Amazon Music playlist or album link.",
+        fieldLabel = "Amazon Music link",
+        urlHint = "https://music.amazon.com/playlists/...",
+        iconRes = R.drawable.ic_brand_amazon_music,
+    ),
+}
+
+private fun detectPlaylistImportProvider(url: String): PlaylistImportProvider {
+    val lower = url.lowercase()
+    return when {
+        "apple.com" in lower -> PlaylistImportProvider.APPLE_MUSIC
+        "youtube.com" in lower || "youtu.be" in lower -> PlaylistImportProvider.YOUTUBE_MUSIC
+        "deezer." in lower -> PlaylistImportProvider.DEEZER
+        "tidal.com" in lower -> PlaylistImportProvider.TIDAL
+        "amazon." in lower -> PlaylistImportProvider.AMAZON_MUSIC
+        else -> PlaylistImportProvider.SPOTIFY
+    }
+}
+
+private fun extractYouTubePlaylistId(rawUrl: String): String? {
+    val lower = rawUrl.lowercase()
+    if ("youtube.com" !in lower && "youtu.be" !in lower) return null
+    val uri = runCatching { android.net.Uri.parse(rawUrl) }.getOrNull() ?: return null
+    return uri.getQueryParameter("list")?.takeIf { it.isNotBlank() }
 }

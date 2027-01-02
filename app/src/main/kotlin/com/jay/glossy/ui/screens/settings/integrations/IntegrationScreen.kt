@@ -8,6 +8,8 @@ package com.jay.glossy.ui.screens.settings.integrations
 import com.jay.glossy.R
 
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
@@ -39,8 +41,8 @@ fun IntegrationScreen(
     val context = LocalContext.current
 
     // Start loading the Spotify login page right away: by the time the user
-    // taps Spotify Integration and the login screen opens, the multi-second
-    // page fetch is already well underway (or done).
+    // taps Spotify and the login screen opens, the multi-second page fetch is
+    // already well underway (or done).
     LaunchedEffect(Unit) {
         SpotifyLoginPrewarm.warm(context)
     }
@@ -52,38 +54,58 @@ fun IntegrationScreen(
             .padding(horizontal = 16.dp),
     ) {
         IntegrationCard(
-            title = stringResource(R.string.general),
+            title = "Presence",
             items = listOf(
                 IntegrationCardItem(
                     icon = painterResource(R.drawable.discord),
-                    title = { Text(stringResource(R.string.discord_integration)) },
-                    onClick = { navController.navigate("settings/integrations/discord") }
+                    title = { Text("Discord") },
+                    description = { Text("Show your current track on Discord Rich Presence") },
+                    onClick = { navController.navigate("settings/integrations/discord") },
+                ),
+            ),
+        )
+
+        Spacer(Modifier.height(16.dp))
+
+        IntegrationCard(
+            title = "Scrobbling",
+            items = listOf(
+                IntegrationCardItem(
+                    icon = painterResource(R.drawable.ic_brand_lastfm),
+                    title = { Text("Last.fm") },
+                    description = { Text("Scrobble your listening history to Last.fm") },
+                    onClick = { navController.navigate("settings/integrations/lastfm") },
                 ),
                 IntegrationCardItem(
-                    icon = painterResource(R.drawable.music_note),
-                    title = { Text(stringResource(R.string.lastfm_integration)) },
-                    onClick = {
-                        navController.navigate("settings/integrations/lastfm")
-                    }
+                    icon = painterResource(R.drawable.ic_brand_listenbrainz),
+                    title = { Text("ListenBrainz") },
+                    description = { Text("Track and scrobble your listens to ListenBrainz") },
+                    onClick = { navController.navigate("settings/integrations/listenbrainz") },
                 ),
+            ),
+        )
+
+        Spacer(Modifier.height(16.dp))
+
+        IntegrationCard(
+            title = "Music Services",
+            items = listOf(
                 IntegrationCardItem(
-                    icon = painterResource(R.drawable.music_note),
-                    title = { Text(stringResource(R.string.listenbrainz_integration)) },
-                    onClick = { navController.navigate("settings/integrations/listenbrainz") }
-                ),
-                IntegrationCardItem(
-                    icon = painterResource(R.drawable.music_note),
-                    title = { Text(stringResource(R.string.spotify_integration)) },
-                    onClick = { navController.navigate("settings/integrations/spotify") }
+                    icon = painterResource(R.drawable.ic_brand_spotify),
+                    title = { Text("Spotify") },
+                    description = { Text("Connect your Spotify account for Canvas & playlists") },
+                    onClick = { navController.navigate("settings/integrations/spotify") },
                 ),
                 IntegrationCardItem(
                     icon = painterResource(R.drawable.key),
                     title = { Text("Spotify Token Login") },
                     description = { Text("Paste your sp_dc token to enable Canvas & playlist import") },
-                    onClick = { navController.navigate("settings/integrations/spotify_token") }
-                )
-            )
+                    onClick = { navController.navigate("settings/integrations/spotify_token") },
+                ),
+            ),
         )
+
+        Spacer(Modifier.height(24.dp))
     }
 
     TopAppBar(
